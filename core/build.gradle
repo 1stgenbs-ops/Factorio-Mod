@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform { excludeTags 'bench' }
+    testLogging { events 'failed'; exceptionFormat = 'full' }
+}
+
+// Timings against the design targets. Kept out of `test` because shared CI machines are noisy.
+tasks.register('bench', Test) {
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'bench' }
+    testLogging { showStandardStreams = true; events 'failed'; exceptionFormat = 'full' }
+    outputs.upToDateWhen { false }
+}

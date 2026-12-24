@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+rootProject.name = 'ferroworks'
+
+// The simulation: plain Java, no Minecraft classes. Builds and tests on its own.
+include 'core'

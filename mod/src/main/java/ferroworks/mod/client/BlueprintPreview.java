@@ -45,7 +45,7 @@ final class BlueprintPreview {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         if (b.equals(Blueprint.EMPTY) && Blueprint.needsPlan(mc.level, hit.getBlockPos())) {
             BlockState control = mc.level.getBlockState(hit.getBlockPos());
-            Blueprint plan = Blueprint.plan(control);
+            Blueprint plan = Blueprint.plan(mc.level, hit.getBlockPos());
             copy(mc.level, buffers, cam, plan, plan.origin(Blueprint.planTarget(hit.getBlockPos(), control)));
         } else if (b.blocks().isEmpty()) {
             BlockPos a = b.corner().orElse(hit.getBlockPos()), c = hit.getBlockPos();

@@ -10,6 +10,7 @@ import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
+import ferroworks.mod.menu.NodeMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -233,7 +234,7 @@ public final class LinkTests {
         h.succeed();
     }
 
-    /** The input and output block of a hall serve chests by themselves, and hoppers and pipes may use them too. */
+    /** Hoppers, pipes and inserters use a hall through its input and output block and nowhere else. */
     @GameTest(template = ROOM, timeoutTicks = 300)
     public static void hallTradesThroughItsPorts(GameTestHelper h) {
         Crafter hall = (Crafter) put(h, "assembly_hall", 3, 3, 1, Direction.NORTH);
@@ -242,34 +243,54 @@ public final class LinkTests {
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
         p.getInventory().setItem(0, new ItemStack(ours("assembler"), 18));
         p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
-        BlockState control = h.getLevel().getBlockState(pos);
-        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(control), Blueprint.planTarget(pos, control));
+        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(pos, h.getLevel().getBlockState(pos)));
         h.assertTrue(p.getInventory().countItem(ours("alloy_frame")) == 2, "the blueprint leaves the two blocks where they are");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
         hall.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
-        h.setBlock(5, 2, 1, Blocks.BARREL);
-        container(h, 5, 2, 1).setItem(0, new ItemStack(ours("iron_plate"), 40));
-        container(h, 5, 2, 1).setItem(1, new ItemStack(Items.DIRT, 3));
-        h.setBlock(1, 2, 1, Blocks.BARREL);
+        // A hopper feeds the input block from the side, and one below the output block empties it.
+        h.setBlock(5, 2, 1, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, h.getTestRotation().rotate(Direction.WEST)));
+        container(h, 5, 2, 1).setItem(0, new ItemStack(ours("iron_plate"), 20));
+        h.setBlock(2, 1, 1, Blocks.HOPPER);
         IEnergyStorage e = energy(h, 3, 3, 1);
         h.onEachTick(() -> e.receiveEnergy(100_000, false));
-        IItemHandler into = items(h, 4, 2, 1), from = items(h, 2, 2, 1);
+        IItemHandler into = items(h, 4, 2, 1), from = items(h, 2, 2, 1), wall = items(h, 3, 2, 1);
         h.runAfterDelay(2, () -> {
             ItemStack plates = new ItemStack(ours("iron_plate"), 1);
             h.assertTrue(ItemHandlerHelper.insertItemStacked(from, plates, true).getCount() == 1, "nothing goes in at the output block");
+            h.assertTrue(wall.getSlots() == 0, "the machines are shut");
             FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 2, 1)), new ItemStack(Items.DIRT));
         });
-        h.runAfterDelay(80, () -> {
+        h.runAfterDelay(200, () -> {
             h.assertTrue(((Port) in).control() == hall && ((Port) out).control() == hall, "both belong to the hall");
-            h.assertTrue(container(h, 1, 2, 1).isEmpty(), "a filter for something else keeps the gears inside");
-            h.assertTrue(container(h, 5, 2, 1).countItem(Items.DIRT) == 3 && container(h, 5, 2, 1).countItem(ours("iron_plate")) == 0, "takes only plates");
+            h.assertTrue(container(h, 2, 1, 1).isEmpty(), "a filter for something else keeps the gears inside");
+            h.assertTrue(container(h, 5, 2, 1).isEmpty(), "all plates went in");
             for (int i = 0; i < into.getSlots(); i++) h.assertTrue(into.extractItem(i, 1, true).isEmpty(), "nothing comes out at the input block");
             FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 2, 1)), new ItemStack(Items.DIRT));
         });
-        h.runAfterDelay(120, () -> {
-            h.assertTrue(container(h, 1, 2, 1).countItem(ours("iron_gear")) == 20, "holds " + container(h, 1, 2, 1).countItem(ours("iron_gear")) + " gears");
+        h.runAfterDelay(290, () -> {
+            h.assertTrue(container(h, 2, 1, 1).countItem(ours("iron_gear")) == 10, "holds " + container(h, 2, 1, 1).countItem(ours("iron_gear")) + " gears");
             h.succeed();
         });
+    }
+
+    /** The "+" on a JEI page: sets the recipe and moves the ingredients from the player into the machine. */
+    @GameTest(template = ROOM)
+    public static void recipeButtonFillsTheMachine(GameTestHelper h) {
+        Crafter a = (Crafter) put(h, "assembler", 1, 2, 1, Direction.NORTH);
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        p.getInventory().setItem(3, new ItemStack(ours("iron_plate"), 40));
+        p.getInventory().setItem(20, new ItemStack(ours("iron_plate"), 40));
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), factory(h), a);
+        int gear = -1;
+        for (int i = 0; i < menu.recipes.size(); i++) if (menu.recipes.get(i).id().getPath().equals("crafting/iron_gear")) gear = i;
+        h.assertTrue(menu.clickMenuButton(p, menu.fillButton(gear, false)), "the button works");
+        h.assertTrue(a.recipe() != null && a.recipe().name().equals("ferroworks:crafting/iron_gear"), "the recipe is set");
+        h.assertTrue(a.inputCount(0) == 2 && p.getInventory().countItem(ours("iron_plate")) == 78, "takes plates for one gear, not " + a.inputCount(0));
+        menu.clickMenuButton(p, menu.fillButton(gear, true));
+        int in = a.inputCount(0);
+        h.assertTrue(in > 2 && in + p.getInventory().countItem(ours("iron_plate")) == 80, "takes more and loses nothing: " + in);
+        h.assertFalse(menu.clickMenuButton(p, 3 * menu.recipes.size()), "no such button");
+        h.succeed();
     }
 
     // ---- Power ----

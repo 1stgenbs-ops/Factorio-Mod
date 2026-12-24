@@ -94,6 +94,11 @@ public final class Crafter extends Machine {
         return control == null ? this : control;
     }
 
+    @Override
+    public boolean shut() {
+        return control != null || proto.isControl();
+    }
+
     public List<Crafter> machines() {
         return machines;
     }
@@ -128,6 +133,11 @@ public final class Crafter extends Machine {
         for (Port p : ports) p.join(null);
         ports = now;
         for (Port p : now) p.join(this);
+    }
+
+    private boolean hasPort(boolean gives) {
+        for (Port p : ports) if (p.gives() == gives) return true;
+        return false;
     }
 
     /** Lets every machine work alone again and returns them. Those without a recipe go on with the common one. */
@@ -335,12 +345,13 @@ public final class Crafter extends Machine {
             return;
         }
         if (recipe == null) {
-            rest(Status.NO_RECIPE);
+            // Furnaces choose by what they are given.
+            rest(isFurnace() ? Status.NO_INPUT : Status.NO_RECIPE);
             return;
         }
         if (!running) {
             if (outputFull()) {
-                rest(Status.OUTPUT_FULL);
+                rest(proto.isControl() && !hasPort(true) ? Status.NO_OUTPUT_BLOCK : Status.OUTPUT_FULL);
                 return;
             }
             // A burner without fuel must not swallow its ingredients first.
@@ -349,7 +360,7 @@ public final class Crafter extends Machine {
                 return;
             }
             if (!start()) {
-                rest(Status.NO_INPUT);
+                rest(proto.isControl() && !hasPort(false) ? Status.NO_INPUT_BLOCK : Status.NO_INPUT);
                 return;
             }
         }

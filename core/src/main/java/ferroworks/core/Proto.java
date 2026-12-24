@@ -101,13 +101,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, Kind.FRAME, 0, 0, false, 0, 0, 0, "", 0);
     }
 
-    /**
-     * An input or output block of a larger machine.
-     *
-     * @param speed thousandths of an item per tick
-     */
-    public static Proto port(String name, boolean gives, int speed) {
-        return new Proto(name, Kind.PORT, 0, 0, false, speed, 0, gives ? 1 : 0, "", 0);
+    /** An input or output block of a larger machine. */
+    public static Proto port(String name, boolean gives) {
+        return new Proto(name, Kind.PORT, 0, 0, false, 0, 0, gives ? 1 : 0, "", 0);
     }
 
     /**

@@ -79,7 +79,7 @@ public class BlueprintItem extends Item {
             paste(level, player, b, target(level, pos, side));
         } else if (b.corner().isEmpty() && Blueprint.needsPlan(level, pos)) {
             BlockState control = level.getBlockState(pos);
-            paste(level, player, Blueprint.plan(control), Blueprint.planTarget(pos, control));
+            paste(level, player, Blueprint.plan(level, pos), Blueprint.planTarget(pos, control));
         } else if (b.corner().isEmpty()) {
             set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0));
             say(player, "corner");

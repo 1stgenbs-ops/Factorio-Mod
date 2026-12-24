@@ -8,10 +8,23 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
     implementation project(':core')
+    // Both are optional. Without them the classes in ferroworks.mod.compat are never loaded.
+    compileOnly "maven.modrinth:jei:$jei_version"
+    compileOnly "maven.modrinth:jade:$jade_version"
+    // To try the game together with other mods: ./gradlew :mod:runClient -PwithMods
+    if (project.hasProperty('withMods')) {
+        runtimeOnly "maven.modrinth:jei:$jei_version"
+        runtimeOnly "maven.modrinth:mezzconfig:$mezzconfig_version"
+        runtimeOnly "maven.modrinth:jade:$jade_version"
+    }
 }
 
 neoForge {

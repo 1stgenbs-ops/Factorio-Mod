@@ -12,6 +12,7 @@ import ferroworks.mod.research.Technology;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -25,7 +26,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** The screen of any machine or chest. It is drawn from plain rectangles, because its size depends on the machine. */
-final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
+public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private static final int GRID_X = 7, GRID_Y = 43, COLUMNS = 9, CELL = 18;
     private static final int PANEL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, DARK = 0xFF555555, SLOT = 0xFF8B8B8B, INK = 0x404040;
 
@@ -122,6 +123,12 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     // ---- Background ----
 
+    /** Where a machine that makes things shows how far it is, or null for others. */
+    public Rect2i progressBar() {
+        if (menu.layout.out() == 0 && menu.proto.ports().size() == 0) return null;
+        return menu.proto.kind() == Kind.CRAFTER ? new Rect2i(84, 26, 34, 5) : new Rect2i(72, 37, 44, 5);
+    }
+
     @Override
     protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
@@ -130,11 +137,8 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         g.fill(x + 2, y + 2, x + imageWidth - 2, y + imageHeight - 2, PANEL);
         for (Slot s : menu.slots) well(g, x + s.x - 1, y + s.y - 1);
         for (int i = 0; i < menu.proto.ports().size(); i++) gauge(g, i);
-        if (menu.layout.out() > 0 || menu.proto.ports().size() > 0) {
-            boolean picks = menu.proto.kind() == Kind.CRAFTER;
-            int bx = x + (picks ? 84 : 72), by = y + (picks ? 26 : 37), w = picks ? 34 : 44;
-            bar(g, bx, by, w, menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
-        }
+        Rect2i work = progressBar();
+        if (work != null) bar(g, x + work.getX(), y + work.getY(), work.getWidth(), menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
         if (menu.proto.kind() == Kind.LAB) {
             bar(g, x + 43, y + 42, 36, menu.data.get(NodeMenu.PROGRESS), 0xFF7FB8E8);

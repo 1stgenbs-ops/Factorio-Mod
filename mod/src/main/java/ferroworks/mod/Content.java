@@ -159,8 +159,8 @@ public final class Content {
         machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350));
         machine(Proto.frame("alloy_frame").health(350));
         // One of them serves the fastest belt that is planned, 45 items a second.
-        machine(Proto.port("input_block", false, 2250).health(350));
-        machine(Proto.port("output_block", true, 2250).health(350));
+        machine(Proto.port("input_block", false).health(350));
+        machine(Proto.port("output_block", true).health(350));
         machine(Proto.control("assembly_hall", "crafting").health(400));
         machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0).health(150));
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0).health(100));

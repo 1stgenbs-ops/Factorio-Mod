@@ -35,6 +35,14 @@ public class ResearchedRecipe extends ShapedRecipe {
         return research(level).unlocked(r.id().toString()) && r.value().results().stream().allMatch(p -> unlocked(level, p.item()));
     }
 
+    /** A technology that a recipe still waits for, or null. */
+    public static Research.Tech needed(Level level, RecipeHolder<MachineRecipe> r) {
+        Research research = research(level);
+        Research.Tech t = research.needed(r.id().toString());
+        for (MachineRecipe.Part p : r.value().results()) if (t == null) t = research.needed(BuiltInRegistries.ITEM.getKey(p.item()).toString());
+        return t;
+    }
+
     @Override
     public boolean matches(CraftingInput input, Level level) {
         return super.matches(input, level) && unlocked(level, getResultItem(null).getItem());

@@ -191,9 +191,12 @@ public final class FactoryTests {
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
         p.getInventory().setItem(0, new ItemStack(ours("assembler"), 20));
         p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
+        p.getInventory().setItem(2, new ItemStack(ours("input_block")));
+        p.getInventory().setItem(3, new ItemStack(ours("output_block")));
         BlockState control = h.getLevel().getBlockState(pos);
-        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(control), Blueprint.planTarget(pos, control));
-        h.assertTrue(p.getInventory().countItem(ours("assembler")) == 3 && p.getInventory().countItem(ours("alloy_frame")) == 0, "pays for 17 assemblers and 8 frames");
+        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(pos, control));
+        h.assertTrue(p.getInventory().countItem(ours("assembler")) == 3 && p.getInventory().countItem(ours("alloy_frame")) == 2, "pays for 17 assemblers and 6 frames");
+        h.assertTrue(p.getInventory().countItem(ours("input_block")) == 0 && p.getInventory().countItem(ours("output_block")) == 0, "and for one input and one output block");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
         h.runAfterDelay(2, () -> {
             h.assertTrue(hall.machines().size() == 18 && hall.speed() == 10800, "works as one, speed " + hall.speed());

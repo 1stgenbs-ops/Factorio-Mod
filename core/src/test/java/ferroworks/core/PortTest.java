@@ -1,6 +1,5 @@
 package ferroworks.core;
 
-import ferroworks.core.fluid.Boiler;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Node;
@@ -39,52 +38,87 @@ class PortTest {
         for (int i = 0; i < ticks; i++) f.tick();
     }
 
-    @Test
-    void carriesFromChestToChest() {
-        Port in = port("input", 5, 64, 2), out = port("output", 5, 64, 0);
-        Node from = f.place("chest", Pos.of(6, 64, 2), Dir.NORTH), to = f.place("chest", Pos.of(6, 64, 0), Dir.NORTH);
-        from.insert(plate, 400);
-        from.insert(circuit, 5);
-        run(300);
-        assertEquals(Halls.MACHINES, hall.machines().size());
-        assertSame(hall, in.control());
-        assertEquals(200, count(to, gear));
-        assertEquals(0, count(from, plate));
-        assertEquals(5, count(from, circuit), "what the recipe does not need stays");
-        assertEquals(0, count(from, gear));
-        assertSame(hall, out.control());
+    /** An inserter on the east side of the hall between a chest and the block of the hall in the same row. */
+    Chest arm(int z, boolean into) {
+        f.place("inserter", Pos.of(6, 64, z), into ? Dir.WEST : Dir.EAST);
+        return (Chest) f.place("chest", Pos.of(7, 64, z), Dir.NORTH);
     }
 
     @Test
-    void oneBlockKeepsUpWithAFastBelt() {
+    void insertersUseTheBlocks() {
+        Port in = port("input", 5, 64, 2), out = port("output", 5, 64, 0);
+        f.place("pole", Pos.of(6, 64, 1), Dir.NORTH);
+        Chest from = arm(2, true), to = arm(0, false);
+        from.insert(plate, 20);
+        from.insert(circuit, 5);
+        run(900);
+        assertEquals(Halls.MACHINES, hall.machines().size());
+        assertSame(hall, in.control());
+        assertSame(hall, out.control());
+        assertEquals(10, count(to, gear));
+        assertEquals(0, count(from, plate));
+        assertEquals(5, count(from, circuit), "what the recipe does not need stays");
+    }
+
+    @Test
+    void nothingMovesWithoutInserters() {
         port("input", 5, 64, 2);
         port("output", 5, 64, 0);
-        for (int x = 14; x > 5; x--) f.place("fast_belt", Pos.of(x, 64, 2), Dir.WEST);
-        for (int x = 6; x < 15; x++) f.place("fast_belt", Pos.of(x, 64, 0), Dir.EAST);
-        for (int z = 0; z <= 3; z += 3) ((Boiler) f.at(Pos.of(0, 64, z))).insert(f.catalog.items.id("coal"), 45);
-        int in = 0, made = 0;
-        for (int t = 0; t < 1200; t++) {
-            for (int l = 0; l < 2; l++) if (f.belts.put(f.belts.at(Pos.of(14, 64, 2)), l, plate)) in++;
+        Node from = f.place("chest", Pos.of(6, 64, 2), Dir.NORTH), to = f.place("chest", Pos.of(6, 64, 0), Dir.NORTH);
+        from.insert(plate, 20);
+        hall.insert(plate, 4);
+        run(100);
+        assertEquals(20, count(from, plate));
+        assertEquals(0, count(to, gear));
+        assertEquals(2, hall.outputCount(0));
+    }
+
+    @Test
+    void allOtherBlocksAreShut() {
+        f.place("pole", Pos.of(6, 64, 3), Dir.NORTH);
+        // The middle of the side is one of the machines, the corner a frame.
+        Chest machine = arm(1, true), corner = arm(2, true);
+        machine.insert(plate, 20);
+        corner.insert(plate, 20);
+        run(200);
+        assertEquals(20, count(machine, plate));
+        assertEquals(20, count(corner, plate));
+        assertEquals(Node.Status.NO_INPUT_BLOCK, hall.status);
+        port("input", 5, 64, 2);
+        run(200);
+        assertEquals(20, count(machine, plate));
+        assertTrue(count(corner, plate) < 20);
+        // By themselves the machines take items as usual.
+        f.remove(hall, (item, n) -> {});
+        run(200);
+        assertTrue(count(machine, plate) < 20);
+    }
+
+    @Test
+    void aFullMachineAsksForAnOutputBlock() {
+        for (int t = 0; t < 100; t++) {
+            if (hall.accepts(plate) > 0) hall.insert(plate, hall.accepts(plate));
             f.tick();
-            if (f.belts.take(f.belts.at(Pos.of(14, 64, 0)), i -> i == gear) != 0 && t >= 600) made++;
         }
-        // 30 plates a second make 15 gears.
-        assertEquals(450, made, 15);
-        assertTrue(in > 1700, "the belt keeps moving, " + in);
+        assertEquals(Node.Status.NO_OUTPUT_BLOCK, hall.status);
+        port("output", 5, 64, 0);
+        run(2);
+        assertEquals(Node.Status.OUTPUT_FULL, hall.status);
     }
 
     @Test
     void aFilterLetsOnlyOneItemThrough() {
         Port in = port("input", 5, 64, 2);
         in.setFilter(circuit);
-        Node from = f.place("chest", Pos.of(6, 64, 2), Dir.NORTH);
+        f.place("pole", Pos.of(6, 64, 3), Dir.NORTH);
+        Chest from = arm(2, true);
         from.insert(plate, 50);
-        run(40);
+        run(100);
         assertEquals(50, count(from, plate));
         assertEquals(0, in.accepts(plate));
         in.setFilter(plate);
-        run(40);
-        assertTrue(count(from, plate) < 50);
+        run(100);
+        assertTrue(count(from, plate) < 50, "the change wakes the inserter");
     }
 
     @Test
@@ -109,9 +143,10 @@ class PortTest {
         Port in = port("input", 5, 64, 2);
         port("output", 5, 64, 0);
         in.setFilter(plate);
-        f.place("chest", Pos.of(6, 64, 2), Dir.NORTH).insert(plate, 900);
-        f.place("chest", Pos.of(6, 64, 0), Dir.NORTH);
-        run(77);
+        f.place("pole", Pos.of(6, 64, 1), Dir.NORTH);
+        arm(2, true).insert(plate, 900);
+        arm(0, false);
+        run(177);
         new RegionStore(dir).save(f);
         Factory g = new Factory(TestCatalog.create());
         new RegionStore(dir).load(g);
@@ -119,8 +154,9 @@ class PortTest {
         for (int i = 0; i < 100; i++) {
             f.tick();
             g.tick();
-            assertEquals(count(f.at(Pos.of(6, 64, 0)), gear), count(g.at(Pos.of(6, 64, 0)), gear));
-            assertEquals(count(f.at(Pos.of(6, 64, 2)), plate), count(g.at(Pos.of(6, 64, 2)), plate));
+            assertEquals(count(f.at(Pos.of(7, 64, 0)), gear), count(g.at(Pos.of(7, 64, 0)), gear));
+            assertEquals(count(f.at(Pos.of(7, 64, 2)), plate), count(g.at(Pos.of(7, 64, 2)), plate));
         }
+        assertTrue(count(g.at(Pos.of(7, 64, 0)), gear) > 0);
     }
 }

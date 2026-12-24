@@ -70,7 +70,7 @@ public class MachineItem extends BlockItem {
             case TUNNEL -> "tunnel";
             case COUPLER -> "coupler";
             case PORT -> machine.proto.name();
-            case CRAFTER -> machine.proto.ports().size() > 0 ? machine.proto.name() : null;
+            case CRAFTER -> machine.proto.isControl() || machine.proto.ports().size() > 0 ? machine.proto.name() : null;
             default -> null;
         };
         if (help != null) lines.add(Component.translatable("message.ferroworks.help." + help).withStyle(ChatFormatting.GRAY));

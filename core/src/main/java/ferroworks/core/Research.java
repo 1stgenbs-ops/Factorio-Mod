@@ -111,6 +111,11 @@ public final class Research {
         return by == null || by.stream().anyMatch(t -> isDone(t.name));
     }
 
+    /** A technology that would allow this, or null when nothing has to be researched for it any more. */
+    public Tech needed(String item) {
+        return unlocked(item) ? null : byItem.get(item).get(0);
+    }
+
     /** True when everything before it is finished or already in the queue. */
     public boolean canQueue(String name) {
         Tech t = techs.get(name);

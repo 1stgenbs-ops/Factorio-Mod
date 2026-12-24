@@ -162,15 +162,25 @@ public final class NodeMenu extends AbstractContainerMenu {
         return i < 0 || i >= recipes.size() ? null : recipes.get(i).value();
     }
 
-    /** Assemblers: sets the recipe. Chests: sets how many slots automation may fill. */
+    /** The button that sets a recipe and puts in what the player has for it: enough for one craft, or as much as fits. */
+    public int fillButton(int recipe, boolean all) {
+        return recipe + recipes.size() * (all ? 2 : 1);
+    }
+
+    /** Crafters: sets the recipe and may fill it. Chests: sets how many slots automation may fill. */
     @Override
     public boolean clickMenuButton(Player player, int button) {
-        if (node instanceof Crafter c && !c.isFurnace() && button >= 0 && button < recipes.size()) {
+        if (node instanceof Crafter c && button >= 0 && button < 3 * recipes.size()) {
             Catalog cat = factory.catalog;
-            Recipe r = cat.recipes.get(recipes.get(button).id().toString());
+            RecipeHolder<MachineRecipe> chosen = recipes.get(button % recipes.size());
+            Recipe r = cat.recipes.get(chosen.id().toString());
             if (r == null || !factory.unlocked(r)) return false;
-            c.setRecipe(r, (item, count) ->
-                    Content.stacks(cat, item, count, player.getInventory()::placeItemBackInInventory));
+            // Furnaces choose by themselves.
+            if (!c.isFurnace()) {
+                c.setRecipe(r, (item, count) ->
+                        Content.stacks(cat, item, count, player.getInventory()::placeItemBackInInventory));
+            }
+            if (button >= recipes.size()) fill(player.getInventory(), chosen.value(), button >= 2 * recipes.size());
             return true;
         }
         if (node instanceof Chest c && button >= 0 && button <= c.item.length) {
@@ -179,6 +189,19 @@ public final class NodeMenu extends AbstractContainerMenu {
             return true;
         }
         return false;
+    }
+
+    private void fill(Inventory from, MachineRecipe r, boolean all) {
+        for (int i = 0; i < Math.min(layout.in, r.ingredients().size()); i++) {
+            MachineRecipe.Part part = r.ingredients().get(i);
+            Slot to = slots.get(i);
+            for (int j = 0; j < Inventory.INVENTORY_SIZE; j++) {
+                ItemStack have = from.getItem(j);
+                int more = (all ? have.getMaxStackSize() : part.count()) - to.getItem().getCount();
+                if (more > 0 && part.test(have)) to.safeInsert(have, more);
+            }
+        }
+        from.setChanged();
     }
 
     @Override

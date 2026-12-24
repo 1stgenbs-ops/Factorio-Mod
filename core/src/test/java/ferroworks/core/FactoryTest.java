@@ -99,15 +99,6 @@ class FactoryTest {
         // 18 x 0.5 x 1.2 = 10.8 crafting speed is 21.6 gears a second, for 18 x 75 kW x 0.8 and the idle share.
         assertEquals(216, work(hall, 200), 3);
         assertEquals((1_080_000 + 36_000) / 20, hall.net.demand);
-        // Any block of the hall gives the same storage to an inserter.
-        Node chest = f.place("chest", Pos.of(7, 64, 1), Dir.NORTH);
-        f.place("pole", Pos.of(6, 64, 3), Dir.NORTH);
-        f.place("inserter", Pos.of(6, 64, 1), Dir.EAST);
-        for (int t = 0; t < 100; t++) {
-            if (hall.accepts(plate) > 0) hall.insert(plate, hall.accepts(plate));
-            f.tick();
-        }
-        assertTrue(count(chest, gear) >= 3);
     }
 
     @Test

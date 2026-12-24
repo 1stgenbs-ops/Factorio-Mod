@@ -909,6 +909,14 @@ def language():
         "needs_water": "The pump has to stand on water",
         "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
         "fluid": "%s: %s of %s", "limit": "Scroll: automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "moves": "Moves %s kW", "makes": "Makes %s kW of %s kW", "chest": "Automation fills %s of %s slots", "rounds": "%s shots left",
+        "only": "Only moves %s", "makes_item": "Makes: %s", "researches": "Researches: %s", "ore_left": "Ore left: %s",
+        "oil_rate": "Yield %s%%, %s crude oil per second", "draws": "Uses %s kW", "draws_part": "Wants %s kW, gets %s%% of it",
+        "health": "Damaged, %s%% left", "recipe.needs": "Needs research: %s", "recipe.after": "Research: %s", "recipe.other": "Another machine makes this"}.items()}
+    t |= {f"recipes.{ID}.{k}": v for k, v in {"crafting": "Assembling", "smelting": "Smelting", "alloying": "Alloying",
+                                              "oil_processing": "Oil Processing", "chemistry": "Chemistry"}.items()}
+    t |= {f"config.jade.plugin_{ID}": "Ferroworks", f"config.jade.plugin_{ID}.machine": "State of machines", f"config.jade.plugin_{ID}.deposit": "Ore left in deposits"}
     t |= {f"block.{ID}.nest": "Skitter Nest", f"block.{ID}.nest_crust": "Nest Crust"}
     for k in SKITTERS:
         t[f"entity.{ID}.{k}_skitter"] = f"{k.title()} Skitter"
@@ -938,8 +946,9 @@ def language():
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
         "port.alone": "Belongs in a corner of a finished assembly hall",
-        "help.input_block": "Takes the place of a frame. Brings in what the machine needs from belts and storage beside it",
-        "help.output_block": "Takes the place of a frame. Puts what the machine makes on belts and into storage beside it",
+        "help.input_block": "Takes the place of a frame. Inserters put here what the machine needs",
+        "help.output_block": "Takes the place of a frame. Inserters take from here what the machine makes",
+        "help.assembly_hall": "Click it with an empty blueprint to see and add what is missing. Inserters only reach it through input and output blocks",
         "help.coupler": "Joins the electric network to the cables of other mods. Right-click to turn it round",
         "coupler.takes": "Takes power in from cables", "coupler.gives": "Gives spare power of the steam engines away",
         "coupler.no_pole": "It has to stand in the area of an electric pole",
@@ -953,7 +962,7 @@ def language():
     t |= {f"status.{ID}.{k}": v for k, v in {
         "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
         "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "incomplete": "Hold a blueprint to see what is missing"}.items()}
+        "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "no_input_block": "Needs an input block", "no_output_block": "Needs an output block", "incomplete": "Hold a blueprint to see what is missing"}.items()}
     write(ASSETS / "lang/en_us.json", t)
 
 
@@ -1022,8 +1031,8 @@ def recipes():
         ("lab", 1, 2, {"circuit": 10, "iron_gear": 10, "transport_belt": 4}),
         ("red_science", 1, 5, {"copper_plate": 1, "iron_gear": 1}), ("green_science", 1, 6, {"inserter": 1, "transport_belt": 1}),
         ("alloy_frame", 1, 1, {"bronze_plate": 6, "iron_stick": 4}),
-        ("input_block", 1, 1, {"alloy_frame": 1, "inserter": 2, "circuit": 2}),
-        ("output_block", 1, 1, {"alloy_frame": 1, "inserter": 2, "circuit": 2}),
+        ("input_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}),
+        ("output_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}),
         ("assembly_hall", 1, 5, {"blueprint": 1, "circuit": 10, "iron_gear": 10, "bronze_plate": 10}),
         ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
         ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),

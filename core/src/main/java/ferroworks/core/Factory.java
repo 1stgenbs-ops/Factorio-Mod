@@ -110,7 +110,6 @@ public final class Factory {
     private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
     private final List<Coupler> couplers = new ArrayList<>();
-    private final List<Port> ports = new ArrayList<>();
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
     private final Set<Node> relink = new LinkedHashSet<>();
@@ -151,8 +150,8 @@ public final class Factory {
 
     /** What a machine that touches this side of a cell gives items to and takes them from, or null. */
     public Node partner(long pos, Dir side) {
-        Node n = masterAt(pos);
-        return n == null ? outside.at(pos, side) : n;
+        Node n = cells.get(pos);
+        return n == null ? outside.at(pos, side) : n.shut() ? null : n;
     }
 
     public Node byId(long id) {
@@ -231,7 +230,7 @@ public final class Factory {
             case BOILER -> new Boiler(this, id, p, pos, dir);
             case ENGINE -> new Engine(this, id, p, pos, dir);
             case COUPLER -> new Coupler(id, p, pos, dir, exit);
-            case PORT -> new Port(this, id, p, pos, dir);
+            case PORT -> new Port(id, p, pos, dir);
         };
     }
 
@@ -248,10 +247,7 @@ public final class Factory {
                 hallsDirty |= !controls.isEmpty();
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
-            case Port p -> {
-                ports.add(p);
-                hallsDirty |= !controls.isEmpty();
-            }
+            case Port p -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.add(d);
             case Lab l -> labs.add(l);
             case Turret t -> turrets.add(t);
@@ -270,7 +266,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, ports)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
     }
@@ -295,10 +291,7 @@ public final class Factory {
                 }
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
-            case Port p -> {
-                ports.remove(p);
-                hallsDirty |= !controls.isEmpty();
-            }
+            case Port p -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.remove(d);
             case Lab l -> labs.remove(l);
             case Turret t -> turrets.remove(t);
@@ -378,7 +371,6 @@ public final class Factory {
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
         for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
-        for (int i = 0, n = ports.size(); i < n; i++) ports.get(i).tick(this);
         for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);
         belts.tick();
         pollution.tick(nodes, time);

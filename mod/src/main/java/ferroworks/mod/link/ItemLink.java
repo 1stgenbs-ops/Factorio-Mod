@@ -30,9 +30,10 @@ final class ItemLink implements IItemHandler {
 
     /** The slots of the machine that is here at the moment, or null. */
     private NodeContainer slots() {
-        Node n = f.masterAt(pos);
+        Node n = f.at(pos);
         port = n instanceof Port p ? p : null;
         if (port != null) n = port.control();
+        else if (n != null && n.shut()) n = null;
         if (n != node) {
             node = n;
             slots = n == null || !NodeMenu.hasSlots(n.proto) ? null : new NodeContainer(f, n);

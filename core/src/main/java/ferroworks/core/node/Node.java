@@ -14,7 +14,9 @@ import java.util.function.IntPredicate;
 
 /** One placed thing in the factory. The Minecraft block only shows it. */
 public abstract class Node {
-    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE, NO_RESEARCH, NO_AMMO }
+    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE, NO_RESEARCH, NO_AMMO,
+        /** A larger machine without an input or output block, which it needs now. */
+        NO_INPUT_BLOCK, NO_OUTPUT_BLOCK }
 
     public final long id;
     public final Proto proto;
@@ -36,6 +38,11 @@ public abstract class Node {
     /** Who handles items for this block: itself, or the larger machine that it is a part of. */
     public Node master() {
         return this;
+    }
+
+    /** True for a part of a larger machine that inserters and pipes cannot use, because it has input and output blocks for them. */
+    public boolean shut() {
+        return false;
     }
 
     /** The fluids inside, or nothing. */
@@ -73,7 +80,7 @@ public abstract class Node {
         return false;
     }
 
-    public final void sleep(Inserter i) {
+    public void sleep(Inserter i) {
         for (Inserter s : sleepers) if (s == i) return;
         sleepers = Arrays.copyOf(sleepers, sleepers.length + 1);
         sleepers[sleepers.length - 1] = i;

@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import ferroworks.core.Factory;
 import ferroworks.core.Halls;
+import ferroworks.core.Proto;
 import ferroworks.core.Recipe;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
@@ -33,7 +34,9 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -161,23 +164,54 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
 
     // ---- Larger machines ----
 
-    /** The blocks around a control block, as something to paste at {@link #planTarget}. */
-    public static Blueprint plan(BlockState control) {
-        Direction front = control.getValue(MachineBlock.FACING);
+    /**
+     * The blocks around a control block, as something to paste at {@link #planTarget}. Corners that are already there
+     * stay as they are. Where they are missing, one becomes an input block, one an output block and the others frames.
+     */
+    public static Blueprint plan(BlockGetter level, BlockPos control) {
+        BlockState front = level.getBlockState(control);
+        Direction ahead = front.getValue(MachineBlock.FACING);
+        BlockPos centre = control.relative(ahead.getOpposite());
+        Map<BlockPos, BlockState> corners = corners(level, centre, ahead);
         List<Entry> blocks = new ArrayList<>(27);
         for (int y = -1; y <= 1; y++) {
             for (int z = -1; z <= 1; z++) {
                 for (int x = -1; x <= 1; x++) {
-                    BlockState s = switch (Halls.part(x, y, z, MachineBlock.dir(control))) {
-                        case CONTROL -> control.getBlock().defaultBlockState();
-                        case FRAME -> Content.MACHINES.get("alloy_frame").get().defaultBlockState();
-                        case MACHINE -> Content.MACHINES.get("assembler").get().defaultBlockState();
+                    BlockState s = switch (Halls.part(x, y, z, MachineBlock.dir(front))) {
+                        case CONTROL -> front.getBlock().defaultBlockState();
+                        case FRAME -> corners.get(centre.offset(x, y, z));
+                        case MACHINE -> machine("assembler");
                     };
-                    blocks.add(new Entry(new BlockPos(x + 1, y + 1, z + 1), s.setValue(MachineBlock.FACING, front), Settings.NONE));
+                    blocks.add(new Entry(new BlockPos(x + 1, y + 1, z + 1), s.setValue(MachineBlock.FACING, ahead), Settings.NONE));
                 }
             }
         }
         return new Blueprint(Optional.empty(), new BlockPos(3, 3, 3), blocks, 0);
+    }
+
+    /** What belongs in the eight corners. The bottom ones at the front come first, because inserters reach them best. */
+    private static Map<BlockPos, BlockState> corners(BlockGetter level, BlockPos centre, Direction front) {
+        Map<BlockPos, BlockState> corners = new LinkedHashMap<>();
+        for (int y = -1; y <= 1; y += 2) {
+            for (Direction d : List.of(front, front.getOpposite())) {
+                for (Direction side : List.of(front.getClockWise(), front.getCounterClockWise())) {
+                    BlockPos pos = centre.relative(d).relative(side).above(y);
+                    BlockState s = level.getBlockState(pos);
+                    boolean fits = s.getBlock() instanceof MachineBlock m && (m.proto.kind() == Proto.Kind.FRAME || m.proto.kind() == Proto.Kind.PORT);
+                    corners.put(pos, fits ? s : null);
+                }
+            }
+        }
+        for (String port : List.of("input_block", "output_block")) {
+            if (corners.values().stream().anyMatch(s -> s != null && s.is(Content.MACHINES.get(port)))) continue;
+            corners.entrySet().stream().filter(e -> e.getValue() == null).findFirst().ifPresent(e -> e.setValue(machine(port)));
+        }
+        corners.replaceAll((pos, s) -> s == null ? machine("alloy_frame") : s);
+        return corners;
+    }
+
+    private static BlockState machine(String name) {
+        return Content.MACHINES.get(name).get().defaultBlockState();
     }
 
     public static BlockPos planTarget(BlockPos control, BlockState s) {
@@ -188,7 +222,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     public static boolean needsPlan(BlockGetter level, BlockPos pos) {
         BlockState s = level.getBlockState(pos);
         if (!(s.getBlock() instanceof MachineBlock m) || !m.proto.isControl()) return false;
-        Blueprint b = plan(s);
+        Blueprint b = plan(level, pos);
         BlockPos origin = b.origin(planTarget(pos, s));
         for (Entry e : b.blocks) if (!built(level.getBlockState(origin.offset(e.offset)), e.state)) return true;
         return false;

@@ -71,6 +71,14 @@ public final class Drill extends Machine {
         return cells == null ? 0 : cells.length;
     }
 
+    /** How much ore the cells below still hold. */
+    public long left(Factory f) {
+        if (cells == null) survey(f);
+        long sum = 0;
+        for (long c : cells) sum += f.deposits.amount(c);
+        return sum;
+    }
+
     @Override
     public int accepts(int item) {
         return burner == null ? 0 : burner.accepts(f, item);

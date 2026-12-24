@@ -10,17 +10,13 @@ import ferroworks.core.Stack;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Line;
 import ferroworks.core.fluid.FluidNode;
-import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
-import ferroworks.core.node.Pole;
-import ferroworks.core.node.Port;
 import ferroworks.core.power.Coupler;
-import ferroworks.core.power.PowerNet;
 import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
@@ -77,7 +73,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -537,39 +532,10 @@ public final class FactoryLevel {
             level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(MachineBlock.EXIT, c.gives()));
             level.invalidateCapabilities(pos);
         }
-        Component info = describe(n);
+        Component info = Readout.line(factory, n);
         if (info == null) return InteractionResult.PASS;
         player.displayClientMessage(info, true);
         return InteractionResult.CONSUME;
-    }
-
-    private Component describe(Node n) {
-        factory.nets();
-        return switch (n) {
-            case Pole p when p.net != null -> {
-                PowerNet net = p.net;
-                yield Component.translatable("message.ferroworks.network", net.demand * 20 / 1000, net.capacity * 20 / 1000,
-                        net.satisfaction * 100L / Machine.FULL);
-            }
-            case Coupler c -> Component.translatable(c.net == null ? "message.ferroworks.coupler.no_pole" : c.gives() ? "message.ferroworks.coupler.gives"
-                    : "message.ferroworks.coupler.takes");
-            case Port p when p.control() == null -> Component.translatable("message.ferroworks.port.alone");
-            case Filtered i -> i.filter() == 0 ? status(n) : Component.translatable("message.ferroworks.filter",
-                    Content.item(factory.catalog, i.filter()).getDescription(), status(n));
-            case Pumpjack p -> Component.translatable("message.ferroworks.pumpjack", status(n), p.yield(factory) / Pumpjack.PER_PERCENT,
-                    String.format(Locale.ROOT, "%.1f", p.yield(factory) / (double) Pumpjack.PER_PERCENT / 10));
-            case FluidNode f -> {
-                var seg = f.boxes()[f.boxes().length - 1].segment;
-                yield Component.translatable("message.ferroworks.fluid",
-                        Component.translatable("fluid.ferroworks." + (seg.fluid == 0 ? "none" : factory.catalog.fluids.name(seg.fluid))),
-                        seg.amount / FluidNode.UNIT, seg.capacity / FluidNode.UNIT);
-            }
-            default -> null;
-        };
-    }
-
-    public static Component status(Node n) {
-        return Component.translatable("status.ferroworks." + n.status.name().toLowerCase(Locale.ROOT));
     }
 
     /** Clicking an inserter, input or output block with an item makes it move only that item; clicking with the same item again clears it. */
@@ -578,6 +544,6 @@ public final class FactoryLevel {
         if (!(n instanceof Filtered i)) return;
         int item = Content.id(factory.catalog, stack.getItem());
         i.setFilter(i.filter() == item ? 0 : item);
-        player.displayClientMessage(describe(n), true);
+        player.displayClientMessage(Readout.line(factory, n), true);
     }
 }

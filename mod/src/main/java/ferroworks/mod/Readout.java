@@ -1,0 +1,149 @@
+package ferroworks.mod;
+
+import ferroworks.core.Factory;
+import ferroworks.core.Research;
+import ferroworks.core.Stack;
+import ferroworks.core.fluid.Box;
+import ferroworks.core.fluid.Engine;
+import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.fluid.Segment;
+import ferroworks.core.node.Chest;
+import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Drill;
+import ferroworks.core.node.Filtered;
+import ferroworks.core.node.Frame;
+import ferroworks.core.node.Lab;
+import ferroworks.core.node.Machine;
+import ferroworks.core.node.Node;
+import ferroworks.core.node.Node.Status;
+import ferroworks.core.node.Pole;
+import ferroworks.core.node.Port;
+import ferroworks.core.node.Turret;
+import ferroworks.core.power.Coupler;
+import ferroworks.mod.research.ResearchData;
+import ferroworks.mod.research.Technology;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Tells players in words how a machine is doing. */
+public final class Readout {
+    private Readout() {}
+
+    /** The one line that a machine without a screen shows when it is clicked, or null. */
+    static Component line(Factory f, Node n) {
+        f.nets();
+        return switch (n) {
+            case Pole p when p.net != null -> power(p);
+            case Coupler c -> coupler(c);
+            case Port p when p.control() == null -> text("port.alone");
+            case Filtered i -> {
+                Status s = n instanceof Port p ? p.control().status : n.status;
+                yield i.filter() == 0 ? status(s) : text("filter", item(f, i.filter()), status(s));
+            }
+            case Pumpjack p -> text("pumpjack", status(n.status), p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f))));
+            case FluidNode p -> fluid(f, p.boxes()[p.boxes().length - 1].segment);
+            default -> null;
+        };
+    }
+
+    /** All there is to say about a machine, the most important first. */
+    public static List<Component> lines(ServerLevel level, Node block) {
+        Factory f = FactoryLevel.get(level).factory;
+        f.nets();
+        List<Component> lines = new ArrayList<>();
+        // The parts of a larger machine speak for the whole, except for its ports.
+        Node n = block.master();
+        switch (n) {
+            case Pole p -> lines.add(p.net == null ? status(Status.NO_POWER) : power(p));
+            case Coupler c -> {
+                lines.add(coupler(c));
+                if (c.net != null) lines.add(text("moves", c.moved * 20 / 1000));
+            }
+            case Frame p -> lines.add(colored(Status.INCOMPLETE));
+            case Port p -> lines.add(p.control() == null ? text("port.alone").withStyle(ChatFormatting.GOLD) : colored(p.control().status));
+            case Engine e -> lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
+            case Chest c -> {
+                if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
+            }
+            case Turret t -> {
+                lines.add(colored(t.status));
+                if (t.rounds() > 0) lines.add(text("rounds", t.rounds()));
+            }
+            // Pipes and tanks have nothing to do.
+            case FluidNode p when p.getClass() == FluidNode.class -> {}
+            case Machine m -> lines.add(colored(m.status));
+            default -> {}
+        }
+        if (n instanceof Filtered i && i.filter() != 0) lines.add(text("only", item(f, i.filter())));
+        if (n instanceof Crafter c && c.recipe() != null) lines.add(text("makes_item", c.recipe().out().length > 0 ? item(f, c.recipe().out()[0].item())
+                : MachineRecipe.Fluid.title(f.catalog.fluids.name(c.recipe().fluidOut()[0].item()))));
+        if (n instanceof Lab) {
+            Research.Tech tech = ResearchData.get(level.getServer()).research.current();
+            if (tech != null) lines.add(text("researches", Technology.title(tech.name())));
+        }
+        if (n instanceof Drill d) lines.add(text("ore_left", d.left(f)));
+        if (n instanceof Pumpjack p) lines.add(text("oil_rate", p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f)))));
+        if (n instanceof Machine m && m.needsElectricity() && m.net != null) {
+            int met = (int) (m.net.satisfaction * 100L / Machine.FULL);
+            lines.add(met < 100 && m.demand > 0 ? text("draws_part", m.demand * 20 / 1000, met).withStyle(ChatFormatting.GOLD) : text("draws", m.demand * 20 / 1000));
+        }
+        if (n.boxes().length > 0) f.segments();
+        for (Box b : n.boxes()) if (b.segment != null && b.segment.fluid != 0) lines.add(fluid(f, b.segment));
+        if (block.damage > 0) {
+            lines.add(text("health", Math.max(0, block.proto.health() - block.damage) * 100 / block.proto.health()).withStyle(ChatFormatting.RED));
+        }
+        return lines;
+    }
+
+    /** What is left in a cell of ore or an oil seep. */
+    public static Component deposit(Factory f, Stack s) {
+        return s.item() == f.catalog.oil ? text("oil_rate", s.count() / Pumpjack.PER_PERCENT, tenths(oilPerSecond(s.count()))) : text("ore_left", s.count());
+    }
+
+    public static MutableComponent status(Status s) {
+        return Component.translatable("status.ferroworks." + s.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static Component colored(Status s) {
+        return status(s).withStyle(switch (s) {
+            case WORKING -> ChatFormatting.GREEN;
+            case IDLE, NO_INPUT, OUTPUT_FULL -> ChatFormatting.YELLOW;
+            default -> ChatFormatting.GOLD;
+        });
+    }
+
+    private static Component power(Pole p) {
+        return text("network", p.net.demand * 20 / 1000, p.net.capacity * 20 / 1000, p.net.satisfaction * 100L / Machine.FULL);
+    }
+
+    private static Component coupler(Coupler c) {
+        return text(c.net == null ? "coupler.no_pole" : c.gives() ? "coupler.gives" : "coupler.takes");
+    }
+
+    private static Component fluid(Factory f, Segment s) {
+        return text("fluid", MachineRecipe.Fluid.title(s.fluid == 0 ? "none" : f.catalog.fluids.name(s.fluid)), s.amount / FluidNode.UNIT, s.capacity / FluidNode.UNIT);
+    }
+
+    private static double oilPerSecond(int yield) {
+        return yield / (double) Pumpjack.PER_PERCENT / 10;
+    }
+
+    private static String tenths(double n) {
+        return String.format(Locale.ROOT, "%.1f", n);
+    }
+
+    private static Component item(Factory f, int item) {
+        return Content.item(f.catalog, item).getDescription();
+    }
+
+    private static MutableComponent text(String key, Object... with) {
+        return Component.translatable("message.ferroworks." + key, with);
+    }
+}

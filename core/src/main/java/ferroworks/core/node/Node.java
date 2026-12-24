@@ -65,6 +65,14 @@ public abstract class Node {
         return 0;
     }
 
+    /** Ticks between two looks at something that never calls {@link #changed}. */
+    static final int LOOK = 8;
+
+    /** True for something outside of the factory, which never says when it has changed. */
+    public boolean silent() {
+        return false;
+    }
+
     public final void sleep(Inserter i) {
         for (Inserter s : sleepers) if (s == i) return;
         sleepers = Arrays.copyOf(sleepers, sleepers.length + 1);

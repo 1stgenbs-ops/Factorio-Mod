@@ -82,6 +82,14 @@ public final class Factory {
         public void hit(int foe, int damage, Turret by) {}
     };
 
+    /** Blocks next to the factory that are not part of it, such as chests and machines of other mods. */
+    public interface Outside {
+        /** Something that takes and gives items on this side of a block, or null when there can never be anything. */
+        Node at(long pos, Dir side);
+    }
+
+    public Outside outside = (pos, side) -> null;
+
     public final Pollution pollution = new Pollution();
 
     private final Map<Long, Node> cells = new HashMap<>();
@@ -134,6 +142,12 @@ public final class Factory {
     public Node masterAt(long pos) {
         Node n = cells.get(pos);
         return n == null ? null : n.master();
+    }
+
+    /** What a machine that touches this side of a cell gives items to and takes them from, or null. */
+    public Node partner(long pos, Dir side) {
+        Node n = masterAt(pos);
+        return n == null ? outside.at(pos, side) : n;
     }
 
     public Node byId(long id) {

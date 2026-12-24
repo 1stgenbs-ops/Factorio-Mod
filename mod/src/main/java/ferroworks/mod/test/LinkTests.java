@@ -1,0 +1,127 @@
+package ferroworks.mod.test;
+
+import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Node;
+import ferroworks.mod.Ferroworks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+
+import static ferroworks.mod.test.FactoryTests.ROOM;
+import static ferroworks.mod.test.FactoryTests.count;
+import static ferroworks.mod.test.FactoryTests.factory;
+import static ferroworks.mod.test.FactoryTests.give;
+import static ferroworks.mod.test.FactoryTests.id;
+import static ferroworks.mod.test.FactoryTests.ours;
+import static ferroworks.mod.test.FactoryTests.put;
+
+/** Machines next to blocks of Minecraft, which use the same connections as those of other mods. */
+@GameTestHolder(Ferroworks.ID)
+@PrefixGameTestTemplate(false)
+public final class LinkTests {
+    private LinkTests() {}
+
+    private static Container container(GameTestHelper h, int x, int y, int z) {
+        return h.getBlockEntity(new BlockPos(x, y, z));
+    }
+
+    private static IItemHandler items(GameTestHelper h, int x, int y, int z) {
+        IItemHandler i = h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(new BlockPos(x, y, z)), Direction.UP);
+        h.assertTrue(i != null, "no connection for items");
+        return i;
+    }
+
+    /** From one vanilla chest into another, through a furnace of Minecraft that inserters fill and empty. */
+    @GameTest(template = ROOM, timeoutTicks = 600)
+    public static void insertersUseVanillaBlocks(GameTestHelper h) {
+        h.setBlock(1, 2, 1, Blocks.CHEST);
+        ItemStack named = new ItemStack(Items.RAW_IRON);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Keep me"));
+        container(h, 1, 2, 1).setItem(0, named);
+        container(h, 1, 2, 1).setItem(1, new ItemStack(Items.RAW_IRON));
+        container(h, 1, 2, 1).setItem(2, new ItemStack(Items.COAL));
+        give(h, put(h, "burner_inserter", 2, 2, 1, Direction.EAST), Items.COAL, 5);
+        h.setBlock(3, 2, 1, Blocks.FURNACE);
+        give(h, put(h, "burner_inserter", 4, 2, 1, Direction.EAST), Items.COAL, 5);
+        h.setBlock(5, 2, 1, Blocks.BARREL);
+        h.succeedWhen(() -> {
+            h.assertTrue(container(h, 5, 2, 1).countItem(Items.IRON_INGOT) == 1, "no iron yet");
+            h.assertTrue(container(h, 1, 2, 1).getItem(0).getCount() == 1, "items with a name stay where they are");
+            h.assertTrue(container(h, 5, 2, 1).countItem(Items.COAL) == 0, "the fuel stays in the furnace");
+        });
+    }
+
+    /** Hoppers bring plates and coal to a kiln, take the bronze out and put it into one of our chests. */
+    @GameTest(template = ROOM, timeoutTicks = 900)
+    public static void hoppersServeMachines(GameTestHelper h) {
+        Crafter kiln = (Crafter) put(h, "alloy_kiln", 2, 3, 2, Direction.NORTH);
+        kiln.setRecipe(factory(h).catalog.recipes.get("ferroworks:alloying/bronze_plate"), (i, n) -> {});
+        h.setBlock(2, 4, 2, Blocks.HOPPER);
+        container(h, 2, 4, 2).setItem(0, new ItemStack(Items.COAL, 8));
+        container(h, 2, 4, 2).setItem(1, new ItemStack(ours("copper_plate"), 20));
+        container(h, 2, 4, 2).setItem(2, new ItemStack(ours("tin_plate"), 5));
+        h.setBlock(2, 2, 2, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, h.getTestRotation().rotate(Direction.EAST)));
+        Node chest = put(h, "iron_chest", 3, 2, 2, Direction.NORTH);
+        h.succeedWhen(() -> {
+            h.assertTrue(count(h, chest, ours("bronze_plate")) >= 4, "no bronze yet, status " + kiln.status);
+            h.assertTrue(container(h, 2, 4, 2).countItem(Items.COAL) >= 2, "only a little fuel goes in, as with an inserter");
+        });
+    }
+
+    /** A hopper drops onto a belt, and another one at its end takes from it. */
+    @GameTest(template = ROOM, timeoutTicks = 400)
+    public static void hoppersServeBelts(GameTestHelper h) {
+        for (int x = 1; x < 5; x++) put(h, "transport_belt", x, 3, 2, Direction.EAST);
+        h.setBlock(1, 4, 2, Blocks.HOPPER);
+        container(h, 1, 4, 2).setItem(0, new ItemStack(Items.REDSTONE, 6));
+        h.setBlock(4, 2, 2, Blocks.HOPPER);
+        h.succeedWhen(() -> h.assertTrue(container(h, 4, 2, 2).countItem(Items.REDSTONE) == 6, "still on the way"));
+    }
+
+    /** What pipes and storage systems of other mods may do with a chest and an assembler. */
+    @GameTest(template = ROOM)
+    public static void slotsKeepTheRules(GameTestHelper h) {
+        ferroworks.core.node.Chest chest = (ferroworks.core.node.Chest) put(h, "iron_chest", 1, 2, 1, Direction.NORTH);
+        chest.limit = 2;
+        IItemHandler c = items(h, 1, 2, 1);
+        ItemStack left = ItemHandlerHelper.insertItem(c, new ItemStack(Items.DIAMOND, 64), false);
+        h.assertTrue(left.isEmpty(), "one stack fits");
+        for (int i = 0; i < 2; i++) left = ItemHandlerHelper.insertItem(c, new ItemStack(Items.DIAMOND, 64), false);
+        h.assertTrue(left.getCount() == 64 && count(h, chest, Items.DIAMOND) == 128, "the slot limit counts for pipes too");
+        ItemStack worn = new ItemStack(Items.IRON_PICKAXE);
+        worn.setDamageValue(3);
+        h.assertTrue(!c.insertItem(0, worn, true).isEmpty(), "worn tools would lose their damage");
+        h.assertTrue(c.extractItem(0, 10, true).getCount() == 10 && count(h, chest, Items.DIAMOND) == 128, "simulated");
+        h.assertTrue(c.extractItem(0, 10, false).getCount() == 10 && count(h, chest, Items.DIAMOND) == 118, "taken out");
+
+        Crafter a = (Crafter) put(h, "assembler", 3, 2, 1, Direction.NORTH);
+        a.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
+        IItemHandler m = items(h, 3, 2, 1);
+        ItemStack plates = new ItemStack(ours("iron_plate"), 64);
+        int asked = 64 - ItemHandlerHelper.insertItem(m, plates, true).getCount(), given = 64 - ItemHandlerHelper.insertItem(m, plates, false).getCount();
+        h.assertTrue(asked == given && given == a.inputCount(0) && given > 1 && given < 20, "enough for a few crafts, not " + given);
+        h.assertTrue(ItemHandlerHelper.insertItem(m, new ItemStack(ours("circuit")), true).getCount() == 1, "nothing else goes in");
+        h.assertTrue(m.extractItem(0, 1, true).isEmpty(), "ingredients stay inside");
+        a.setOutput(0, 3);
+        h.assertTrue(m.extractItem(4, 64, false).getCount() == 3 && a.outputCount(0) == 0, "products come out");
+        h.assertTrue(id(h, ours("iron_gear")) > 0, "known");
+
+        BlockPos pos = h.absolutePos(new BlockPos(3, 2, 1));
+        h.getLevel().removeBlock(pos, false);
+        h.assertTrue(m.getSlots() == 0 && m.insertItem(0, plates, false).getCount() == 64, "a machine that is gone takes nothing");
+        h.succeed();
+    }
+}

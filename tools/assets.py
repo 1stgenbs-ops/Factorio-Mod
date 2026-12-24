@@ -1078,6 +1078,12 @@ def enemies():
     write(DATA / "minecraft/tags/entity_type/arthropod.json", {"values": [name(f"{k}_skitter") for k in SKITTERS]})
 
 
+def links():
+    """What the machines need to know about blocks of Minecraft and other mods."""
+    write(DATA / ID / "tags/block/inserters_reach_all_sides.json", {
+        "values": [f"minecraft:{b}" for b in ("furnace", "blast_furnace", "smoker", "brewing_stand")]})
+
+
 def worldgen():
     write(DATA / ID / "worldgen/configured_feature/deposits.json", {"type": f"{ID}:deposits", "config": {}})
     write(DATA / ID / "worldgen/placed_feature/deposits.json", {"feature": f"{ID}:deposits", "placement": []})
@@ -1106,6 +1112,6 @@ def test_room():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, oil, pipes, poles, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, worldgen, test_room):
+    for step in (belts, inserters, chests, machines, oil, pipes, poles, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_room):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

@@ -55,6 +55,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -236,8 +237,12 @@ public final class Content {
         return c;
     }
 
+    // Machines and pipes of other mods ask for these all the time, and building names is slow.
+    private static final Map<String, Item> BY_NAME = new ConcurrentHashMap<>();
+    private static final Map<Item, String> NAMES = new ConcurrentHashMap<>();
+
     public static Item item(Catalog c, int id) {
-        return id == 0 ? Items.AIR : BuiltInRegistries.ITEM.get(ResourceLocation.parse(c.items.name(id)));
+        return id == 0 ? Items.AIR : BY_NAME.computeIfAbsent(c.items.name(id), n -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(n)));
     }
 
     /** Splits an amount into stacks. */
@@ -252,7 +257,7 @@ public final class Content {
 
     public static int id(Catalog c, Item item) {
         if (item == Items.AIR) return 0;
-        int id = c.items.id(BuiltInRegistries.ITEM.getKey(item).toString());
+        int id = c.items.id(NAMES.computeIfAbsent(item, i -> BuiltInRegistries.ITEM.getKey(i).toString()));
         c.stackSize(id, item.getDefaultMaxStackSize());
         return id;
     }

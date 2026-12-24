@@ -494,11 +494,40 @@ public final class Belts {
 
     /** Puts an item near the middle of a belt. */
     public boolean put(Belt b, int l, int item) {
+        return put(b, l, item, false);
+    }
+
+    /** @param dry only tells whether there is room */
+    public boolean put(Belt b, int l, int item, boolean dry) {
         flush();
         int mid = b.visibleStart() + TILE / 2;
-        if (!b.line.lanes[l].insert(item, mid - TILE / 8, mid + TILE / 8, mid)) return false;
-        b.line.touched = true;
+        if (!b.line.lanes[l].insert(item, mid - TILE / 8, mid + TILE / 8, mid, dry)) return false;
+        if (!dry) b.line.touched = true;
         return true;
+    }
+
+    /** Most items that one lane of one block shows. */
+    public static final int PER_LANE = TILE / SPACING;
+
+    /** The item in place {@code k} of a lane, counted from the front of the visible part, or 0. */
+    public int peek(Belt b, int l, int k) {
+        int i = place(b, l, k);
+        return i < 0 ? 0 : b.line.lanes[l].item(i);
+    }
+
+    /** Takes the item that {@link #peek} shows. */
+    public int takeAt(Belt b, int l, int k) {
+        int i = place(b, l, k);
+        if (i < 0) return 0;
+        b.line.touched = true;
+        return b.line.lanes[l].remove(i);
+    }
+
+    private int place(Belt b, int l, int k) {
+        flush();
+        int from = b.visibleStart();
+        int[] left = {k};
+        return b.line.lanes[l].find(from, from + TILE, item -> left[0]-- == 0);
     }
 
     /** Lane on the far side of a belt for something that places items in direction {@code dir}. */

@@ -24,6 +24,8 @@ public final class Inserter extends Machine {
     private int filter;
     /** Set while nothing the inserter touches can have changed. */
     boolean asleep;
+    /** While asleep: when to look again without being told. */
+    private long alarm;
 
     private Node source, target;
     private Belt sourceBelt, targetBelt;
@@ -68,8 +70,8 @@ public final class Inserter extends Machine {
         long from = Pos.step(pos, dir, -proto.reach()), to = Pos.step(pos, dir, proto.reach());
         sourceBelt = f.belts.at(from);
         targetBelt = f.belts.at(to);
-        source = sourceBelt == null ? f.masterAt(from) : null;
-        target = targetBelt == null ? f.masterAt(to) : null;
+        source = sourceBelt == null ? f.partner(from, dir) : null;
+        target = targetBelt == null ? f.partner(to, dir.opposite()) : null;
         asleep = false;
     }
 
@@ -88,7 +90,8 @@ public final class Inserter extends Machine {
 
     @Override
     public void tick(Factory f) {
-        if (asleep) return;
+        if (asleep && f.time() < alarm) return;
+        asleep = false;
         if (phase == 0 && held == 0 && !pick()) return;
         if (phase == HALF && held != 0 && !drop()) return;
 
@@ -120,15 +123,11 @@ public final class Inserter extends Machine {
             item = f.belts.take(sourceBelt, this::wanted);
         } else if (source != null) {
             item = source.offers(this::wanted);
-            if (item != 0) source.extract(item, 1);
+            if (item != 0 && source.extract(item, 1) == 0) item = 0;
         }
         if (item == 0) {
             rest(Status.NO_INPUT);
-            if (sourceBelt == null) {
-                asleep = true;
-                if (source != null) source.sleep(this);
-                if (target != null) target.sleep(this);
-            }
+            if (sourceBelt == null) sleep(source, target);
             return false;
         }
         if (wantsFuel(item)) {
@@ -154,11 +153,16 @@ public final class Inserter extends Machine {
             return true;
         }
         rest(Status.OUTPUT_FULL);
-        if (targetBelt == null) {
-            asleep = true;
-            if (target != null) target.sleep(this);
-        }
+        if (targetBelt == null) sleep(target, null);
         return false;
+    }
+
+    /** Waits until one of these changes. */
+    private void sleep(Node a, Node b) {
+        asleep = true;
+        alarm = a != null && a.silent() || b != null && b.silent() ? f.time() + LOOK : Long.MAX_VALUE;
+        if (a != null && !a.silent()) a.sleep(this);
+        if (b != null && !b.silent()) b.sleep(this);
     }
 
     @Override

@@ -130,6 +130,11 @@ public final class Lane {
 
     /** Puts an item as close as possible to {@code want}, between {@code lo} and {@code hi}, if there is room. */
     boolean insert(int id, int lo, int hi, int want) {
+        return insert(id, lo, hi, want, false);
+    }
+
+    /** @param dry only tells whether there is room */
+    boolean insert(int id, int lo, int hi, int want, boolean dry) {
         // Find the first item behind the wanted place.
         int i = 0, ahead = Integer.MIN_VALUE / 2, d = 0;
         for (; i < size; i++) {
@@ -140,6 +145,7 @@ public final class Lane {
         lo = Math.max(lo, ahead + Belts.SPACING);
         if (i < size) hi = Math.min(hi, d - Belts.SPACING);
         if (lo > hi) return false;
+        if (dry) return true;
         int at = Math.max(lo, Math.min(hi, want));
         if (i == size) {
             pushTail(id, at);

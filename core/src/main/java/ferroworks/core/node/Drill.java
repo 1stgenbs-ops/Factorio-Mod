@@ -25,6 +25,8 @@ public final class Drill extends Machine {
     private int held;
     private Node target;
     private Belt belt;
+    /** When to try again to hand the item over to something outside of the factory. */
+    private long retry;
     private final Factory f;
 
     public Drill(Factory f, long id, Proto proto, long pos, Dir dir) {
@@ -39,8 +41,9 @@ public final class Drill extends Machine {
 
     @Override
     public void link(Factory f) {
-        target = f.masterAt(outputPos());
         belt = f.belts.at(outputPos());
+        target = belt == null ? f.partner(outputPos(), dir.opposite()) : null;
+        retry = 0;
     }
 
     private void survey(Factory f) {
@@ -109,9 +112,10 @@ public final class Drill extends Machine {
     private boolean deliver(Factory f) {
         if (belt != null) {
             if (!f.belts.put(belt, Belts.nearLane(belt, dir), held)) return false;
-        } else if (target != null && target.accepts(held) > 0) {
+        } else if (f.time() >= retry && target != null && target.accepts(held) > 0) {
             target.insert(held, 1);
         } else {
+            if (f.time() >= retry && target != null && target.silent()) retry = f.time() + LOOK;
             return false;
         }
         held = 0;

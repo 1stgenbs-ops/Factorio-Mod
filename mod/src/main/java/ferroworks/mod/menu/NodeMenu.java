@@ -72,6 +72,11 @@ public final class NodeMenu extends AbstractContainerMenu {
                 || p.burner() && p.kind() != Kind.INSERTER;
     }
 
+    /** True when the machine holds items, even if it has no screen. */
+    public static boolean hasSlots(Proto p) {
+        return (hasMenu(p) || p.burner()) && Layout.of(p).size() > 0;
+    }
+
     /** Client side. */
     public NodeMenu(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         this(id, inv, Content.MACHINES.get(buf.readUtf()).get().proto, null, null);
@@ -87,7 +92,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         this.factory = factory;
         this.node = node;
         layout = Layout.of(proto);
-        container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node, layout);
+        container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node);
         data = node == null ? new SimpleContainerData(FLUIDS + 2 * proto.ports().size()) : new NodeData();
         recipes = inv.player.level().getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable())

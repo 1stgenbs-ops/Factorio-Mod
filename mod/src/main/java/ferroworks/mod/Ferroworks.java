@@ -1,6 +1,7 @@
 package ferroworks.mod;
 
 import com.mojang.logging.LogUtils;
+import ferroworks.mod.link.Links;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchCommand;
 import ferroworks.mod.research.ResearchData;
@@ -24,6 +25,7 @@ public final class Ferroworks {
         Content.register(bus);
         SwarmLevel.init();
         bus.addListener(Packets::register);
+        bus.addListener(Links::register);
         bus.addListener((DataPackRegistryEvent.NewRegistry e) -> e.dataPackRegistry(Technology.REGISTRY, Technology.CODEC, Technology.CODEC));
         ResearchData.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {

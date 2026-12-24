@@ -1,0 +1,29 @@
+package ferroworks.mod.link;
+
+import ferroworks.core.Proto;
+import ferroworks.mod.Content;
+import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.menu.NodeMenu;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+
+/** Opens the machines to the hoppers, pipes and cables of Minecraft and other mods. */
+public final class Links {
+    private Links() {}
+
+    public static void register(RegisterCapabilitiesEvent e) {
+        for (DeferredBlock<MachineBlock> b : Content.MACHINES.values()) {
+            Proto p = b.get().proto;
+            if (p.isFlat()) {
+                e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
+                        level instanceof ServerLevel s ? new BeltLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
+            } else if (NodeMenu.hasSlots(p)) {
+                e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
+                        level instanceof ServerLevel s ? new ItemLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
+            }
+        }
+    }
+}

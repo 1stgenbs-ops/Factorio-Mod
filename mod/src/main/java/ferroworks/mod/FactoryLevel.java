@@ -22,6 +22,7 @@ import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
+import ferroworks.mod.link.Stranger;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchData;
@@ -124,6 +125,7 @@ public final class FactoryLevel {
                 restyleAround(n);
             }
         };
+        factory.outside = (pos, side) -> new Stranger(level, c, pos, side);
         factory.deposits.source = this::lookForDeposit;
         factory.deposits.listener = emptiedNow::add;
         store = new RegionStore(DimensionType.getStorageFolder(level.dimension(),
@@ -236,6 +238,7 @@ public final class FactoryLevel {
         index(n);
         added.computeIfAbsent(chunk(n), k -> new ArrayList<>()).add(n);
         restyleAround(n);
+        level.invalidateCapabilities(pos);
         return true;
     }
 
@@ -254,6 +257,7 @@ public final class FactoryLevel {
         List<Node> news = added.get(chunk(n));
         if (news != null) news.remove(n);
         gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
+        level.invalidateCapabilities(at);
     }
 
     /** Damage by enemies. Returns true when the machine is destroyed. Only what was inside is left of it. */

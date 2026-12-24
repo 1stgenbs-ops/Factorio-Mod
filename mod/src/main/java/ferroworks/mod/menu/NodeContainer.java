@@ -17,15 +17,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /** Shows what a node holds as item stacks. The stacks are copies: changes only count when they are set back. */
-final class NodeContainer implements Container {
+public final class NodeContainer implements Container {
     private final Factory f;
     private final Node node;
     private final NodeMenu.Layout layout;
 
-    NodeContainer(Factory f, Node node, NodeMenu.Layout layout) {
+    public NodeContainer(Factory f, Node node) {
         this.f = f;
         this.node = node;
-        this.layout = layout;
+        layout = NodeMenu.Layout.of(node.proto);
+    }
+
+    /** True for slots that automation may empty. */
+    public boolean isOutput(int slot) {
+        return node instanceof Chest || slot >= layout.in() && slot < layout.in() + layout.out();
     }
 
     private Burner burner() {

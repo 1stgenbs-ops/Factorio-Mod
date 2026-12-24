@@ -14,6 +14,8 @@ public final class Catalog {
     public final Map<String, Recipe> recipes = new LinkedHashMap<>();
     /** The items that are science packs. Set before any lab exists. */
     public int[] packs = {};
+    /** The item that stands for oil in {@link Deposits}. Only pumpjacks take it out. */
+    public int oil;
     private final Map<Integer, Integer> stackSizes = new HashMap<>();
     private final Map<Integer, Integer> stands = new HashMap<>();
     /** Damage of one shot, by the item. */

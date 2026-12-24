@@ -30,6 +30,7 @@ public final class DepositMap {
     private final BlockPos centre;
     /** The guaranteed patches around the centre, one of each kind. */
     private final List<Patch> starts = new ArrayList<>();
+    public final OilFields oil;
 
     private DepositMap(ServerLevel level) {
         seed = level.getSeed();
@@ -37,6 +38,8 @@ public final class DepositMap {
         centre = climate.findSpawnPosition();
         BiomeSource biomes = level.getChunkSource().getGenerator().getBiomeSource();
         for (int kind = 0; kind < KINDS; kind++) starts.add(start(kind, biomes, climate));
+        oil = new OilFields(seed, centre, (x, z) -> onLand(new Patch(x, z, 13, 0), biomes, climate)
+                && starts.stream().noneMatch(o -> overlap(o, new Patch(x, z, 13, 0))));
     }
 
     /** The map of a dimension. Chunks are generated on several threads, and all of them get the same one. */

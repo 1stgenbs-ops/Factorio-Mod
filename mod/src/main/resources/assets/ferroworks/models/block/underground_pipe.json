@@ -1,0 +1,215 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "pipe": "ferroworks:block/pipe",
+    "hood": "ferroworks:block/pipe_hood",
+    "particle": "ferroworks:block/pipe"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        5,
+        9
+      ],
+      "to": [
+        11,
+        11,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#pipe",
+          "uv": [
+            0,
+            5,
+            7,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#pipe",
+          "uv": [
+            9,
+            5,
+            16,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            9,
+            11,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            0,
+            11,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        4.5,
+        14.5
+      ],
+      "to": [
+        11.5,
+        11.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pipe",
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ]
+        },
+        "south": {
+          "texture": "#pipe",
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ]
+        },
+        "east": {
+          "texture": "#pipe",
+          "uv": [
+            0,
+            4.5,
+            1.5,
+            11.5
+          ]
+        },
+        "west": {
+          "texture": "#pipe",
+          "uv": [
+            14.5,
+            4.5,
+            16,
+            11.5
+          ]
+        },
+        "up": {
+          "texture": "#pipe",
+          "uv": [
+            4.5,
+            14.5,
+            11.5,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#pipe",
+          "uv": [
+            4.5,
+            0,
+            11.5,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3.5,
+        0,
+        3
+      ],
+      "to": [
+        12.5,
+        12,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hood",
+          "uv": [
+            3.5,
+            4,
+            12.5,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#hood",
+          "uv": [
+            3.5,
+            4,
+            12.5,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#hood",
+          "uv": [
+            6,
+            4,
+            13,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#hood",
+          "uv": [
+            3,
+            4,
+            10,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#hood",
+          "uv": [
+            3.5,
+            3,
+            12.5,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#hood",
+          "uv": [
+            3.5,
+            6,
+            12.5,
+            13
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -2,6 +2,8 @@ package ferroworks.core;
 
 import ferroworks.core.node.Inserter;
 
+import java.util.List;
+
 /** A small set of content for tests. */
 final class TestCatalog {
     private TestCatalog() {}
@@ -39,10 +41,30 @@ final class TestCatalog {
                 new Stack[]{new Stack(c.items.id("copper_plate"), 3), new Stack(c.items.id("tin_plate"), 1)}, s(c, "bronze", 4)));
         c.add(new Recipe("steel_plate", "smelting", 16000, s(c, "iron_plate", 5), s(c, "steel_plate", 1)));
         c.fuel(c.items.id("coal"), 4_000_000);
+        c.oil = c.items.id("oil_seep");
+        c.add(Proto.tank("tank", 25_000));
+        c.add(Proto.tunnel("tunnel", 10));
+        c.add(Proto.pumpjack("pumpjack", 1000, 90_000, 10_000));
+        c.add(Proto.crafter("refinery", 1000, 420_000, false, "oil", 6000)
+                .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.EAST, Dir.NORTH, Dir.WEST)));
+        c.add(Proto.crafter("chemical_plant", 1000, 210_000, false, "chemistry", 4000)
+                .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.UP)));
+        c.add(new Recipe("basic_oil", "oil", 5000, new Stack[0], new Stack[0], f(c, "crude_oil", 100), f(c, "gas", 45)));
+        c.add(new Recipe("advanced_oil", "oil", 5000, new Stack[0], new Stack[0],
+                f(c, "water", 50, "crude_oil", 100), f(c, "gas", 55, "light_oil", 45, "heavy_oil", 25)));
+        c.add(new Recipe("plastic", "chemistry", 1000, s(c, "coal", 1), s(c, "plastic", 2), f(c, "gas", 20), new Stack[0]));
+        c.add(new Recipe("cracking", "chemistry", 2000, new Stack[0], new Stack[0], f(c, "light_oil", 30, "water", 30), f(c, "gas", 20)));
         return c;
     }
 
     static Stack[] s(Catalog c, String item, int n) {
         return new Stack[]{new Stack(c.items.id(item), n)};
+    }
+
+    /** Fluids and their amounts in turn. */
+    static Stack[] f(Catalog c, Object... parts) {
+        Stack[] s = new Stack[parts.length / 2];
+        for (int i = 0; i < s.length; i++) s[i] = new Stack(c.fluids.id((String) parts[i * 2]), (Integer) parts[i * 2 + 1]);
+        return s;
     }
 }

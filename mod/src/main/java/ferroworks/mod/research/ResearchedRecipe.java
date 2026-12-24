@@ -4,12 +4,14 @@ import com.mojang.serialization.MapCodec;
 import ferroworks.core.Research;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
+import ferroworks.mod.MachineRecipe;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
@@ -20,9 +22,17 @@ public class ResearchedRecipe extends ShapedRecipe {
         super(r.getGroup(), r.category(), r.pattern, r.getResultItem(null), r.showNotification());
     }
 
+    private static Research research(Level level) {
+        return level instanceof ServerLevel s ? ResearchData.get(s.getServer()).research : ClientHooks.research.get();
+    }
+
     public static boolean unlocked(Level level, Item item) {
-        Research r = level instanceof ServerLevel s ? ResearchData.get(s.getServer()).research : ClientHooks.research.get();
-        return r.unlocked(BuiltInRegistries.ITEM.getKey(item).toString());
+        return research(level).unlocked(BuiltInRegistries.ITEM.getKey(item).toString());
+    }
+
+    /** For recipes of machines. */
+    public static boolean unlocked(Level level, RecipeHolder<MachineRecipe> r) {
+        return research(level).unlocked(r.id().toString()) && r.value().results().stream().allMatch(p -> unlocked(level, p.item()));
     }
 
     @Override

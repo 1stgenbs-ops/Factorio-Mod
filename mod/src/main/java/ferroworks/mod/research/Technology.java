@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Something to research, from {@code data/<pack>/ferroworks/technology}.
@@ -24,9 +25,10 @@ import java.util.Map;
  * @param seconds  time per unit in one lab
  * @param labSpeed how much faster all labs get, in percent
  * @param unlocks  items that cannot be made before
+ * @param recipes  machine recipes that cannot be used before
  */
 public record Technology(Item icon, List<ResourceLocation> requires, Map<Item, Integer> science, int units, int seconds,
-                         int labSpeed, List<Item> unlocks) {
+                         int labSpeed, List<Item> unlocks, List<ResourceLocation> recipes) {
     public static final ResourceKey<Registry<Technology>> REGISTRY = ResourceKey.createRegistryKey(Ferroworks.id("technology"));
 
     public static final Codec<Technology> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -36,7 +38,8 @@ public record Technology(Item icon, List<ResourceLocation> requires, Map<Item, I
             Codec.intRange(1, 1_000_000).fieldOf("units").forGetter(Technology::units),
             Codec.intRange(1, 3600).fieldOf("seconds").forGetter(Technology::seconds),
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("lab_speed", 0).forGetter(Technology::labSpeed),
-            BuiltInRegistries.ITEM.byNameCodec().listOf().optionalFieldOf("unlocks", List.of()).forGetter(Technology::unlocks)
+            BuiltInRegistries.ITEM.byNameCodec().listOf().optionalFieldOf("unlocks", List.of()).forGetter(Technology::unlocks),
+            ResourceLocation.CODEC.listOf().optionalFieldOf("recipes", List.of()).forGetter(Technology::recipes)
     ).apply(i, Technology::new));
 
     /** Fills in all technologies of the loaded datapacks, cheap ones first. */
@@ -51,7 +54,7 @@ public record Technology(Item icon, List<ResourceLocation> requires, Map<Item, I
     private Research.Tech toCore(ResourceLocation id) {
         return new Research.Tech(id.toString(), requires.stream().map(ResourceLocation::toString).toList(),
                 Content.PACKS.stream().mapToInt(p -> science.getOrDefault(p.get(), 0)).toArray(), units, seconds, labSpeed,
-                unlocks.stream().map(u -> BuiltInRegistries.ITEM.getKey(u).toString()).toList());
+                Stream.concat(unlocks.stream().map(BuiltInRegistries.ITEM::getKey), recipes.stream()).map(ResourceLocation::toString).toList());
     }
 
     public static Component title(String id) {

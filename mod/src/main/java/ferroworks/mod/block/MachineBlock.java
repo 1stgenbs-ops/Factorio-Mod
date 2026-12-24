@@ -44,7 +44,7 @@ public class MachineBlock extends Block {
     public static final EnumProperty<BeltShape> SHAPE = EnumProperty.create("shape", BeltShape.class);
 
     private static final VoxelShape BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
-            INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), POLE = box(6, 0, 6, 10, 16, 10),
+            INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), TUNNEL = box(3, 0, 3, 13, 12, 13), POLE = box(6, 0, 6, 10, 16, 10),
             CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), WALL = box(0, 0, 0, 16, 24, 16);
 
     /** How a belt looks. The names tell where the items come from, or which way it slopes. */
@@ -92,7 +92,7 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK -> b.add(ACTIVE);
             case PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
             }
@@ -103,8 +103,8 @@ public class MachineBlock extends Block {
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
-            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB, TURRET, WALL -> true;
-            case CRAFTER -> !proto.isControl();
+            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB, TURRET, WALL, TANK, PUMPJACK -> true;
+            case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
             default -> false;
         };
     }
@@ -132,6 +132,7 @@ public class MachineBlock extends Block {
             case SPLITTER, UNDERGROUND, PUMP -> LOW;
             case INSERTER -> INSERTER;
             case PIPE -> PIPE;
+            case TUNNEL -> TUNNEL;
             case POLE -> POLE;
             case CHEST -> CHEST;
             case TURRET -> TURRET;
@@ -173,6 +174,9 @@ public class MachineBlock extends Block {
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);
         if (proto.kind() == Kind.UNDERGROUND && c.getLevel() instanceof ServerLevel level) {
             s = s.setValue(EXIT, FactoryLevel.get(level).completesUnderground(this, c.getClickedPos(), dir(s)));
+        }
+        if (proto.kind() == Kind.TUNNEL && c.getLevel() instanceof ServerLevel level && FactoryLevel.get(level).completesTunnel(this, c.getClickedPos(), dir(s))) {
+            s = s.setValue(FACING, ahead.getOpposite());
         }
         return s;
     }

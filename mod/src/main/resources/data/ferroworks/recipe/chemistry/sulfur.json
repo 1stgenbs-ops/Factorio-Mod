@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 1,
+  "fluids": [
+    {
+      "fluid": "petroleum_gas",
+      "amount": 30
+    },
+    {
+      "fluid": "water",
+      "amount": 30
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:sulfur",
+      "count": 2
+    }
+  ]
+}

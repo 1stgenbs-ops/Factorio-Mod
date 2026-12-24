@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:oil_refinery",
+  "requires": [
+    "ferroworks:oil_gathering"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:oil_refinery",
+    "ferroworks:chemical_plant"
+  ],
+  "recipes": [
+    "ferroworks:chemistry/solid_fuel_from_petroleum_gas"
+  ]
+}

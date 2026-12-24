@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 5,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:electric_furnace",
+      "count": 1
+    }
+  ]
+}

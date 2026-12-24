@@ -4,6 +4,7 @@
     "#c:plates/copper",
     "#c:plates/tin",
     "#c:plates/bronze",
-    "#c:plates/steel"
+    "#c:plates/steel",
+    "#c:plates/plastic"
   ]
 }

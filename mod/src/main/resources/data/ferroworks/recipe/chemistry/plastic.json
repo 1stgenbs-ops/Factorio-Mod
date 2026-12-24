@@ -1,0 +1,23 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "minecraft:coal",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "petroleum_gas",
+      "amount": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:plastic",
+      "count": 2
+    }
+  ]
+}

@@ -5,6 +5,8 @@ import ferroworks.core.Factory;
 import ferroworks.core.Proto;
 import ferroworks.core.Recipe;
 import ferroworks.core.Stack;
+import ferroworks.core.fluid.Box;
+import ferroworks.core.fluid.FluidNode;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -18,6 +20,9 @@ import java.util.function.IntPredicate;
  * block of a larger machine, which works with the strength of all machines in it, see {@link ferroworks.core.Halls}.
  */
 public final class Crafter extends Machine {
+    /** Room for each fluid, in thousandths of a unit. */
+    private static final long BOX = 300 * FluidNode.UNIT;
+
     private final Factory f;
     private Recipe recipe;
     private int[] in = {}, out = {};
@@ -30,11 +35,54 @@ public final class Crafter extends Machine {
     private Crafter control;
     /** Control blocks: the machines that work for it. Empty while something is missing. */
     private List<Crafter> machines = List.of();
+    /** First the ways in, then the ways out, see {@link Proto.Ports}. */
+    private final Box[] boxes;
 
     public Crafter(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
         this.f = f;
         speed = proto.speed();
+        Proto.Ports p = proto.ports();
+        boxes = p.size() == 0 ? Box.NONE : new Box[p.size()];
+        for (int i = 0; i < boxes.length; i++) {
+            boxes[i] = Box.of(this, BOX, Box.CLOSED, i < p.in().size() ? p.in().get(i) : p.out().get(i - p.in().size()));
+        }
+    }
+
+    // ---- Fluids ----
+
+    @Override
+    public Box[] boxes() {
+        return boxes;
+    }
+
+    /** The box for a fluid of the recipe. */
+    private Box in(Recipe r, int i) {
+        int ways = proto.ports().in().size();
+        if (r.fluidIn()[i].item() == f.catalog.fluids.id("water")) return boxes[ways - 1];
+        return boxes[i > 0 && r.fluidIn()[0].item() == f.catalog.fluids.id("water") ? i - 1 : i];
+    }
+
+    private Box out(int i) {
+        return boxes[proto.ports().in().size() + i];
+    }
+
+    /** False for a recipe with more fluids than the machine has openings. */
+    public boolean handles(Recipe r) {
+        return r.fluidIn().length <= proto.ports().in().size() && r.fluidOut().length <= proto.ports().out().size();
+    }
+
+    private void setUpBoxes(Recipe r) {
+        if (boxes.length == 0) return;
+        f.loosenFluids();
+        int[] only = new int[boxes.length];
+        Arrays.fill(only, Box.CLOSED);
+        if (r != null) {
+            for (int i = 0; i < r.fluidIn().length; i++) only[Arrays.asList(boxes).indexOf(in(r, i))] = r.fluidIn()[i].item();
+            for (int i = 0; i < r.fluidOut().length; i++) only[proto.ports().in().size() + i] = r.fluidOut()[i].item();
+        }
+        for (int i = 0; i < boxes.length; i++) boxes[i].use(only[i]);
+        f.watcher.portsChanged(this);
     }
 
     // ---- Larger machines ----
@@ -125,7 +173,9 @@ public final class Crafter extends Machine {
     }
 
     private void use(Recipe r) {
+        if (r != null && !handles(r)) r = null;
         recipe = r;
+        setUpBoxes(r);
         in = new int[r == null ? 0 : r.in().length];
         out = new int[r == null ? 0 : r.out().length];
         progress = 0;
@@ -247,11 +297,18 @@ public final class Crafter extends Machine {
             int max = isFurnace() ? f.catalog.stackSize(s.item()) : s.count() * Math.max(2, craftsPerSecond(recipe));
             if (out[i] + s.count() > Math.max(max, s.count())) return true;
         }
+        for (int i = 0; i < recipe.fluidOut().length; i++) {
+            Stack s = recipe.fluidOut()[i];
+            if (!out(i).segment.takes(s.item(), s.count() * FluidNode.UNIT)) return true;
+        }
         return false;
     }
 
     private boolean start() {
         for (int i = 0; i < in.length; i++) if (in[i] < recipe.in()[i].count()) return false;
+        Stack[] fluids = recipe.fluidIn();
+        for (int i = 0; i < fluids.length; i++) if (in(recipe, i).segment.amount < fluids[i].count() * FluidNode.UNIT) return false;
+        for (int i = 0; i < fluids.length; i++) in(recipe, i).segment.drain(fluids[i].count() * FluidNode.UNIT);
         for (int i = 0; i < in.length; i++) in[i] -= recipe.in()[i].count();
         running = true;
         changed();
@@ -293,6 +350,9 @@ public final class Crafter extends Machine {
             progress -= needed;
             running = false;
             for (int i = 0; i < out.length; i++) out[i] += recipe.out()[i].count();
+            for (int i = 0; i < recipe.fluidOut().length; i++) {
+                out(i).segment.fill(recipe.fluidOut()[i].item(), recipe.fluidOut()[i].count() * FluidNode.UNIT);
+            }
             changed();
             if (outputFull() || !start()) {
                 progress = 0;
@@ -323,6 +383,7 @@ public final class Crafter extends Machine {
             saveItem(f, o, recipe.out()[i].item());
             o.writeInt(out[i]);
         }
+        Box.save(f, boxes, o);
     }
 
     @Override
@@ -340,6 +401,7 @@ public final class Crafter extends Machine {
             int item = loadItem(f, d), c = d.readInt();
             for (int i = 0; i < out.length; i++) if (recipe.out()[i].item() == item) out[i] = c;
         }
+        Box.load(f, boxes, d);
         running = wasRunning && recipe != null;
         progress = running ? Math.min(p, needed() - 1) : 0;
     }

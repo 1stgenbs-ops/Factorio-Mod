@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "oil_processing",
+  "seconds": 5,
+  "fluids": [
+    {
+      "fluid": "crude_oil",
+      "amount": 100
+    },
+    {
+      "fluid": "water",
+      "amount": 50
+    }
+  ],
+  "fluid_results": [
+    {
+      "fluid": "petroleum_gas",
+      "amount": 55
+    },
+    {
+      "fluid": "light_oil",
+      "amount": 45
+    },
+    {
+      "fluid": "heavy_oil",
+      "amount": 25
+    }
+  ]
+}

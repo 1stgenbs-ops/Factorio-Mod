@@ -2,6 +2,7 @@ package ferroworks.mod.client;
 
 import ferroworks.core.Research;
 import ferroworks.mod.Content;
+import ferroworks.mod.MachineRecipe;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.Technology;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,6 +48,8 @@ final class ResearchScreen extends Screen {
             places.put(t.name(), new Place(column * STEP_X, (rows.merge(column, 1, Integer::sum) - 1) * STEP_Y));
         }
         if (chosen == null) chosen = first();
+        if (places.containsKey(chosen)) shiftX = (width - BOX_W) / 2.0 - places.get(chosen).x;
+        move(0, 0);
         button = addRenderableWidget(Button.builder(Component.empty(), b -> toggle()).bounds(width - 108, height - 28, 100, 20).build());
     }
 
@@ -64,6 +67,17 @@ final class ResearchScreen extends Screen {
             for (String r : t.requires()) if (research().tech(r) != null) d = Math.max(d, 1 + depth(research().tech(r), level + 1));
         }
         return d;
+    }
+
+    /** Moves the tree, but never out of sight. */
+    private void move(double dx, double dy) {
+        int right = 0, bottom = 0;
+        for (Place p : places.values()) {
+            right = Math.max(right, p.x + BOX_W);
+            bottom = Math.max(bottom, p.y + BOX_H);
+        }
+        shiftX = Math.min(6, Math.max(shiftX + dx, width - 6 - right));
+        shiftY = Math.min(TITLE + 8, Math.max(shiftY + dy, height - DETAILS - 8 - bottom));
     }
 
     private void toggle() {
@@ -144,6 +158,7 @@ final class ResearchScreen extends Screen {
         }
         x = label(g, "cost", x, y + 16);
         ItemStack under = ItemStack.EMPTY;
+        Component tip = null;
         for (int i = 0; i < t.packs().length; i++) {
             if (t.packs()[i] == 0) continue;
             ItemStack s = new ItemStack(Content.PACKS.get(i).get());
@@ -159,6 +174,15 @@ final class ResearchScreen extends Screen {
             under = item(g, new ItemStack(item), x, y + 34, mouseX, mouseY, under);
             x += 20;
         }
+        for (ResourceLocation id : full == null ? List.<ResourceLocation>of() : full.recipes()) {
+            if (!(minecraft.level.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null) instanceof MachineRecipe m)) continue;
+            FluidIcons.recipe(g, m, x, y + 34);
+            if (mouseX >= x && mouseY >= y + 34 && mouseX < x + 16 && mouseY < y + 50) {
+                tip = Component.translatable("recipe." + id.getNamespace() + "." + id.getPath().replace('/', '.'));
+            }
+            x += 20;
+        }
+        if (tip != null) setTooltipForNextRenderPass(tip);
         if (t.labSpeed() > 0) g.drawString(font, Component.translatable("message.ferroworks.research.lab_speed", t.labSpeed()), x, y + 38, 0xFFFFFF);
         if (!under.isEmpty()) {
             ItemStack show = under;
@@ -193,15 +217,15 @@ final class ResearchScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         if (super.mouseDragged(mouseX, mouseY, button, dx, dy)) return true;
-        shiftX += dx;
-        shiftY += dy;
+        move(dx, dy);
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
-        shiftX += dx * 20;
-        shiftY += dy * 20;
+        // The tree is much wider than high, so the wheel moves it sideways.
+        if (hasShiftDown()) move(0, dy * 30);
+        else move((dx + dy) * 60, 0);
         return true;
     }
 

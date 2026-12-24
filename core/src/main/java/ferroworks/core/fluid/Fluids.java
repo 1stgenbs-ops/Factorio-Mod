@@ -29,15 +29,16 @@ public final class Fluids {
         return a / c * b + a % c * b / c;
     }
 
-    public static List<Segment> build(Factory f, List<FluidNode> nodes) {
+    public static List<Segment> build(Factory f, List<Node> nodes) {
         List<Segment> segments = new ArrayList<>();
-        for (FluidNode n : nodes) for (Box b : n.boxes()) b.segment = null;
-        for (FluidNode n : nodes) {
+        for (Node n : nodes) for (Box b : n.boxes()) b.segment = null;
+        for (Node n : nodes) {
             for (Box start : n.boxes()) {
                 if (start.segment != null) continue;
                 Segment s = new Segment();
                 segments.add(s);
                 join(s, start);
+                if (start.only() == Box.CLOSED) continue;
                 for (int i = 0; i < s.boxes.size(); i++) {
                     Box b = s.boxes.get(i);
                     for (Box.Port p : b.ports) {
@@ -51,7 +52,7 @@ public final class Fluids {
     }
 
     private static boolean fits(Segment s, Box b) {
-        int a = s.fluid != 0 ? s.fluid : s.only, c = b.fluid != 0 ? b.fluid : b.only;
+        int a = s.fluid != 0 ? s.fluid : s.only, c = b.fluid != 0 ? b.fluid : b.only();
         return a == 0 || c == 0 || a == c;
     }
 
@@ -61,7 +62,7 @@ public final class Fluids {
         s.capacity += b.capacity;
         s.amount += b.amount;
         if (b.amount > 0) s.fluid = b.fluid;
-        if (b.only != 0) s.only = b.only;
+        if (b.only() != 0) s.only = b.only();
     }
 
     /** The box whose port meets this port, or null. */
@@ -69,8 +70,9 @@ public final class Fluids {
         for (int i = 1; i <= p.reach(); i++) {
             long cell = Pos.step(p.cell(), p.face(), i);
             Node n = f.at(cell);
-            if (!(n instanceof FluidNode node)) continue;
-            for (Box b : node.boxes()) {
+            if (n == null) continue;
+            for (Box b : n.boxes()) {
+                if (b.only() == Box.CLOSED) continue;
                 for (Box.Port q : b.ports) {
                     if (q.cell() == cell && q.face() == p.face().opposite() && q.reach() == p.reach()) return b;
                 }

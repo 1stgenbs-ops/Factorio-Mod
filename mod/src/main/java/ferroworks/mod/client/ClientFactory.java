@@ -4,6 +4,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
+import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Turret;
@@ -34,6 +35,7 @@ final class ClientFactory implements ClientHooks.Receiver {
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
     final Set<Inserter> inserters = new LinkedHashSet<>();
     final Set<Turret> turrets = new LinkedHashSet<>();
+    final Set<Pumpjack> pumpjacks = new LinkedHashSet<>();
 
     /** What the server last told about research. */
     final Research research = new Research();
@@ -81,6 +83,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         byChunk.clear();
         inserters.clear();
         turrets.clear();
+        pumpjacks.clear();
         aims.clear();
     }
 
@@ -99,6 +102,7 @@ final class ClientFactory implements ClientHooks.Receiver {
             f.add(n);
             byChunk.computeIfAbsent(chunk(n), k -> new LinkedHashSet<>()).add(n);
             if (n instanceof Turret t) turrets.add(t);
+            if (n instanceof Pumpjack j) pumpjacks.add(j);
             if (n instanceof Inserter arm) {
                 arm.show(i.held(), i.phase());
                 inserters.add(arm);
@@ -112,6 +116,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         Set<Node> there = byChunk.get(chunk(n));
         if (there != null) there.remove(n);
         if (n instanceof Inserter arm) inserters.remove(arm);
+        if (n instanceof Pumpjack j) pumpjacks.remove(j);
         if (n instanceof Turret t) {
             turrets.remove(t);
             aims.remove(t);

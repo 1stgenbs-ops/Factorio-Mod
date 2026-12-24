@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 1,
+  "fluids": [
+    {
+      "fluid": "heavy_oil",
+      "amount": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:solid_fuel",
+      "count": 1
+    }
+  ]
+}

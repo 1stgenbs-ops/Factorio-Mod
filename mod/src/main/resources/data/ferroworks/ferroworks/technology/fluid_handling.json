@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:underground_pipe",
+  "requires": [
+    "ferroworks:automation_2",
+    "ferroworks:engines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 50,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:underground_pipe",
+    "ferroworks:storage_tank"
+  ]
+}

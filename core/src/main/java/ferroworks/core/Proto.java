@@ -1,5 +1,7 @@
 package ferroworks.core;
 
+import java.util.List;
+
 /**
  * The fixed numbers of one machine type. Every machine is exactly one block. Which fields matter depends on the kind.
  *
@@ -12,21 +14,38 @@ package ferroworks.core;
  * @param category  recipe category for crafters
  * @param pollution per minute, in thousandths
  * @param health    what enemies have to take away before it breaks
+ * @param ports     openings for the fluids of recipes
  */
 public record Proto(String name, Kind kind, int watts, int drain, boolean burner,
-                    int speed, int reach, int supply, String category, int pollution, int health) {
+                    int speed, int reach, int supply, String category, int pollution, int health, Ports ports) {
+
+    /**
+     * Where the fluids of a crafter go in and out, given for one that faces north. Water uses the last way in, the
+     * other fluids of a recipe take theirs in order.
+     */
+    public record Ports(List<Dir> in, List<Dir> out) {
+        public static final Ports NONE = new Ports(List.of(), List.of());
+
+        public int size() {
+            return in.size() + out.size();
+        }
+    }
 
     public enum Kind {
         BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
-        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL
+        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
-        this(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, 200);
+        this(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, 200, Ports.NONE);
     }
 
     public Proto health(int health) {
-        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health);
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports);
+    }
+
+    public Proto ports(List<Dir> in, List<Dir> out) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, new Ports(in, out));
     }
 
     public static Proto belt(String name, int speed) {
@@ -100,6 +119,20 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public boolean isControl() {
         return kind == Kind.CRAFTER && supply > 0;
+    }
+
+    /** An underground pipe. @param reach blocks to the other end */
+    public static Proto tunnel(String name, int reach) {
+        return new Proto(name, Kind.TUNNEL, 0, 0, false, 0, reach, 0, "", 0);
+    }
+
+    /** @param units how much fluid fits in */
+    public static Proto tank(String name, int units) {
+        return new Proto(name, Kind.TANK, 0, 0, false, 0, 0, units, "", 0);
+    }
+
+    public static Proto pumpjack(String name, int speed, int watts, int pollution) {
+        return new Proto(name, Kind.PUMPJACK, watts, 0, false, speed, 0, 0, "", pollution);
     }
 
     /** The openings of pipes, pumps, boilers and engines are in {@link ferroworks.core.fluid.FluidNode}. */

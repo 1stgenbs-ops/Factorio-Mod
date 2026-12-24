@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:engine_unit",
+  "requires": [
+    "ferroworks:green_science",
+    "ferroworks:steel_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 100,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:engine_unit"
+  ]
+}

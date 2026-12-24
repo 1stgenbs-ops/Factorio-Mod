@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 2,
+  "fluids": [
+    {
+      "fluid": "heavy_oil",
+      "amount": 40
+    },
+    {
+      "fluid": "water",
+      "amount": 30
+    }
+  ],
+  "fluid_results": [
+    {
+      "fluid": "light_oil",
+      "amount": 30
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 3,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 20
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:storage_tank",
+      "count": 1
+    }
+  ]
+}

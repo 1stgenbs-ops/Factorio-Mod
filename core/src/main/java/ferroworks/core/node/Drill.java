@@ -51,7 +51,7 @@ public final class Drill extends Machine {
             for (int z = -b; z <= b; z++) {
                 for (int x = -b; x <= b; x++) {
                     long p = Pos.add(pos, x, y, z);
-                    if (f.deposits.amount(p) > 0) found[n++] = p;
+                    if (f.deposits.amount(p) > 0 && f.deposits.at(p).item() != f.catalog.oil) found[n++] = p;
                 }
             }
         }

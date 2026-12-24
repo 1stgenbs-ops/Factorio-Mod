@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:underground_pipe",
+      "count": 2
+    }
+  ]
+}

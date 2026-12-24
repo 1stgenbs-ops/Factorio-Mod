@@ -2,11 +2,13 @@ package ferroworks.mod;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import ferroworks.core.Catalog;
 import ferroworks.core.Recipe;
 import ferroworks.core.Stack;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderSet;
@@ -15,6 +17,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
@@ -32,7 +35,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /** A recipe for machines, from {@code data/<pack>/recipe}. Times are in seconds at crafting speed 1. */
-public record MachineRecipe(String category, float seconds, List<Part> ingredients, List<Part> results)
+public record MachineRecipe(String category, float seconds, List<Part> ingredients, List<Fluid> fluids, List<Part> results,
+                            List<Fluid> fluidResults)
         implements net.minecraft.world.item.crafting.Recipe<SingleRecipeInput> {
 
     /** An amount of one item, or of any item with a tag. Results are always one item. */
@@ -77,6 +81,28 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
         }
     }
 
+    /** An amount of one of the {@link Content#FLUIDS}. */
+    public record Fluid(String name, int amount) {
+        static final Codec<Fluid> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.validate(n -> Content.FLUIDS.contains(n) ? DataResult.success(n) : DataResult.error(() -> "Unknown fluid " + n))
+                        .fieldOf("fluid").forGetter(Fluid::name),
+                Codec.intRange(1, 200).fieldOf("amount").forGetter(Fluid::amount)).apply(i, Fluid::new));
+        static final StreamCodec<ByteBuf, Fluid> STREAM = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Fluid::name, ByteBufCodecs.VAR_INT, Fluid::amount, Fluid::new);
+
+        Stack toCore(Catalog c) {
+            return new Stack(c.fluids.id(name), amount);
+        }
+
+        public Component title() {
+            return title(name);
+        }
+
+        public static Component title(String fluid) {
+            return Component.translatable("fluid.ferroworks." + fluid);
+        }
+    }
+
     /** False when an ingredient belongs to a mod that is not there. */
     public boolean usable() {
         return ingredients.stream().noneMatch(p -> p.item() == Items.AIR);
@@ -101,7 +127,8 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
     private Recipe toCore(Catalog c, String name) {
         return new Recipe(name, category, Math.max(1, Math.round(seconds * 1000)),
                 ingredients.stream().map(p -> p.toCore(c)).toArray(Stack[]::new),
-                results.stream().map(p -> p.toCore(c)).toArray(Stack[]::new));
+                results.stream().map(p -> p.toCore(c)).toArray(Stack[]::new),
+                fluids.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), fluidResults.stream().map(p -> p.toCore(c)).toArray(Stack[]::new));
     }
 
     @Override
@@ -121,7 +148,7 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
 
     @Override
     public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return results.get(0).stack();
+        return results.isEmpty() ? ItemStack.EMPTY : results.get(0).stack();
     }
 
     /** Keeps the recipe out of the vanilla recipe book. */
@@ -141,17 +168,22 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
     }
 
     public static final class Serializer implements RecipeSerializer<MachineRecipe> {
-        private static final MapCodec<MachineRecipe> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        private static final MapCodec<MachineRecipe> CODEC = RecordCodecBuilder.<MachineRecipe>mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("category").forGetter(MachineRecipe::category),
                 Codec.floatRange(0.001F, 100_000).fieldOf("seconds").forGetter(MachineRecipe::seconds),
-                ExtraCodecs.nonEmptyList(Part.CODEC.listOf()).fieldOf("ingredients").forGetter(MachineRecipe::ingredients),
-                ExtraCodecs.nonEmptyList(Part.CODEC.listOf()).fieldOf("results").forGetter(MachineRecipe::results)
-        ).apply(i, MachineRecipe::new));
+                Part.CODEC.listOf().optionalFieldOf("ingredients", List.of()).forGetter(MachineRecipe::ingredients),
+                Fluid.CODEC.listOf().optionalFieldOf("fluids", List.of()).forGetter(MachineRecipe::fluids),
+                Part.CODEC.listOf().optionalFieldOf("results", List.of()).forGetter(MachineRecipe::results),
+                Fluid.CODEC.listOf().optionalFieldOf("fluid_results", List.of()).forGetter(MachineRecipe::fluidResults)
+        ).apply(i, MachineRecipe::new)).validate(r -> r.ingredients.isEmpty() && r.fluids.isEmpty() || r.results.isEmpty() && r.fluidResults.isEmpty()
+                ? DataResult.error(() -> "A machine recipe needs something that goes in and something that comes out") : DataResult.success(r));
         private static final StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> STREAM = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, MachineRecipe::category,
                 ByteBufCodecs.FLOAT, MachineRecipe::seconds,
                 Part.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::ingredients,
+                Fluid.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::fluids,
                 Part.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::results,
+                Fluid.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::fluidResults,
                 MachineRecipe::new);
 
         @Override

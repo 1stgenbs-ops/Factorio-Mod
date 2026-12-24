@@ -1,10 +1,19 @@
 package ferroworks.core.fluid;
 
 import ferroworks.core.Dir;
+import ferroworks.core.Factory;
 import ferroworks.core.node.Node;
+
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
 
 /** A space in a machine or pipe that holds one fluid and connects to its neighbours through ports. */
 public final class Box {
+    public static final Box[] NONE = {};
+    /** For {@link #only()}: a box that the current recipe does not need. It holds nothing and connects to nothing. */
+    public static final int CLOSED = -1;
+
     /** An opening: the cell it is in and the side it faces. {@code reach} is above 1 for underground pipes. */
     public record Port(long cell, Dir face, int reach) {}
 
@@ -12,8 +21,7 @@ public final class Box {
     public final Port[] ports;
     /** In thousandths of a unit. */
     public final long capacity;
-    /** Only this fluid may enter, unless it is 0. */
-    public final int only;
+    private int only;
 
     public Segment segment;
     /** What this box held when its segment was last taken apart. */
@@ -25,5 +33,42 @@ public final class Box {
         this.capacity = capacity;
         this.only = only;
         this.ports = ports;
+    }
+
+    /** One box with openings on these sides of a one-block machine, given for one that faces north. */
+    public static Box of(Node owner, long capacity, int only, Dir... faces) {
+        Port[] ports = new Port[faces.length];
+        for (int i = 0; i < faces.length; i++) ports[i] = new Port(owner.pos, faces[i].rotatedBy(owner.dir), 1);
+        return new Box(owner, capacity, only, ports);
+    }
+
+    /** Only this fluid may enter, unless it is 0. */
+    public int only() {
+        return only;
+    }
+
+    /** Sets the box up for another fluid. What does not belong in it is lost. The segments must be loose. */
+    public void use(int fluid) {
+        only = fluid;
+        if (this.fluid == fluid) return;
+        this.fluid = 0;
+        amount = 0;
+    }
+
+    public static void save(Factory f, Box[] boxes, DataOutput out) throws IOException {
+        for (Box b : boxes) {
+            out.writeUTF(f.catalog.fluids.name(b.fluid));
+            out.writeLong(b.amount);
+        }
+    }
+
+    public static void load(Factory f, Box[] boxes, DataInput in) throws IOException {
+        for (Box b : boxes) {
+            int fluid = f.catalog.fluids.id(in.readUTF());
+            long amount = Math.min(in.readLong(), b.capacity);
+            boolean fits = b.only == 0 || b.only == fluid;
+            b.fluid = fits ? fluid : 0;
+            b.amount = fits ? amount : 0;
+        }
     }
 }

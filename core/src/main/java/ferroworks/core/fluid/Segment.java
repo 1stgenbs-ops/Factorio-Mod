@@ -24,6 +24,11 @@ public final class Segment {
         return n;
     }
 
+    /** Whether all of this would fit. */
+    public boolean takes(int id, long n) {
+        return (fluid == 0 || fluid == id) && (only == 0 || only == id) && capacity - amount >= n;
+    }
+
     public long drain(long n) {
         n = Math.min(n, amount);
         amount -= n;

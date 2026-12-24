@@ -1,0 +1,15 @@
+{
+  "icon": "ferroworks:plastic",
+  "requires": [
+    "ferroworks:oil_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 200,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:plastic"
+  ]
+}

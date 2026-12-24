@@ -1,0 +1,7 @@
+{
+  "values": {
+    "ferroworks:solid_fuel": {
+      "burn_time": 4800
+    }
+  }
+}

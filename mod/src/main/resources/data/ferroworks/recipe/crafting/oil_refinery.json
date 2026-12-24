@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 15
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:oil_refinery",
+      "count": 1
+    }
+  ]
+}

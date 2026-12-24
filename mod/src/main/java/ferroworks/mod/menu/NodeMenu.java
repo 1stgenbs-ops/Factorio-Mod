@@ -5,6 +5,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.Recipe;
+import ferroworks.core.fluid.Box;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Lab;
@@ -30,7 +31,11 @@ import java.util.List;
 /** One menu for everything that holds items: chests, furnaces, assemblers and whatever burns fuel. */
 public final class NodeMenu extends AbstractContainerMenu {
     public static final int PROGRESS = 0, FUEL = 1, STATUS = 2, RECIPE = 3, LIMIT = 4;
-    private static final int DATA = 5;
+    /** Two numbers for each fluid box: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
+    public static final int FLUIDS = 5;
+
+    /** Rows of recipes on the screen at once. */
+    public static final int ROWS = 5;
 
     /** Slots are in this order: inputs or chest slots, outputs, fuel. {@code fuel} is -1 when there is none. */
     public record Layout(int in, int out, int fuel) {
@@ -41,7 +46,8 @@ public final class NodeMenu extends AbstractContainerMenu {
         static Layout of(Proto p) {
             return switch (p.kind()) {
                 case CHEST -> new Layout(p.supply(), 0, -1);
-                case CRAFTER -> new Layout(4, 1, p.burner() ? 5 : -1);
+                case CRAFTER -> p.category().equals("oil_processing") ? new Layout(0, 0, -1) : p.ports().size() > 0 ? new Layout(2, 1, -1)
+                        : new Layout(4, 1, p.burner() ? 5 : -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
                 case TURRET -> new Layout(1, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
@@ -82,7 +88,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         this.node = node;
         layout = Layout.of(proto);
         container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node, layout);
-        data = node == null ? new SimpleContainerData(DATA) : new NodeData();
+        data = node == null ? new SimpleContainerData(FLUIDS + 2 * proto.ports().size()) : new NodeData();
         recipes = inv.player.level().getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable())
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
@@ -93,7 +99,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 8 + i % 9 * 18, 18 + i / 9 * 18));
         } else {
             // Below the slots of a crafter is a grid with nine recipes in a row.
-            top = proto.kind() == Kind.CRAFTER ? 60 + (recipes.size() + 8) / 9 * 18 : 84;
+            top = proto.kind() == Kind.CRAFTER ? 60 + Math.min(ROWS, (recipes.size() + 8) / 9) * 18 : 84;
             for (int i = 0; i < layout.in; i++) {
                 addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 22));
             }
@@ -119,8 +125,14 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case STATUS -> node.status.ordinal();
                 case RECIPE -> node instanceof Crafter c ? recipeIndex(c.recipe()) + 1 : 0;
                 case LIMIT -> node instanceof Chest c ? c.limit : 0;
-                default -> 0;
+                default -> fluid(node.boxes()[(i - FLUIDS) / 2], (i - FLUIDS) % 2 == 0);
             };
+        }
+
+        private int fluid(Box b, boolean which) {
+            factory.segments();
+            if (b.only() == Box.CLOSED) return 0;
+            return which ? Content.FLUIDS.indexOf(factory.catalog.fluids.name(b.only())) + 1 : (int) (b.segment.amount * 1000 / b.segment.capacity);
         }
 
         @Override
@@ -128,7 +140,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         @Override
         public int getCount() {
-            return DATA;
+            return FLUIDS + 2 * proto.ports().size();
         }
     }
 

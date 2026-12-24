@@ -4,6 +4,7 @@ import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto;
+import ferroworks.core.fluid.Box;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -35,6 +36,11 @@ public abstract class Node {
     /** Who handles items for this block: itself, or the larger machine that it is a part of. */
     public Node master() {
         return this;
+    }
+
+    /** The fluids inside, or nothing. */
+    public Box[] boxes() {
+        return Box.NONE;
     }
 
     // ---- Items ----

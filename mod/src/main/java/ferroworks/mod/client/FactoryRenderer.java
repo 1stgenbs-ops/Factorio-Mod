@@ -7,11 +7,13 @@ import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Belts;
 import ferroworks.core.belt.Lane;
 import ferroworks.core.belt.Line;
+import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Turret;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.block.MachineBlock;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -84,6 +87,7 @@ final class FactoryRenderer {
         TextureAtlasSprite metal = atlas("block/arm"), wire = atlas("block/wire");
         for (Inserter i : ClientFactory.INSTANCE.inserters) if (visible(i.pos, 2, ARM_RANGE, view)) arm(i, metal);
         for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal);
+        for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
         f.nets();
         for (Node n : f.nodes()) if (n instanceof Pole p) wires(p, wire, view);
         buffers.endBatch(type);
@@ -254,6 +258,22 @@ final class FactoryRenderer {
             float from = 1 + (ClientFactory.INSTANCE.ticks * 3 + 1 - rest) % 4 / 4 * Math.max(0, far - 3), to = Math.min(far, from + 2);
             beam(sx + dx * from, y + dy * from, sz + dz * from, sx + dx * to, y + dy * to, sz + dz * to, 0.02F, atlas("block/tracer"), LightTexture.FULL_BRIGHT);
         }
+    }
+
+    // ---- Pumpjacks ----
+
+    /** The beam nods while the machine works, once in each cycle, and pulls the rod up and down. */
+    private void pumpjack(Pumpjack p, TextureAtlasSprite metal) {
+        BlockState s = level.getBlockState(BlockPos.of(p.pos));
+        boolean on = s.hasProperty(MachineBlock.ACTIVE) && s.getValue(MachineBlock.ACTIVE);
+        float nod = on ? Mth.sin((ClientFactory.INSTANCE.ticks % 20 + 1 - rest) / 20 * Mth.TWO_PI) * 0.2F : -0.15F;
+        float x = (float) (Pos.x(p.pos) - cx) + 0.5F, y = (float) (Pos.y(p.pos) - cy) + 1.25F, z = (float) (Pos.z(p.pos) - cz) + 0.5F;
+        float dx = p.dir.dx, dz = p.dir.dz;
+        int light = light(Pos.add(p.pos, 0, 1, 0));
+        beam(x - dx * 0.5F, y - nod, z - dz * 0.5F, x + dx * 0.55F, y + nod, z + dz * 0.55F, 0.07F, metal, light);
+        beam(x + dx * 0.55F, y + nod + 0.12F, z + dz * 0.55F, x + dx * 0.45F, y + nod - 0.2F, z + dz * 0.45F, 0.1F, metal, light);
+        beam(x + dx * 0.46F, y + nod - 0.15F, z + dz * 0.46F, x + dx * 0.46F, y - 1, z + dz * 0.46F, 0.025F, metal, light);
+        beam(x - dx * 0.5F, y - nod, z - dz * 0.5F, x - dx * 0.35F, y - 0.75F, z - dz * 0.35F, 0.04F, metal, light);
     }
 
     // ---- Wires ----

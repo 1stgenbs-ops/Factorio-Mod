@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:blue_science",
+  "requires": [
+    "ferroworks:advanced_circuits",
+    "ferroworks:sulfur"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 75,
+  "seconds": 10,
+  "unlocks": [
+    "ferroworks:blue_science"
+  ]
+}

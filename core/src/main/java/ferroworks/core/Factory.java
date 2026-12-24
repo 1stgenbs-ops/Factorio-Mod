@@ -6,6 +6,7 @@ import ferroworks.core.fluid.Engine;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Fluids;
 import ferroworks.core.fluid.Pump;
+import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Chest;
@@ -48,6 +49,9 @@ public final class Factory {
     public interface Watcher {
         /** The inserter has just picked an item up or put it down. */
         void inserterTurned(Inserter i);
+
+        /** The machine takes or gives other fluids now, so pipes next to it may look different. */
+        default void portsChanged(Node n) {}
     }
 
     public Watcher watcher = i -> {};
@@ -89,7 +93,8 @@ public final class Factory {
     private final List<Crafter> controls = new ArrayList<>();
     private final List<Lab> labs = new ArrayList<>();
     private final List<Inserter> inserters = new ArrayList<>();
-    private final List<FluidNode> fluidNodes = new ArrayList<>();
+    /** Everything with fluid in it. */
+    private final List<Node> fluidNodes = new ArrayList<>();
     private final List<FluidNode> fluidTickers = new ArrayList<>();
     private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
@@ -149,8 +154,9 @@ public final class Factory {
         return segments;
     }
 
-    /** False while one of its results still has to be researched. */
+    /** False while the recipe or one of its results still has to be researched. */
     public boolean unlocked(Recipe r) {
+        if (!research.unlocked(r.name())) return false;
         for (Stack s : r.out()) if (!research.unlocked(catalog.items.name(s.item()))) return false;
         return true;
     }
@@ -189,8 +195,9 @@ public final class Factory {
             case FRAME -> new Frame(id, p, pos, dir);
             case WALL -> new Wall(id, p, pos, dir);
             case TURRET -> new Turret(this, id, p, pos, dir);
-            case PIPE -> new FluidNode(this, id, p, pos, dir);
+            case PIPE, TUNNEL, TANK -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
+            case PUMPJACK -> new Pumpjack(this, id, p, pos, dir);
             case BOILER -> new Boiler(this, id, p, pos, dir);
             case ENGINE -> new Engine(this, id, p, pos, dir);
         };
@@ -213,12 +220,12 @@ public final class Factory {
             case Lab l -> labs.add(l);
             case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
-            case FluidNode f -> {
-                fluidNodes.add(f);
-                if (f instanceof Pump || f instanceof Boiler) fluidTickers.add(f);
-                loosenFluids();
-            }
+            case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack -> fluidTickers.add(f);
             default -> {}
+        }
+        if (n.boxes().length > 0) {
+            fluidNodes.add(n);
+            loosenFluids();
         }
         powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall);
         touchAround(n);
@@ -252,12 +259,12 @@ public final class Factory {
             case Lab l -> labs.remove(l);
             case Turret t -> turrets.remove(t);
             case Pole p -> poles.remove(p);
-            case FluidNode f -> {
-                loosenFluids();
-                fluidNodes.remove(f);
-                fluidTickers.remove(f);
-            }
+            case FluidNode f -> fluidTickers.remove(f);
             default -> {}
+        }
+        if (n.boxes().length > 0) {
+            loosenFluids();
+            fluidNodes.remove(n);
         }
         powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall);
         relink.remove(n);
@@ -270,7 +277,8 @@ public final class Factory {
         return n.damage >= n.proto.health();
     }
 
-    private void loosenFluids() {
+    /** Takes the segments apart. Every box then holds its own share until they are built again. */
+    public void loosenFluids() {
         if (fluidDirty) return;
         Fluids.share(segments);
         segments = List.of();

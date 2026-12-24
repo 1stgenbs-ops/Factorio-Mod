@@ -50,6 +50,14 @@ public final class Deposits {
         return s.item();
     }
 
+    /** Takes oil out of a cell, which loses strength down to a floor but never runs dry. Returns the strength before. */
+    public int tap(long pos, int floor) {
+        Stack s = at(pos);
+        if (s == null) return 0;
+        if (s.count() > floor) cells.put(pos, new Stack(s.item(), s.count() - 1));
+        return s.count();
+    }
+
     public void set(long pos, int item, int count) {
         cells.put(pos, new Stack(item, count));
     }

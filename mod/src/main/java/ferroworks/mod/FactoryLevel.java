@@ -10,6 +10,7 @@ import ferroworks.core.Stack;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Line;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
@@ -112,8 +113,16 @@ public final class FactoryLevel {
         factory = new Factory(c);
         factory.research = ResearchData.get(level.getServer()).research;
         factory.spill = (pos, item) -> pop(BlockPos.of(pos), item, 1);
-        factory.watcher = i -> {
-            if (loaded.contains(chunk(i))) turned.computeIfAbsent(chunk(i), k -> new ArrayList<>()).add(i);
+        factory.watcher = new Factory.Watcher() {
+            @Override
+            public void inserterTurned(Inserter i) {
+                if (loaded.contains(chunk(i))) turned.computeIfAbsent(chunk(i), k -> new ArrayList<>()).add(i);
+            }
+
+            @Override
+            public void portsChanged(Node n) {
+                restyleAround(n);
+            }
         };
         factory.deposits.source = this::lookForDeposit;
         factory.deposits.listener = emptiedNow::add;
@@ -186,6 +195,7 @@ public final class FactoryLevel {
 
     private void reloadRecipes() {
         MachineRecipe.load(factory.catalog, level.getServer().getRecipeManager());
+        factory.prepareSave();
         try {
             // Saving and loading a machine matches what it holds with the new version of its recipe.
             for (Node n : factory.nodes()) {
@@ -279,6 +289,15 @@ public final class FactoryLevel {
         return n == null ? ItemStack.EMPTY : Content.MACHINES.get(n.proto.name()).toStack();
     }
 
+    /** True when an underground pipe placed here should look back at one that already waits for it. */
+    public boolean completesTunnel(MachineBlock block, BlockPos pos, Dir dir) {
+        for (int i = 1; i <= block.proto.reach(); i++) {
+            Node n = factory.at(Pos.step(pos.asLong(), dir, -i));
+            if (n != null && n.proto == block.proto && (n.dir == dir || n.dir == dir.opposite())) return n.dir == dir;
+        }
+        return false;
+    }
+
     /** True when an underground belt placed here should be the exit of one that already waits for it. */
     public boolean completesUnderground(MachineBlock block, BlockPos pos, Dir dir) {
         for (int i = 1; i <= block.proto.reach() + 1; i++) {
@@ -292,7 +311,9 @@ public final class FactoryLevel {
 
     private Stack lookForDeposit(long pos) {
         BlockPos p = BlockPos.of(pos);
-        if (!level.hasChunkAt(p) || !(level.getBlockState(p).getBlock() instanceof DepositBlock d)) return null;
+        if (!level.hasChunkAt(p)) return null;
+        if (level.getBlockState(p).is(Content.OIL_SEEP)) return new Stack(factory.catalog.oil, DepositMap.of(level).oil.yield(p));
+        if (!(level.getBlockState(p).getBlock() instanceof DepositBlock d)) return null;
         return new Stack(Content.id(factory.catalog, d.gives.get()), DepositMap.of(level).amount(p));
     }
 
@@ -356,7 +377,7 @@ public final class FactoryLevel {
     }
 
     private void restyleAround(Node n) {
-        if (!(n instanceof BeltNode || n instanceof FluidNode)) return;
+        if (!(n instanceof BeltNode) && n.boxes().length == 0) return;
         for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) restyle.add(Pos.add(n.pos, x, y, z));
     }
 
@@ -502,6 +523,8 @@ public final class FactoryLevel {
             }
             case Inserter i -> i.filter() == 0 ? status(n) : Component.translatable("message.ferroworks.filter",
                     Content.item(factory.catalog, i.filter()).getDescription(), status(n));
+            case Pumpjack p -> Component.translatable("message.ferroworks.pumpjack", status(n), p.yield(factory) / Pumpjack.PER_PERCENT,
+                    String.format(Locale.ROOT, "%.1f", p.yield(factory) / (double) Pumpjack.PER_PERCENT / 10));
             case FluidNode f -> {
                 var seg = f.boxes()[f.boxes().length - 1].segment;
                 yield Component.translatable("message.ferroworks.fluid",

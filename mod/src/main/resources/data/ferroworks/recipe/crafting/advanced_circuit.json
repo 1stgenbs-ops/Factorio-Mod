@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 6,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/plastic",
+      "count": 2
+    },
+    {
+      "tag": "c:wires/copper",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 1
+    }
+  ]
+}

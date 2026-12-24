@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 5,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:pumpjack",
+      "count": 1
+    }
+  ]
+}

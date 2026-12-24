@@ -15,6 +15,6 @@ public final class Pump extends FluidNode {
 
     @Override
     public void tick(Factory f) {
-        status = boxes[0].segment.fill(boxes[0].only, PER_TICK) > 0 ? Status.WORKING : Status.OUTPUT_FULL;
+        status = boxes[0].segment.fill(boxes[0].only(), PER_TICK) > 0 ? Status.WORKING : Status.OUTPUT_FULL;
     }
 }

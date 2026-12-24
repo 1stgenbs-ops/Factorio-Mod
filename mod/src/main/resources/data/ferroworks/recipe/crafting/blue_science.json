@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 24,
+  "ingredients": [
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 3
+    },
+    {
+      "tag": "c:dusts/sulfur",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:blue_science",
+      "count": 2
+    }
+  ]
+}

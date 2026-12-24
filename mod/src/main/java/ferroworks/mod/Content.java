@@ -1,6 +1,7 @@
 package ferroworks.mod;
 
 import ferroworks.core.Catalog;
+import ferroworks.core.Dir;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.node.Inserter;
@@ -8,6 +9,7 @@ import ferroworks.core.swarm.Species;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
+import ferroworks.mod.block.OilSeepBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
@@ -84,12 +86,20 @@ public final class Content {
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
 
     /** All science packs, in the order of the slots in a lab. New ones go at the end. */
-    public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"));
+    public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"),
+            ITEMS.registerSimpleItem("blue_science"));
 
     /** Magazines and the damage of each shot, in points. */
     public static final Map<DeferredItem<Item>, Integer> AMMO = new LinkedHashMap<>();
 
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
+    /** Fluids in the order of their numbers on machine screens. New ones go at the end. */
+    public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas");
+    public static final DeferredBlock<OilSeepBlock> OIL_SEEP = BLOCKS.register("oil_seep", () -> new OilSeepBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1, 3_600_000).sound(SoundType.MUD).noLootTable().pushReaction(PushReaction.BLOCK)));
+    public static final DeferredBlock<Block> OILY_GROUND = BLOCKS.registerSimpleBlock("oily_ground",
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6F).sound(SoundType.MUD));
+
     public static final DeferredBlock<NestBlock> NEST = BLOCKS.register("nest", () -> new NestBlock(nestProperties().strength(15, 20).lightLevel(s -> 5)));
     public static final DeferredBlock<Block> NEST_CRUST = BLOCKS.registerSimpleBlock("nest_crust", nestProperties().strength(1.5F, 6));
 
@@ -123,6 +133,7 @@ public final class Content {
         machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000).health(300));
         machine(Proto.furnace("stone_furnace", 1000, 90_000, true, 2_000).health(200));
         machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000).health(300));
+        machine(Proto.furnace("electric_furnace", 2000, 180_000, false, 1_000).health(350));
         machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000).health(200));
         machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000).health(300));
         machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350));
@@ -132,6 +143,13 @@ public final class Content {
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0).health(100));
         machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000).health(200));
         machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0).health(400));
+        machine(Proto.tunnel("underground_pipe", 10).health(150));
+        machine(Proto.tank("storage_tank", 25_000).health(500));
+        machine(Proto.pumpjack("pumpjack", 1000, 90_000, 10_000).health(200));
+        machine(Proto.crafter("oil_refinery", 1000, 420_000, false, "oil_processing", 6_000).health(350)
+                .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.EAST, Dir.NORTH, Dir.WEST)));
+        machine(Proto.crafter("chemical_plant", 1000, 210_000, false, "chemistry", 4_000).health(300)
+                .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.UP)));
         machine(Proto.lab("lab", 1000, 60_000).health(150));
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5).health(100));
@@ -149,7 +167,10 @@ public final class Content {
         deposit("coal_deposit", () -> Items.COAL, MapColor.COLOR_BLACK);
         deposit("stone_deposit", () -> Items.COBBLESTONE, MapColor.SAND);
         deposit("tin_deposit", () -> RAW_TIN.get(), MapColor.COLOR_LIGHT_GRAY);
-        for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit")) {
+        TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
+        TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
+        for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
+                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit")) {
             TAB.add(ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(99)));
         }
     }
@@ -210,6 +231,7 @@ public final class Content {
         Catalog c = new Catalog();
         for (DeferredBlock<MachineBlock> b : MACHINES.values()) c.add(b.get().proto);
         c.packs = PACKS.stream().mapToInt(p -> id(c, p.get())).toArray();
+        c.oil = id(c, OIL_SEEP.asItem());
         AMMO.forEach((item, damage) -> c.ammo(id(c, item.get()), damage));
         return c;
     }

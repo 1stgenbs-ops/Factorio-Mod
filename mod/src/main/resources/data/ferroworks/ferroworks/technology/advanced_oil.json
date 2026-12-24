@@ -1,0 +1,21 @@
+{
+  "icon": "ferroworks:oil_refinery",
+  "requires": [
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 75,
+  "seconds": 30,
+  "unlocks": [],
+  "recipes": [
+    "ferroworks:oil_processing/advanced_oil_processing",
+    "ferroworks:chemistry/heavy_oil_cracking",
+    "ferroworks:chemistry/light_oil_cracking",
+    "ferroworks:chemistry/solid_fuel_from_heavy_oil",
+    "ferroworks:chemistry/solid_fuel_from_light_oil"
+  ]
+}

@@ -40,7 +40,7 @@ public final class Boiler extends FluidNode {
         long got = burner.use(f, this, make * JOULES_PER_MILLI) / JOULES_PER_MILLI;
         status = got == 0 ? Status.NO_FUEL : Status.WORKING;
         if (got == 0) return;
-        steam.fill(boxes[1].only, got);
+        steam.fill(boxes[1].only(), got);
         water.drain((got + 9) / 10);
     }
 }

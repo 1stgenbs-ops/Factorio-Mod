@@ -24,6 +24,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
@@ -31,9 +32,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -250,8 +253,73 @@ public final class FactoryTests {
         for (Research.Tech t : r.techs()) {
             for (String before : t.requires()) h.assertTrue(r.tech(before) != null, t.name() + " needs the unknown " + before);
             for (String item : t.unlocks()) {
-                h.assertTrue(factory(h).catalog.recipes.values().stream().anyMatch(x -> factory(h).catalog.items.name(x.out()[0].item()).equals(item)), "nothing makes " + item);
+                h.assertTrue(factory(h).catalog.recipes.values().stream().anyMatch(x -> x.name().equals(item)
+                        || Stream.of(x.out()).anyMatch(o -> factory(h).catalog.items.name(o.item()).equals(item))), "nothing makes " + item);
             }
+        }
+        h.succeed();
+    }
+
+    /** Oil from the ground becomes plastic: pumpjack, refinery behind it, a pipe, and a chemical plant with coal. */
+    @GameTest(template = ROOM, timeoutTicks = 900)
+    public static void seepToPlastic(GameTestHelper h) {
+        Factory f = factory(h);
+        h.setBlock(1, 1, 2, Content.OIL_SEEP.get());
+        put(h, "pumpjack", 1, 2, 2, Direction.NORTH);
+        Crafter refinery = (Crafter) put(h, "oil_refinery", 1, 2, 1, Direction.NORTH);
+        refinery.setRecipe(f.catalog.recipes.get("ferroworks:oil_processing/basic_oil_processing"), (i, n) -> {});
+        put(h, "pipe", 2, 2, 1, Direction.NORTH);
+        Crafter plant = (Crafter) put(h, "chemical_plant", 3, 2, 1, Direction.EAST);
+        plant.setRecipe(f.catalog.recipes.get("ferroworks:chemistry/plastic"), (i, n) -> {});
+        give(h, plant, Items.COAL, 2);
+        put(h, "small_pole", 2, 2, 3, Direction.NORTH);
+        h.setBlock(5, 1, 4, Blocks.WATER);
+        put(h, "offshore_pump", 5, 2, 4, Direction.NORTH);
+        give(h, put(h, "boiler", 4, 2, 4, Direction.NORTH), Items.COAL, 5);
+        put(h, "steam_engine", 4, 3, 4, Direction.NORTH);
+        h.succeedWhen(() -> h.assertTrue(plant.outputCount(0) >= 2, "no plastic, refinery " + refinery.status + ", plant " + plant.status));
+    }
+
+    /** The second end of an underground pipe turns to the first by itself. */
+    @GameTest(template = ROOM)
+    public static void undergroundPipesPairUp(GameTestHelper h) {
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        // The player walks east and looks that way.
+        p.setYRot(Direction.EAST.toYRot());
+        ItemStack stack = new ItemStack(ours("underground_pipe"), 2);
+        for (int x : new int[] {1, 7}) {
+            BlockPos floor = h.absolutePos(new BlockPos(x, 1, 2));
+            h.setBlock(x, 1, 2, Blocks.STONE);
+            var hit = new BlockHitResult(floor.getCenter().add(0, 0.5, 0), Direction.UP, floor, false);
+            stack.useOn(new UseOnContext(h.getLevel(), p, InteractionHand.MAIN_HAND, stack, hit));
+        }
+        Node a = node(h, new BlockPos(1, 2, 2)), b = node(h, new BlockPos(7, 2, 2));
+        h.assertTrue(a != null && b != null, "both are placed");
+        h.assertTrue(b.dir == a.dir.opposite(), "they look at each other");
+        factory(h).segments();
+        h.assertTrue(a.boxes()[0].segment == b.boxes()[0].segment, "they are connected");
+        h.succeed();
+    }
+
+    /** Recipes for fluids are researched on their own, and a blueprint copies them only when they are known. */
+    @GameTest(template = ROOM, batch = "oil")
+    public static void blueprintKeepsRefinerySides(GameTestHelper h) {
+        factory(h).research.restore(List.of(), Map.of(), List.of());
+        Crafter a = (Crafter) put(h, "oil_refinery", 1, 2, 1, Direction.NORTH);
+        a.setRecipe(factory(h).catalog.recipes.get("ferroworks:oil_processing/advanced_oil_processing"), (i, n) -> {});
+        h.assertFalse(factory(h).unlocked(a.recipe()), "locked at first");
+        factory(h).research.finish("ferroworks:advanced_oil");
+        put(h, "underground_pipe", 2, 2, 1, Direction.WEST);
+        Blueprint b = Blueprint.copy(h.getLevel(), factory(h), h.absolutePos(new BlockPos(1, 2, 1)), h.absolutePos(new BlockPos(2, 2, 1)));
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(ours("oil_refinery")));
+        p.getInventory().setItem(1, new ItemStack(ours("underground_pipe")));
+        BlueprintItem.paste(h.getLevel(), p, b.turned(), h.absolutePos(new BlockPos(6, 2, 3)));
+        List<Node> made = BlockPos.betweenClosedStream(5, 2, 1, 8, 2, 5).map(q -> node(h, q.immutable())).filter(n -> n != null).toList();
+        h.assertTrue(made.size() == 2, "both blocks are placed");
+        for (Node n : made) {
+            if (n instanceof Crafter c) h.assertTrue(c.recipe() == a.recipe() && c.dir == Dir.EAST, "recipe and sides, " + c.dir);
+            else h.assertTrue(n.dir == Dir.NORTH, "the pipe is turned too, " + n.dir);
         }
         h.succeed();
     }
@@ -318,6 +386,8 @@ public final class FactoryTests {
         h.assertTrue(recipes.containsKey("ferroworks:alloying/bronze_plate"), "bronze is missing");
         h.assertTrue(!recipes.containsKey("ferroworks:crafting/tin_plate_from_ingot"), "nobody has tin ingots here");
         h.assertTrue(factory(h).catalog.fuel(id(h, Items.COAL)) == 4_000_000, "coal holds 4 MJ");
+        h.assertTrue(factory(h).catalog.fuel(id(h, ours("solid_fuel"))) == 12_000_000, "solid fuel holds 12 MJ");
+        h.assertTrue(recipes.get("ferroworks:oil_processing/advanced_oil_processing").fluidOut().length == 3, "three fluids come out");
         h.succeed();
     }
 

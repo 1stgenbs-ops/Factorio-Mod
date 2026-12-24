@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/underground_pipe"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/underground_pipe",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/underground_pipe",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/underground_pipe",
+      "y": 270
+    }
+  }
+}

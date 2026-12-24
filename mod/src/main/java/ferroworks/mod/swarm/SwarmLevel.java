@@ -14,6 +14,7 @@ import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.worldgen.DepositMap;
+import ferroworks.mod.worldgen.WorldRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -80,8 +81,6 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
 
     /** Decided at once about squares of this many chunks. */
     private static final int REGION = 8;
-    /** Blocks around the starting point without nests. */
-    private static final int SAFE = 250;
     /** Nests do not appear this close to machines, in cells, or where players have spent this many ticks. */
     private static final int KEEP_AWAY = 5, LIVED_IN = 12_000;
     /** Enemies of groups that walk around at once. The others wait for their turn. */
@@ -192,7 +191,8 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
 
     private boolean nearStart(int x, int z) {
         BlockPos a = DepositMap.of(level).centre(), b = level.getSharedSpawnPos();
-        return Math.hypot(x - a.getX(), z - a.getZ()) < SAFE || Math.hypot(x - b.getX(), z - b.getZ()) < SAFE;
+        int safe = WorldRules.safe(level.getGameRules());
+        return Math.hypot(x - a.getX(), z - a.getZ()) < safe || Math.hypot(x - b.getX(), z - b.getZ()) < safe;
     }
 
     private boolean peaceful() {
@@ -207,7 +207,7 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         int size = REGION * 16;
         double far = Math.hypot(rx * size + size / 2.0 - start.getX(), rz * size + size / 2.0 - start.getZ());
         Random r = new Random(DepositMap.hash(level.getSeed(), rx, rz, 77));
-        if (r.nextDouble() > Math.min(0.65, 0.2 + (far - SAFE) / 3000)) return;
+        if (r.nextDouble() > WorldRules.nests(level.getGameRules()) * Math.min(0.65, 0.2 + (far - WorldRules.safe(level.getGameRules())) / 3000)) return;
         int count = 2 + r.nextInt((int) Math.min(13, 1 + far / 250));
         int cx = 2 + r.nextInt(REGION - 4), cz = 2 + r.nextInt(REGION - 4);
         for (int i = 0; i < count; i++) {

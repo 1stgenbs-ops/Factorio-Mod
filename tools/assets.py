@@ -926,6 +926,27 @@ def language():
           f"message.{ID}.meter.nests": "Nests: %s", f"message.{ID}.meter.evolution": "Enemy evolution: %s%%",
           "gamerule.ferroworksNests": "Skitter nests in new land", "gamerule.ferroworksAttacks": "Skitters attack factories that pollute their nests",
           f"death.attack.{ID}.bullet": "%1$s was shot by a turret"}
+    t |= {f"gamerule.ferroworks{k}": v for k, v in {
+        "OreFrequency": "Ore patches in new land, in percent", "OreSize": "Size of ore patches in new land, in percent",
+        "OreRichness": "Ore in untouched deposits, in percent", "OilFrequency": "Oil fields in new land, in percent",
+        "OilRichness": "Yield of oil fields, in percent", "NestFrequency": "Nests in new land, in percent",
+        "NestDistance": "Blocks around the start without nests"}.items()}
+    t |= {f"options.{ID}.{k}": v for k, v in {
+        "title": "Factory World", "percent": "%s%%", "blocks": "%s blocks",
+        "preset": "Preset", "preset.custom": "Custom",
+        "preset.normal": "Normal", "preset.normal.help": "Everything at 100%, no nests within 250 blocks of the start",
+        "preset.rich": "Rich Ground", "preset.rich.help": "Larger patches with three times the ore, and oil fields with twice the yield",
+        "preset.far_apart": "Far Apart", "preset.far_apart.help": "Few but huge patches. Made for long belts and railways",
+        "preset.death_world": "Death World", "preset.death_world.help": "Nests start 100 blocks from the start, and there are three times as many",
+        "ore_frequency": "Ore Frequency", "ore_frequency.help": "How many patches there are. The five patches at the start are always there",
+        "ore_size": "Ore Size", "ore_size.help": "How much ground a patch covers",
+        "ore_richness": "Ore Richness", "ore_richness.help": "How much ore is in each block of a patch",
+        "oil_frequency": "Oil Frequency", "oil_frequency.help": "How many oil fields there are. The one nearest to the start is always there",
+        "oil_richness": "Oil Richness", "oil_richness.help": "How much oil a pumpjack brings up",
+        "nests": "Nests", "nests.help": "Whether Skitters live in this world",
+        "nest_frequency": "Nest Frequency", "nest_frequency.help": "How many nests there are outside of the safe area",
+        "nest_distance": "Safe Area", "nest_distance.help": "No nests this close to the start",
+        "attacks": "Attacks", "attacks.help": "Whether nests send groups to factories that pollute their land"}.items()}
     t["key.ferroworks.research"] = "Research"
     t |= {f"technology.{ID}.{k}": v[0] for k, v in TECHNOLOGIES.items()}
     t |= {f"message.{ID}.research.{k}": v for k, v in {

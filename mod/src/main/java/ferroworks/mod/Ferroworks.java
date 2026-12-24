@@ -9,6 +9,7 @@ import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.research.Technology;
 import ferroworks.mod.swarm.SwarmCommand;
 import ferroworks.mod.swarm.SwarmLevel;
+import ferroworks.mod.worldgen.WorldRules;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -26,6 +27,7 @@ public final class Ferroworks {
     public Ferroworks(IEventBus bus) {
         Content.register(bus);
         SwarmLevel.init();
+        WorldRules.init();
         bus.addListener(Packets::register);
         bus.addListener(Links::register);
         bus.addListener((DataPackRegistryEvent.NewRegistry e) -> e.dataPackRegistry(Technology.REGISTRY, Technology.CODEC, Technology.CODEC));

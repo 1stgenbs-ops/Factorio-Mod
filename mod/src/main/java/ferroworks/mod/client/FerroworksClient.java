@@ -75,6 +75,7 @@ public final class FerroworksClient {
             }
             if (mc.level != null && !mc.isPaused() && mc.level.tickRateManager().runsNormally()) here.tick();
         });
+        game.addListener(WorldRulesScreen::addButton);
         game.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel().isClientSide()) here.unload(e.getChunk().getPos());
         });

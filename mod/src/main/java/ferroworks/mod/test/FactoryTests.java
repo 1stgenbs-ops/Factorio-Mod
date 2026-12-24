@@ -18,6 +18,8 @@ import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.swarm.Skitter;
+import ferroworks.mod.worldgen.DepositMap;
+import ferroworks.mod.worldgen.WorldRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +35,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -41,6 +44,7 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -395,4 +399,53 @@ public final class FactoryTests {
     }
 
     private FactoryTests() {}
+
+    /** The game rules for new land change how much ore, oil and how many patches there are. */
+    @GameTest(template = ROOM)
+    public static void worldRulesShapeTheLand(GameTestHelper h) {
+        GameRules rules = h.getLevel().getGameRules();
+        int[] normal = survey(h);
+        try {
+            set(h, WorldRules.ORE_FREQUENCY, 200);
+            int[] many = survey(h);
+            near(h, normal[0] * 2, many[0], "twice as many patches cover twice the ground");
+            set(h, WorldRules.ORE_FREQUENCY, 100);
+            set(h, WorldRules.ORE_SIZE, 300);
+            near(h, normal[0] * 3, survey(h)[0], "patches of three times the size cover three times the ground");
+            set(h, WorldRules.ORE_SIZE, 100);
+            set(h, WorldRules.ORE_RICHNESS, 50);
+            set(h, WorldRules.OIL_RICHNESS, 200);
+            int[] poor = survey(h);
+            h.assertTrue(poor[0] == normal[0] && Math.abs(poor[1] * 2 - normal[1]) <= normal[0] * 2, "half the ore in the same places");
+            near(h, normal[2] * 2, poor[2], "twice the oil");
+            set(h, WorldRules.ORE_FREQUENCY, -5);
+            survey(h);
+        } finally {
+            for (var r : WorldRules.ALL) set(h, r, WorldRules.Preset.NORMAL.get(r));
+        }
+        h.assertTrue(WorldRules.Preset.of(rules) == WorldRules.Preset.NORMAL && Arrays.equals(normal, survey(h)), "all is as before");
+        h.succeed();
+    }
+
+    private static void set(GameTestHelper h, GameRules.Key<GameRules.IntegerValue> rule, int value) {
+        h.getLevel().getGameRules().getRule(rule).set(value, h.getLevel().getServer());
+    }
+
+    private static void near(GameTestHelper h, double expected, double found, String what) {
+        h.assertTrue(Math.abs(found - expected) < 0.15 * expected, what + ": " + found + " instead of " + expected);
+    }
+
+    /** Columns with ore among many, the ore in them, and the yield of a seep. */
+    private static int[] survey(GameTestHelper h) {
+        DepositMap map = DepositMap.of(h.getLevel());
+        int columns = 0, ore = 0;
+        for (int x = -4000; x < 4000; x += 16) {
+            for (int z = -4000; z < 4000; z += 16) {
+                if (map.block(x, z) == null) continue;
+                columns++;
+                ore += map.amount(new BlockPos(x, 0, z));
+            }
+        }
+        return new int[]{columns, ore, map.oil.yield(BlockPos.ZERO)};
+    }
 }

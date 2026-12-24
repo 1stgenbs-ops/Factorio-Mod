@@ -5,6 +5,7 @@ import ferroworks.mod.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import java.util.function.BiPredicate;
 
 /** Where oil comes out of the ground: small groups of seeps, the first one a walk away from the start. */
 public final class OilFields {
-    /** One field per square of this size. */
+    /** One field per square of this size, unless the rules say something else. */
     private static final int REGION = 384;
     /** Fields keep this far from the start, except for the guaranteed one, which lies just outside of it. */
     private static final int NEAREST = 200, START_TRIES = 60, TRIES = 8;
@@ -32,6 +33,9 @@ public final class OilFields {
     }
 
     private final long seed;
+    /** From {@link WorldRules}: the size of a square and a factor for the yield. */
+    private final int region;
+    private final double richness;
     private final BlockPos centre;
     private final Field start;
     private final BiPredicate<Integer, Integer> land;
@@ -39,10 +43,12 @@ public final class OilFields {
     private final Map<Long, Optional<Field>> fields = new ConcurrentHashMap<>();
 
     /** @param land whether there is land around a place */
-    OilFields(long seed, BlockPos centre, BiPredicate<Integer, Integer> land) {
+    OilFields(long seed, BlockPos centre, GameRules rules, BiPredicate<Integer, Integer> land) {
         this.seed = seed;
         this.centre = centre;
         this.land = land;
+        region = (int) Math.round(REGION / Math.sqrt(WorldRules.factor(rules, WorldRules.OIL_FREQUENCY)));
+        richness = WorldRules.factor(rules, WorldRules.OIL_RICHNESS);
         double angle = (DepositMap.hash(seed, 0, 0, 98) & 0xFFFF) / 65536.0 * Math.PI * 2;
         int x = 0, z = 0;
         for (int i = 0; i < START_TRIES; i++) {
@@ -70,10 +76,10 @@ public final class OilFields {
     /** The field of one square, or null when that has no land or is too close to the start. */
     private Field region(int rx, int rz) {
         return fields.computeIfAbsent(ChunkPos.asLong(rx, rz), k -> {
-            int room = REGION - 2 * RADIUS;
+            int room = region - 2 * RADIUS;
             for (int i = 0; i < TRIES; i++) {
                 long h = DepositMap.hash(seed, rx, rz, 110 + i);
-                int x = rx * REGION + RADIUS + (int) ((h & 0xFFFFFF) % room), z = rz * REGION + RADIUS + (int) ((h >>> 24 & 0xFFFFFF) % room);
+                int x = rx * region + RADIUS + (int) ((h & 0xFFFFFF) % room), z = rz * region + RADIUS + (int) ((h >>> 24 & 0xFFFFFF) % room);
                 if (Math.hypot(x - centre.getX(), z - centre.getZ()) < NEAREST) return Optional.empty();
                 if (land.test(x, z)) return Optional.of(field(x, z));
             }
@@ -83,7 +89,7 @@ public final class OilFields {
 
     private List<Field> around(int x, int z, int squares) {
         List<Field> found = new ArrayList<>(List.of(start));
-        int rx = Math.floorDiv(x, REGION), rz = Math.floorDiv(z, REGION);
+        int rx = Math.floorDiv(x, region), rz = Math.floorDiv(z, region);
         for (int i = -squares; i <= squares; i++) {
             for (int j = -squares; j <= squares; j++) {
                 Field f = region(rx + i, rz + j);
@@ -127,7 +133,7 @@ public final class OilFields {
     /** Yield of a seep in the unit of {@link Pumpjack#PER_PERCENT}. Grows with the distance from the start. */
     public int yield(BlockPos p) {
         double luck = 0.7 + (DepositMap.hash(seed, p.getX(), p.getZ(), 94) & 0xFF) / 255.0 * 0.6;
-        double percent = 100 * luck * Math.min(10, 1 + flat(p, centre) / 1000);
+        double percent = 100 * richness * luck * Math.min(10, 1 + flat(p, centre) / 1000);
         return (int) (percent * Pumpjack.PER_PERCENT);
     }
 }

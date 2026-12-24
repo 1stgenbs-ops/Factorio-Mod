@@ -73,7 +73,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             switch (n) {
                 case Crafter c when !c.isFurnace() -> {
                     Recipe r = f.catalog.recipes.get(recipe);
-                    if (r != null && r.category().equals(c.proto.category())) {
+                    if (r != null && f.unlocked(r) && r.category().equals(c.proto.category())) {
                         c.setRecipe(r, (item, count) -> Content.stacks(f.catalog, item, count, player.getInventory()::placeItemBackInInventory));
                     }
                 }
@@ -233,6 +233,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         BlockState s = asBuilt(there);
         // Which way a machine without a direction of work looks makes no difference.
         if (s != null && s.is(wanted.getBlock()) && s.getBlock() instanceof MachineBlock m && m.looksAnyWay()) return true;
+        if (s != null && s.getBlock() instanceof MachineBlock is && wanted.getBlock() instanceof MachineBlock want && is.replaces(want)) return true;
         return wanted.equals(s);
     }
 }

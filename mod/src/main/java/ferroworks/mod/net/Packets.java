@@ -3,6 +3,7 @@ package ferroworks.mod.net;
 import ferroworks.core.Catalog;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
+import ferroworks.core.Research;
 import ferroworks.core.belt.Line;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Inserter;
@@ -11,11 +12,15 @@ import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.blueprint.BlueprintItem;
+import ferroworks.mod.research.ResearchData;
+import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -23,7 +28,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** What the server tells clients about the factory. Items are sent as registry numbers. */
 public final class Packets {
@@ -41,11 +48,48 @@ public final class Packets {
                 return;
             }
         });
+        r.playToClient(ResearchState.TYPE, ResearchState.CODEC, (p, c) -> ClientHooks.receiver.research(p, c.player().registryAccess()));
+        r.playToServer(Queue.TYPE, Queue.CODEC, (p, c) -> {
+            if (!(c.player() instanceof ServerPlayer player) || player.isSpectator()) return;
+            Research research = ResearchData.get(player.server).research;
+            if (p.add) research.enqueue(p.tech);
+            else research.dequeue(p.tech);
+        });
         r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
     }
 
     private static int itemOut(Catalog c, int id) {
         return BuiltInRegistries.ITEM.getId(Content.item(c, id));
+    }
+
+    /** Everything about the research of the world. */
+    public record ResearchState(List<String> done, Map<String, Long> progress, List<String> queue) implements CustomPacketPayload {
+        public static final Type<ResearchState> TYPE = new Type<>(Ferroworks.id("research"));
+        private static final StreamCodec<ByteBuf, List<String>> NAMES = ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list());
+        static final StreamCodec<RegistryFriendlyByteBuf, ResearchState> CODEC = StreamCodec.composite(
+                NAMES, ResearchState::done, ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_LONG), ResearchState::progress,
+                NAMES, ResearchState::queue, ResearchState::new);
+
+        public static ResearchState of(Research r) {
+            return new ResearchState(List.copyOf(r.done()), Map.copyOf(r.progress()), List.copyOf(r.queue()));
+        }
+
+        @Override
+        public Type<ResearchState> type() {
+            return TYPE;
+        }
+    }
+
+    /** The player adds a technology to the queue or takes it out. */
+    public record Queue(String tech, boolean add) implements CustomPacketPayload {
+        public static final Type<Queue> TYPE = new Type<>(Ferroworks.id("queue"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Queue> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Queue::tech, ByteBufCodecs.BOOL, Queue::add, Queue::new);
+
+        @Override
+        public Type<Queue> type() {
+            return TYPE;
+        }
     }
 
     /** The player wants to turn the blueprint in their hand. */

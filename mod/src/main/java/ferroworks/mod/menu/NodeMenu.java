@@ -7,6 +7,7 @@ import ferroworks.core.Proto.Kind;
 import ferroworks.core.Recipe;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
@@ -41,6 +42,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             return switch (p.kind()) {
                 case CHEST -> new Layout(p.supply(), 0, -1);
                 case CRAFTER -> new Layout(4, 1, p.burner() ? 5 : -1);
+                case LAB -> new Layout(Content.PACKS.size(), 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
                 default -> new Layout(0, 0, 0);
             };
@@ -59,7 +61,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     private final Node node;
 
     public static boolean hasMenu(Proto p) {
-        return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE
+        return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB
                 || p.burner() && p.kind() != Kind.INSERTER;
     }
 
@@ -92,7 +94,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             // Below the slots of a crafter is a grid with nine recipes in a row.
             top = proto.kind() == Kind.CRAFTER ? 60 + (recipes.size() + 8) / 9 * 18 : 84;
             for (int i = 0; i < layout.in; i++) {
-                addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44, proto.kind() == Kind.CRAFTER ? 20 : 22));
+                addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 22));
             }
             for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124, proto.kind() == Kind.CRAFTER ? 20 : 31));
             if (layout.fuel >= 0) {
@@ -110,7 +112,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         @Override
         public int get(int i) {
             return switch (i) {
-                case PROGRESS -> node instanceof Crafter c ? c.progress() : 0;
+                case PROGRESS -> node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left() : 0;
                 case FUEL -> node instanceof Machine m && m.burner != null && m.burner.energyMax > 0
                         ? (int) (m.burner.energy * 1000 / m.burner.energyMax) : 0;
                 case STATUS -> node.status.ordinal();
@@ -147,7 +149,9 @@ public final class NodeMenu extends AbstractContainerMenu {
     public boolean clickMenuButton(Player player, int button) {
         if (node instanceof Crafter c && !c.isFurnace() && button >= 0 && button < recipes.size()) {
             Catalog cat = factory.catalog;
-            c.setRecipe(cat.recipes.get(recipes.get(button).id().toString()), (item, count) ->
+            Recipe r = cat.recipes.get(recipes.get(button).id().toString());
+            if (r == null || !factory.unlocked(r)) return false;
+            c.setRecipe(r, (item, count) ->
                     Content.stacks(cat, item, count, player.getInventory()::placeItemBackInInventory));
             return true;
         }
@@ -202,6 +206,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (!s.isComponentsPatchEmpty()) return false;
             if (slot == layout.fuel) return s.getBurnTime(null) > 0;
             if (proto.kind() == Kind.CHEST) return true;
+            if (proto.kind() == Kind.LAB) return s.is(Content.PACKS.get(slot));
             if (proto.kind() == Kind.CRAFTER) {
                 MachineRecipe r = recipe();
                 return r != null && slot < r.ingredients().size() && r.ingredients().get(slot).test(s);

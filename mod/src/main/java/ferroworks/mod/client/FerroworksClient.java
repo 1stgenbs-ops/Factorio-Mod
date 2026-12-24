@@ -27,17 +27,25 @@ public final class FerroworksClient {
     private static final KeyMapping TURN = new KeyMapping("key.ferroworks.turn", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "itemGroup.ferroworks");
 
+    static final KeyMapping RESEARCH = new KeyMapping("key.ferroworks.research", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "itemGroup.ferroworks");
+
     public FerroworksClient(IEventBus bus) {
         ClientFactory here = ClientFactory.INSTANCE;
         ClientHooks.receiver = here;
         ClientHooks.factory = here::factory;
+        ClientHooks.research = () -> here.research;
         bus.addListener((RegisterMenuScreensEvent e) -> e.register(Content.MENU.get(), NodeScreen::new));
 
-        bus.addListener((RegisterKeyMappingsEvent e) -> e.register(TURN));
+        bus.addListener((RegisterKeyMappingsEvent e) -> {
+            e.register(TURN);
+            e.register(RESEARCH);
+        });
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener((ClientTickEvent.Post e) -> {
             Minecraft mc = Minecraft.getInstance();
+            while (RESEARCH.consumeClick()) if (mc.level != null) mc.setScreen(new ResearchScreen());
             while (TURN.consumeClick()) {
                 if (mc.player != null && !BlueprintPreview.held(mc.player).isEmpty()) PacketDistributor.sendToServer(new Packets.Turn());
             }

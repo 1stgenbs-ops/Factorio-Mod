@@ -4,6 +4,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.node.Burner;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
@@ -48,6 +49,7 @@ final class NodeContainer implements Container {
     @Override
     public ItemStack getItem(int slot) {
         if (node instanceof Chest c) return stack(c.item[slot], c.count[slot]);
+        if (node instanceof Lab l) return stack(f.catalog.packs[slot], l.count(slot));
         if (slot == layout.fuel()) return stack(burner().item, burner().count);
         Crafter c = (Crafter) node;
         if (c.recipe() == null) return ItemStack.EMPTY;
@@ -63,6 +65,8 @@ final class NodeContainer implements Container {
         int item = Content.id(f.catalog, s.getItem()), count = s.getCount();
         if (node instanceof Chest c) {
             c.set(slot, item, count);
+        } else if (node instanceof Lab l) {
+            l.set(slot, count);
         } else if (slot == layout.fuel()) {
             burner().item = count == 0 ? 0 : item;
             burner().count = count;
@@ -93,6 +97,7 @@ final class NodeContainer implements Container {
         if (!s.isComponentsPatchEmpty()) return false;
         int item = Content.id(f.catalog, s.getItem());
         if (node instanceof Chest) return true;
+        if (node instanceof Lab) return f.catalog.packs[slot] == item;
         if (slot == layout.fuel()) return f.catalog.fuel(item) > 0;
         return slot < layout.in() && ((Crafter) node).allows(slot, item);
     }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CGC",
+    "GBG",
+    "CGC"
+  ],
+  "key": {
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "B": {
+      "item": "ferroworks:transport_belt"
+    }
+  },
+  "result": {
+    "id": "ferroworks:lab",
+    "count": 1
+  }
+}

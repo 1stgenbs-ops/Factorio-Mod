@@ -2,6 +2,7 @@ package ferroworks.mod.test;
 
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
+import ferroworks.core.Research;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
@@ -13,21 +14,29 @@ import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
+import ferroworks.mod.research.ResearchData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 /** Builds small factories out of real blocks. Run with {@code ./gradlew :mod:runGameTestServer}. */
 @GameTestHolder(Ferroworks.ID)
@@ -187,6 +196,60 @@ public final class FactoryTests {
             h.assertTrue(hall.machines().isEmpty(), "a missing frame stops the hall");
             h.succeed();
         });
+    }
+
+    /** A lab with packs and power works on the chosen technology, and only then can its items be crafted. */
+    @GameTest(template = ROOM, timeoutTicks = 400)
+    public static void labResearchesAndUnlocksCrafting(GameTestHelper h) {
+        Research r = factory(h).research;
+        String tech = "ferroworks:electric_mining";
+        // The test world keeps its research from one run to the next.
+        r.restore(List.of(), Map.of(), List.of());
+        CraftingInput grid = CraftingInput.of(3, 3, Stream.of("iron_plate", "circuit", "iron_plate", "iron_gear", "circuit", "iron_gear",
+                "iron_plate", "iron_gear", "iron_plate").map(n -> new ItemStack(ours(n))).toList());
+        var recipes = h.getLevel().getRecipeManager();
+        h.assertTrue(recipes.getRecipeFor(RecipeType.CRAFTING, grid, h.getLevel()).isEmpty(), "locked at first");
+        h.assertTrue(r.enqueue(tech), "can be started");
+        h.setBlock(1, 1, 1, Blocks.WATER);
+        put(h, "offshore_pump", 1, 2, 1, Direction.NORTH);
+        give(h, put(h, "boiler", 2, 2, 1, Direction.NORTH), Items.COAL, 5);
+        put(h, "steam_engine", 2, 3, 1, Direction.NORTH);
+        put(h, "small_pole", 3, 2, 2, Direction.NORTH);
+        give(h, put(h, "lab", 4, 2, 3, Direction.NORTH), ours("red_science"), 2);
+        h.succeedWhen(() -> {
+            // A unit takes ten seconds; a twentieth of it shows that the lab works.
+            h.assertTrue(r.isDone(tech) || r.progress().getOrDefault(tech, 0L) > Research.UNIT / 20, "no progress yet");
+            r.finish(tech);
+            h.assertTrue(recipes.getRecipeFor(RecipeType.CRAFTING, grid, h.getLevel()).isPresent(), "unlocked");
+        });
+    }
+
+    @GameTest(template = ROOM)
+    public static void researchSurvivesSavingTheWorld(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        ResearchData a = ResearchData.load(server, new CompoundTag());
+        a.research.enqueue("ferroworks:logistics");
+        a.research.enqueue("ferroworks:steel_processing");
+        a.research.advance(12345);
+        a.research.finish("ferroworks:automation");
+        ResearchData b = ResearchData.load(server, a.save(new CompoundTag(), server.registryAccess()));
+        h.assertTrue(b.research.done().equals(a.research.done()) && b.research.queue().equals(a.research.queue())
+                && b.research.progress().equals(a.research.progress()) && b.research.remaining() == a.research.remaining(), "same after loading");
+        h.assertTrue(b.research.unlocked("ferroworks:assembler") && !b.research.unlocked("ferroworks:splitter"), "same items unlocked");
+        h.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void technologiesFitTogether(GameTestHelper h) {
+        Research r = factory(h).research;
+        h.assertTrue(r.techs().size() >= 12, "technologies are loaded");
+        for (Research.Tech t : r.techs()) {
+            for (String before : t.requires()) h.assertTrue(r.tech(before) != null, t.name() + " needs the unknown " + before);
+            for (String item : t.unlocks()) {
+                h.assertTrue(factory(h).catalog.recipes.values().stream().anyMatch(x -> factory(h).catalog.items.name(x.out()[0].item()).equals(item)), "nothing makes " + item);
+            }
+        }
+        h.succeed();
     }
 
     @GameTest(template = ROOM)

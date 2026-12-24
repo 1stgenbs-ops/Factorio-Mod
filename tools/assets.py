@@ -25,14 +25,31 @@ MACHINES = {
     "burner_inserter": "Burner Inserter", "inserter": "Inserter", "long_inserter": "Long-Handed Inserter",
     "fast_inserter": "Fast Inserter", "wooden_chest": "Wooden Storage Chest", "iron_chest": "Iron Storage Chest",
     "burner_drill": "Burner Drill", "electric_drill": "Electric Drill", "stone_furnace": "Stone Furnace",
-    "steel_furnace": "Steel Furnace", "alloy_kiln": "Alloy Kiln", "assembler": "Assembler",
+    "steel_furnace": "Steel Furnace", "alloy_kiln": "Alloy Kiln", "assembler": "Assembler", "assembler_2": "Assembler Mk 2",
     "alloy_frame": "Alloy Frame", "assembly_hall": "Assembly Hall Control",
     "offshore_pump": "Offshore Pump", "pipe": "Pipe", "boiler": "Boiler", "steam_engine": "Steam Engine",
+    "lab": "Lab",
     "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole",
 }
+# name: title, requires, red packs, green packs, units, seconds, unlocks, percent of lab speed
+TECHNOLOGIES = {
+    "automation": ("Automation", [], 1, 0, 10, 10, ["assembler", "long_inserter"], 0),
+    "logistics": ("Logistics", [], 1, 0, 20, 15, ["underground_belt", "splitter"], 0),
+    "electric_mining": ("Electric Mining", [], 1, 0, 25, 10, ["electric_drill"], 0),
+    "steel_processing": ("Steel Processing", [], 1, 0, 50, 5, ["steel_plate"], 0),
+    "fast_inserters": ("Fast Inserters", ["automation"], 1, 0, 30, 15, ["fast_inserter"], 0),
+    "green_science": ("Green Science", ["automation", "logistics"], 1, 0, 75, 5, ["green_science"], 0),
+    "automation_2": ("Automation 2", ["green_science", "steel_processing"], 1, 1, 40, 15, ["assembler_2"], 0),
+    "steel_furnaces": ("Steel Furnaces", ["green_science", "steel_processing"], 1, 1, 75, 30, ["steel_furnace"], 0),
+    "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 100, 30, [], 20),
+    "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 120, 30, ["medium_pole"], 0),
+    "logistics_2": ("Logistics 2", ["green_science"], 1, 1, 200, 30, ["fast_transport_belt", "fast_underground_belt", "fast_splitter"], 0),
+    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 100, 30, ["alloy_frame", "assembly_hall"], 0),
+}
+LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin"}
 ITEMS = {
-    "blueprint": "Blueprint", "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
+    "blueprint": "Blueprint", "red_science": "Red Science Pack", "green_science": "Green Science Pack", "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
     "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
     "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
 }
@@ -333,6 +350,27 @@ def machines():
     ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a, 0.5), shade(a, 1.2))
     cube("assembler", panel(a, 14), top, gear_face(a, False, 16), gear_face(a, True, 16))
 
+    a2 = (92, 138, 110)
+    top = panel(a2, 35)
+    ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a2, 0.5), shade(a2, 1.2))
+    cube("assembler_2", panel(a2, 36), top, gear_face(a2, False, 37), gear_face(a2, True, 37))
+
+    def flasks(lit):
+        w = (206, 210, 214)
+        img = panel(w, 38)
+        d = ImageDraw.Draw(img)
+        d.rectangle((2, 3, 13, 12), (58, 70, 84), (120, 126, 134))
+        for x, c in ((4, (206, 62, 56)), (9, (72, 176, 82))):
+            c = c if lit else shade(c, 0.6)
+            d.rectangle((x + 1, 5, x + 1, 7), (190, 206, 216))
+            d.rectangle((x, 8, x + 2, 11), c)
+            d.point((x, 8), shade(c, 1.35))
+        return img
+
+    top = panel((206, 210, 214), 39)
+    ImageDraw.Draw(top).ellipse((4, 4, 11, 11), (108, 158, 190), (120, 126, 134))
+    cube("lab", panel((206, 210, 214), 40), top, flasks(False), flasks(True))
+
     def screen(lit):
         img = gear_face(a, lit, 31)
         d = ImageDraw.Draw(img)
@@ -506,6 +544,14 @@ def items():
     d.line([(4, 5), (6, 7)], (214, 190, 80))
     d.line([(9, 8), (11, 10)], (214, 190, 80))
     save(img, "item/circuit")
+    for kind, c in (("red", (206, 62, 56)), ("green", (72, 176, 82))):
+        img, d = blank()
+        d.rectangle((6, 2, 9, 3), (150, 110, 74))
+        d.rectangle((6, 4, 9, 6), (196, 212, 222))
+        d.polygon([(6, 7), (9, 7), (13, 13), (2, 13)], c, shade(c, 0.6))
+        d.line([(6, 9), (5, 11)], shade(c, 1.4))
+        d.point((9, 11), shade(c, 1.4))
+        save(img, f"item/{kind}_science")
     img, d = blank()
     d.rectangle((1, 2, 14, 13), (44, 92, 168), (24, 54, 108))
     for v in (5, 8, 11):
@@ -528,6 +574,12 @@ def language():
         "needs_water": "The pump has to stand on water",
         "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
         "fluid": "%s: %s of %s", "limit": "Scroll: automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
+    t["key.ferroworks.research"] = "Research"
+    t |= {f"technology.{ID}.{k}": v[0] for k, v in TECHNOLOGIES.items()}
+    t |= {f"message.{ID}.research.{k}": v for k, v in {
+        "title": "Research", "start": "Start", "queue": "Add to queue", "cancel": "Cancel", "done": "Finished", "cost": "Needs",
+        "gives": "Gives", "time": "%s s in one lab", "lab_speed": "Labs work %s%% faster", "finished": "Research finished: %s",
+        "locked": "Not researched yet", "unknown": "There is no technology called %s"}.items()}
     t["key.ferroworks.turn"] = "Turn Blueprint"
     t |= {f"message.{ID}.blueprint.{k}": v for k, v in {
         "corner": "First corner set. Right-click the opposite corner", "too_big": "At most %s blocks along each side",
@@ -539,7 +591,7 @@ def language():
     t |= {f"status.{ID}.{k}": v for k, v in {
         "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
         "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_resources": "No ore left", "incomplete": "Hold a blueprint to see what is missing"}.items()}
+        "no_resources": "No ore left", "no_research": "Choose something to research", "incomplete": "Hold a blueprint to see what is missing"}.items()}
     write(ASSETS / "lang/en_us.json", t)
 
 
@@ -572,7 +624,7 @@ def machine_recipe(file, category, seconds, ingredients, result, count=1):
 
 def table_recipe(result, count, rows, **keys):
     write(DATA / ID / f"recipe/table/{result}.json", {
-        "type": "minecraft:crafting_shaped", "category": "misc", "pattern": rows,
+        "type": f"{ID}:researched" if result in LOCKED else "minecraft:crafting_shaped", "category": "misc", "pattern": rows,
         "key": {k: ingredient(v) for k, v in keys.items()}, "result": {"id": name(result), "count": count}})
 
 
@@ -596,6 +648,9 @@ def recipes():
         ("electric_drill", 1, 2, {"circuit": 3, "iron_gear": 5, "iron_plate": 10}),
         ("steel_furnace", 1, 3, {"steel_plate": 6, "stone_brick": 10}), ("alloy_kiln", 1, 2, {"stone_furnace": 1, "stone_brick": 5, "iron_gear": 3}),
         ("assembler", 1, 0.5, {"circuit": 3, "iron_gear": 5, "iron_plate": 9}),
+        ("assembler_2", 1, 0.5, {"assembler": 1, "circuit": 3, "iron_gear": 5, "steel_plate": 2}),
+        ("lab", 1, 2, {"circuit": 10, "iron_gear": 10, "transport_belt": 4}),
+        ("red_science", 1, 5, {"copper_plate": 1, "iron_gear": 1}), ("green_science", 1, 6, {"inserter": 1, "transport_belt": 1}),
         ("alloy_frame", 1, 1, {"bronze_plate": 6, "iron_stick": 4}),
         ("assembly_hall", 1, 5, {"blueprint": 1, "circuit": 10, "iron_gear": 10, "bronze_plate": 10}),
         ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
@@ -636,6 +691,8 @@ def recipes():
     table_recipe("boiler", 1, ["LIL", "IFI"], L="bronze_plate", I="pipe", F="stone_furnace")
     table_recipe("steam_engine", 1, ["LGL", "GIG", "LGL"], L="bronze_plate", G=g, I="pipe")
     table_recipe("offshore_pump", 1, ["LIL", " G "], L="bronze_plate", I="pipe", G=g)
+    table_recipe("lab", 1, ["CGC", "GBG", "CGC"], C=c, G=g, B="transport_belt")
+    table_recipe("red_science", 1, ["G", "P"], G=g, P="copper_plate")
     table_recipe("small_pole", 2, ["WSW", " S ", " S "], W=w, S="minecraft:stick")
     for out, n, one in (("iron_stick", 2, p), ("copper_cable", 2, "copper_plate")):
         write(DATA / ID / f"recipe/table/{out}.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
@@ -645,6 +702,14 @@ def recipes():
     # Tin smelts in vanilla furnaces too, so the first bronze needs no special start.
     write(DATA / ID / "recipe/table/tin_plate.json", {"type": "minecraft:smelting", "category": "misc", "cookingtime": 200,
           "experience": 0.5, "ingredient": ingredient("raw_tin"), "result": {"id": name("tin_plate")}})
+
+
+def technologies():
+    for file, (_, requires, red, green, units, seconds, unlocks, lab_speed) in TECHNOLOGIES.items():
+        science = {name(k): n for k, n in (("red_science", red), ("green_science", green)) if n}
+        write(DATA / ID / f"{ID}/technology/{file}.json", {
+            "icon": name(unlocks[0] if unlocks else "lab"), "requires": [name(r) for r in requires], "science": science, "units": units,
+            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"lab_speed": lab_speed} if lab_speed else {}))
 
 
 def tags_and_loot():
@@ -691,6 +756,6 @@ def test_room():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, pipes, poles, deposits, items, language, recipes, tags_and_loot, worldgen, test_room):
+    for step in (belts, inserters, chests, machines, pipes, poles, deposits, items, language, recipes, technologies, tags_and_loot, worldgen, test_room):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

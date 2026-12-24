@@ -2,14 +2,17 @@ package ferroworks.mod.client;
 
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
+import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.net.Packets;
+import ferroworks.mod.research.Technology;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.LinkedHashSet;
@@ -25,6 +28,15 @@ final class ClientFactory implements ClientHooks.Receiver {
     private Factory factory;
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
     final Set<Inserter> inserters = new LinkedHashSet<>();
+
+    /** What the server last told about research. */
+    final Research research = new Research();
+
+    @Override
+    public void research(Packets.ResearchState p, RegistryAccess registries) {
+        Technology.load(research, registries);
+        research.restore(p.done(), p.progress(), p.queue());
+    }
 
     Factory factory() {
         if (factory == null) factory = new Factory(Content.newCatalog());

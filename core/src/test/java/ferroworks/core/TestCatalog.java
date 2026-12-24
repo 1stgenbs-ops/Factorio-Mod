@@ -22,6 +22,8 @@ final class TestCatalog {
         c.add(Proto.frame("frame"));
         c.add(Proto.drill("burner_drill", 250, 1, 150_000, true, 12000));
         c.add(Proto.drill("electric_drill", 500, 2, 90_000, false, 10000));
+        c.add(Proto.lab("lab", 1000, 60_000));
+        c.packs = new int[]{c.items.id("red"), c.items.id("green")};
         c.add(Proto.pole("pole", 30, 5));
         c.add(Proto.fluid("pipe", Proto.Kind.PIPE, 0, false, 0));
         c.add(Proto.fluid("pump", Proto.Kind.PUMP, 0, false, 0));
@@ -32,6 +34,7 @@ final class TestCatalog {
         c.add(Proto.crafter("kiln", 1000, 90_000, true, "alloying", 2000));
         c.add(new Recipe("bronze", "alloying", 6400,
                 new Stack[]{new Stack(c.items.id("copper_plate"), 3), new Stack(c.items.id("tin_plate"), 1)}, s(c, "bronze", 4)));
+        c.add(new Recipe("steel_plate", "smelting", 16000, s(c, "iron_plate", 5), s(c, "steel_plate", 1)));
         c.fuel(c.items.id("coal"), 4_000_000);
         return c;
     }

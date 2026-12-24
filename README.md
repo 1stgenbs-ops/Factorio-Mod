@@ -9,6 +9,9 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 
 Every item places exactly one block. Larger machines, such as the assembly hall, are built out of single blocks.
 
+**Research:** labs turn red and green science packs into technologies, which unlock recipes. G opens the tree.
+Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all`.
+
 **Blueprints:** right-click two corners to copy, then right-click to build. R turns the copy, sneak and right-click
 clears it. An empty blueprint on an assembly hall control adds the blocks that are missing.
 

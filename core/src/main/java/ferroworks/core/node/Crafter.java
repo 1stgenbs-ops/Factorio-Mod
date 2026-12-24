@@ -146,7 +146,7 @@ public final class Crafter extends Machine {
     }
 
     private Recipe smelting(int item) {
-        for (Recipe r : f.catalog.inCategory(proto.category())) if (r.in()[0].item() == item) return r;
+        for (Recipe r : f.catalog.inCategory(proto.category())) if (r.in()[0].item() == item && f.unlocked(r)) return r;
         return null;
     }
 

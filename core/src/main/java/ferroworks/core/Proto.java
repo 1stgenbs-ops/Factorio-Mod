@@ -6,7 +6,7 @@ package ferroworks.core;
  * @param watts     power use, or power output for generators
  * @param drain     power use while idle
  * @param burner    true when the machine burns fuel instead of using electricity
- * @param speed     belts: units per tick. Crafters and drills: thousandths. Inserters: cycle units per tick
+ * @param speed     belts: units per tick. Crafters, drills and labs: thousandths. Inserters: cycle units per tick
  * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, or drill border
  * @param supply    pole supply area width, chest slots, or how many machines a control block needs
  * @param category  recipe category for crafters
@@ -16,7 +16,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
                     int speed, int reach, int supply, String category, int pollution) {
 
     public enum Kind {
-        BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, POLE, FRAME,
+        BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
         PIPE, PUMP, BOILER, ENGINE
     }
 
@@ -53,6 +53,10 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** @param border blocks mined around the one below, on every side */
     public static Proto drill(String name, int speed, int border, int watts, boolean burner, int pollution) {
         return new Proto(name, Kind.DRILL, watts, 0, burner, speed, border, 0, "", pollution);
+    }
+
+    public static Proto lab(String name, int speed, int watts) {
+        return new Proto(name, Kind.LAB, watts, watts / 30, false, speed, 0, 0, "", 0);
     }
 
     public static Proto pole(String name, int reachQuarters, int supply) {

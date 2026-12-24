@@ -12,6 +12,8 @@ public final class Catalog {
     public final Names fluids = new Names();
     public final Map<String, Proto> protos = new LinkedHashMap<>();
     public final Map<String, Recipe> recipes = new LinkedHashMap<>();
+    /** The items that are science packs. Set before any lab exists. */
+    public int[] packs = {};
     private final Map<Integer, Integer> stackSizes = new HashMap<>();
     private final Map<Integer, Integer> stands = new HashMap<>();
     private final Map<Integer, Long> fuels = new HashMap<>();

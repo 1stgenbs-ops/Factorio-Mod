@@ -1,0 +1,14 @@
+{
+  "icon": "ferroworks:fast_inserter",
+  "requires": [
+    "ferroworks:automation"
+  ],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 30,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:fast_inserter"
+  ]
+}

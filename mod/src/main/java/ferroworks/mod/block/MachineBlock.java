@@ -92,7 +92,7 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB -> b.add(ACTIVE);
             case PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
             }
@@ -103,10 +103,16 @@ public class MachineBlock extends Block {
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
-            case CHEST, FURNACE, FRAME, POLE, PIPE -> true;
+            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB -> true;
             case CRAFTER -> !proto.isControl();
             default -> false;
         };
+    }
+
+    /** True for a faster machine that does the same work, which a blueprint should leave alone. */
+    public boolean replaces(MachineBlock other) {
+        return proto.kind() == Kind.CRAFTER && other.proto.kind() == Kind.CRAFTER && looksAnyWay() && other.looksAnyWay()
+                && proto.category().equals(other.proto.category()) && proto.speed() > other.proto.speed();
     }
 
     // ---- Geometry ----
@@ -154,7 +160,7 @@ public class MachineBlock extends Block {
         Direction ahead = c.getHorizontalDirection();
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
         boolean front = switch (proto.kind()) {
-            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE -> true;
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB -> true;
             default -> false;
         };
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);

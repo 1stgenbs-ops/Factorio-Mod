@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "G",
+    "P"
+  ],
+  "key": {
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "P": {
+      "tag": "c:plates/copper"
+    }
+  },
+  "result": {
+    "id": "ferroworks:red_science",
+    "count": 1
+  }
+}

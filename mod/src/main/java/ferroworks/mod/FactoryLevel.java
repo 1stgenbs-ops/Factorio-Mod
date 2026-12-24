@@ -23,6 +23,7 @@ import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
+import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.worldgen.DepositMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -107,6 +108,7 @@ public final class FactoryLevel {
         Catalog c = Content.newCatalog();
         MachineRecipe.load(c, level.getServer().getRecipeManager());
         factory = new Factory(c);
+        factory.research = ResearchData.get(level.getServer()).research;
         factory.spill = (pos, item) -> pop(BlockPos.of(pos), item, 1);
         factory.watcher = i -> {
             if (loaded.contains(chunk(i))) turned.computeIfAbsent(chunk(i), k -> new ArrayList<>()).add(i);
@@ -120,6 +122,11 @@ public final class FactoryLevel {
 
     public static FactoryLevel get(ServerLevel level) {
         return ALL.computeIfAbsent(level, FactoryLevel::new);
+    }
+
+    /** Lets every inserter look again, because new recipes may be allowed now. */
+    public static void wakeAll() {
+        ALL.values().forEach(l -> l.factory.wakeAll());
     }
 
     static void register(IEventBus bus) {

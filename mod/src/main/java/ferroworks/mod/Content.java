@@ -10,6 +10,7 @@ import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
+import ferroworks.mod.research.ResearchedRecipe;
 import ferroworks.mod.worldgen.DepositFeature;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -69,8 +70,12 @@ public final class Content {
             b -> b.persistent(Blueprint.CODEC).networkSynchronized(Blueprint.STREAM).cacheEncoding());
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
 
+    /** All science packs, in the order of the slots in a lab. New ones go at the end. */
+    public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"));
+
     static {
         TAB.add(BLUEPRINT);
+        TAB.addAll(PACKS);
         TAB.add(RAW_TIN);
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
         machine(Proto.belt("transport_belt", 24));
@@ -91,12 +96,14 @@ public final class Content {
         machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000));
         machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000));
         machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000));
+        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000));
         machine(Proto.frame("alloy_frame"));
         machine(Proto.control("assembly_hall", "crafting"));
         machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0));
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0));
         machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000));
         machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0));
+        machine(Proto.lab("lab", 1000, 60_000));
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5));
         machine(Proto.pole("medium_pole", 36, 7));
@@ -113,6 +120,7 @@ public final class Content {
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
     public static final Supplier<RecipeType<MachineRecipe>> RECIPE_TYPE = RECIPE_TYPES.register("machine", () -> RecipeType.simple(Ferroworks.id("machine")));
     public static final Supplier<RecipeSerializer<MachineRecipe>> RECIPE_SERIALIZER = SERIALIZERS.register("machine", MachineRecipe.Serializer::new);
+    public static final Supplier<RecipeSerializer<ResearchedRecipe>> RESEARCHED_SERIALIZER = SERIALIZERS.register("researched", ResearchedRecipe.Serializer::new);
     public static final Supplier<DepositFeature> DEPOSIT_FEATURE = FEATURES.register("deposits", () -> new DepositFeature(NoneFeatureConfiguration.CODEC));
 
     static {
@@ -155,6 +163,7 @@ public final class Content {
     public static Catalog newCatalog() {
         Catalog c = new Catalog();
         for (DeferredBlock<MachineBlock> b : MACHINES.values()) c.add(b.get().proto);
+        c.packs = PACKS.stream().mapToInt(p -> id(c, p.get())).toArray();
         return c;
     }
 

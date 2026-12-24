@@ -1,0 +1,15 @@
+{
+  "icon": "ferroworks:green_science",
+  "requires": [
+    "ferroworks:automation",
+    "ferroworks:logistics"
+  ],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 75,
+  "seconds": 5,
+  "unlocks": [
+    "ferroworks:green_science"
+  ]
+}

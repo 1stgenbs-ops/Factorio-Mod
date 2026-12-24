@@ -1,10 +1,14 @@
 package ferroworks.mod.client;
 
 import ferroworks.core.Proto.Kind;
+import ferroworks.core.Research;
 import ferroworks.core.node.Node;
 import ferroworks.mod.MachineRecipe;
 import ferroworks.mod.menu.NodeMenu;
+import ferroworks.mod.research.ResearchedRecipe;
+import ferroworks.mod.research.Technology;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -33,7 +37,25 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         super.render(g, mouseX, mouseY, partial);
         renderTooltip(g, mouseX, mouseY);
         int r = recipeAt(mouseX, mouseY);
-        if (r >= 0) g.renderComponentTooltip(font, describe(menu.recipes.get(r).value()), mouseX, mouseY);
+        if (r >= 0) {
+            List<Component> lines = describe(menu.recipes.get(r).value());
+            if (!unlocked(r)) lines.add(Component.translatable("message.ferroworks.research.locked").withStyle(net.minecraft.ChatFormatting.RED));
+            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+        }
+    }
+
+    private boolean unlocked(int recipe) {
+        return menu.recipes.get(recipe).value().results().stream().allMatch(p -> ResearchedRecipe.unlocked(minecraft.level, p.item()));
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        if (menu.proto.kind() != Kind.LAB) return;
+        addRenderableWidget(Button.builder(Component.translatable("message.ferroworks.research.title"), b -> {
+            onClose();
+            minecraft.setScreen(new ResearchScreen());
+        }).bounds(leftPos + 98, topPos + 50, 70, 18).build());
     }
 
     private static List<Component> describe(MachineRecipe r) {
@@ -62,6 +84,11 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             int bx = x + (picks ? 84 : 72), by = y + (picks ? 26 : 37), w = picks ? 34 : 44;
             bar(g, bx, by, w, menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
         }
+        Research.Tech tech = ClientFactory.INSTANCE.research.current();
+        if (menu.proto.kind() == Kind.LAB) {
+            bar(g, x + 43, y + 42, 36, menu.data.get(NodeMenu.PROGRESS), 0xFF7FB8E8);
+            if (tech != null) bar(g, x + 98, y + 36, 70, (int) (ClientFactory.INSTANCE.research.progress().getOrDefault(tech.name(), 0L) * 1000 / tech.total()), 0xFF4CAF50);
+        }
         if (menu.layout.fuel() >= 0) {
             Slot s = menu.slots.get(menu.layout.fuel());
             bar(g, x + s.x, y + s.y + (menu.proto.kind() == Kind.CRAFTER ? 17 : -6), 16, menu.data.get(NodeMenu.FUEL), 0xFFFF8F00);
@@ -72,6 +99,7 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             int cx = x + GRID_X + i % COLUMNS * CELL, cy = y + GRID_Y + i / COLUMNS * CELL;
             g.fill(cx, cy, cx + 17, cy + 17, i == chosen ? 0xFF4CAF50 : i == under ? 0xFFE8E8E8 : 0xFFA8A8A8);
             g.renderItem(menu.recipes.get(i).value().results().get(0).stack(), cx, cy);
+            if (!unlocked(i)) g.fill(net.minecraft.client.renderer.RenderType.guiGhostRecipeOverlay(), cx, cy, cx + 17, cy + 17, 0xC0505050);
         }
         MachineRecipe r = menu.recipe();
         for (int i = 0; r != null && i < menu.layout.in() && i < r.ingredients().size(); i++) {
@@ -99,6 +127,12 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, 8, 6, INK, false);
+        Research.Tech tech = ClientFactory.INSTANCE.research.current();
+        if (menu.proto.kind() == Kind.LAB && tech != null) {
+            // The name may need two lines above its progress.
+            var lines = font.split(Technology.title(tech.name()), 72);
+            for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), 98, 34 - 9 * (Math.min(2, lines.size()) - i), INK, false);
+        }
         Component text = menu.proto.kind() == Kind.CHEST
                 ? Component.translatable("message.ferroworks.limit", menu.data.get(NodeMenu.LIMIT), menu.layout.in())
                 : Component.translatable("status.ferroworks."
@@ -124,6 +158,7 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int r = recipeAt(mouseX, mouseY);
+        if (r >= 0 && !unlocked(r)) return true;
         if (r < 0) return super.mouseClicked(mouseX, mouseY, button);
         press(r);
         return true;

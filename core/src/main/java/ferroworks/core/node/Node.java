@@ -13,7 +13,7 @@ import java.util.function.IntPredicate;
 
 /** One placed thing in the factory. The Minecraft block only shows it. */
 public abstract class Node {
-    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE }
+    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE, NO_RESEARCH }
 
     public final long id;
     public final Proto proto;

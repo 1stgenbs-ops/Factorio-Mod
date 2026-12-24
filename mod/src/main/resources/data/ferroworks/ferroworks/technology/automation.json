@@ -1,0 +1,13 @@
+{
+  "icon": "ferroworks:assembler",
+  "requires": [],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 10,
+  "seconds": 10,
+  "unlocks": [
+    "ferroworks:assembler",
+    "ferroworks:long_inserter"
+  ]
+}

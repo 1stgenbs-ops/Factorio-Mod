@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 10
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:transport_belt",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:lab",
+      "count": 1
+    }
+  ]
+}

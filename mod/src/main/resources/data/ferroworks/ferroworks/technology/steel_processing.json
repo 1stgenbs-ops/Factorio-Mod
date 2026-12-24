@@ -1,0 +1,12 @@
+{
+  "icon": "ferroworks:steel_plate",
+  "requires": [],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 50,
+  "seconds": 5,
+  "unlocks": [
+    "ferroworks:steel_plate"
+  ]
+}

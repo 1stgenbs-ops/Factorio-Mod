@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:medium_pole",
+  "requires": [
+    "ferroworks:green_science",
+    "ferroworks:steel_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 120,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:medium_pole"
+  ]
+}

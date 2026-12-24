@@ -1,0 +1,13 @@
+{
+  "icon": "ferroworks:underground_belt",
+  "requires": [],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 20,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:underground_belt",
+    "ferroworks:splitter"
+  ]
+}

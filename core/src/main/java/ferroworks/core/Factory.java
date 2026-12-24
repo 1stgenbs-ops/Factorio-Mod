@@ -13,6 +13,7 @@ import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
 import ferroworks.core.node.Frame;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Lab;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
 import ferroworks.core.power.PowerNet;
@@ -35,6 +36,8 @@ public final class Factory {
     public final Catalog catalog;
     public final Deposits deposits = new Deposits();
     public final Belts belts;
+    /** Shared by the factories of all dimensions. Without technologies everything can be made. */
+    public Research research = new Research();
     /** Receives items that are pushed off a belt by an edit. */
     public Belts.Spill spill = (pos, item) -> {};
 
@@ -53,6 +56,7 @@ public final class Factory {
     private final List<Drill> drills = new ArrayList<>();
     private final List<Crafter> crafters = new ArrayList<>();
     private final List<Crafter> controls = new ArrayList<>();
+    private final List<Lab> labs = new ArrayList<>();
     private final List<Inserter> inserters = new ArrayList<>();
     private final List<FluidNode> fluidNodes = new ArrayList<>();
     private final List<FluidNode> fluidTickers = new ArrayList<>();
@@ -113,6 +117,17 @@ public final class Factory {
         return segments;
     }
 
+    /** False while one of its results still has to be researched. */
+    public boolean unlocked(Recipe r) {
+        for (Stack s : r.out()) if (!research.unlocked(catalog.items.name(s.item()))) return false;
+        return true;
+    }
+
+    /** Lets every inserter look again, for changes that reach all machines at once. */
+    public void wakeAll() {
+        for (Node n : nodes) n.changed();
+    }
+
     // ---- Editing ----
 
     public Node place(String proto, long pos, Dir dir) {
@@ -138,6 +153,7 @@ public final class Factory {
             case CRAFTER, FURNACE -> new Crafter(this, id, p, pos, dir);
             case DRILL -> new Drill(this, id, p, pos, dir);
             case POLE -> new Pole(id, p, pos, dir);
+            case LAB -> new Lab(this, id, p, pos, dir);
             case FRAME -> new Frame(id, p, pos, dir);
             case PIPE -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
@@ -160,6 +176,7 @@ public final class Factory {
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.add(d);
+            case Lab l -> labs.add(l);
             case Pole p -> poles.add(p);
             case FluidNode f -> {
                 fluidNodes.add(f);
@@ -174,7 +191,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, inserters, fluidNodes, fluidTickers, poles)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, inserters, fluidNodes, fluidTickers, poles)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
     }
@@ -197,6 +214,7 @@ public final class Factory {
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.remove(d);
+            case Lab l -> labs.remove(l);
             case Pole p -> poles.remove(p);
             case FluidNode f -> {
                 loosenFluids();
@@ -263,6 +281,7 @@ public final class Factory {
         for (int i = 0, n = fluidTickers.size(); i < n; i++) fluidTickers.get(i).tick(this);
         for (int i = 0, n = drills.size(); i < n; i++) drills.get(i).tick(this);
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
+        for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
         belts.tick();
         time++;

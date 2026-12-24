@@ -1,7 +1,10 @@
 package ferroworks.mod;
 
 import ferroworks.core.Factory;
+import ferroworks.core.Research;
 import ferroworks.mod.net.Packets;
+
+import net.minecraft.core.RegistryAccess;
 
 import java.util.function.Supplier;
 
@@ -12,6 +15,9 @@ public final class ClientHooks {
     /** The part of the factory this client can see. Returns null on a dedicated server. */
     public static Supplier<Factory> factory = () -> null;
 
+    /** What this client knows about research. */
+    public static Supplier<Research> research = Research::new;
+
     /** What the client does with the packets it receives. */
     public interface Receiver {
         void nodes(Packets.Nodes p);
@@ -19,6 +25,8 @@ public final class ClientHooks {
         void lines(Packets.Lines p);
 
         void arms(Packets.Arms p);
+
+        void research(Packets.ResearchState p, RegistryAccess registries);
     }
 
     public static Receiver receiver;

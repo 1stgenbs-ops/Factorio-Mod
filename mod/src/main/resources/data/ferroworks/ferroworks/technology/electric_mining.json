@@ -1,0 +1,12 @@
+{
+  "icon": "ferroworks:electric_drill",
+  "requires": [],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 25,
+  "seconds": 10,
+  "unlocks": [
+    "ferroworks:electric_drill"
+  ]
+}

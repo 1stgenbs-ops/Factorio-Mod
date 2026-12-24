@@ -146,14 +146,8 @@ public final class NodeMenu extends AbstractContainerMenu {
     public boolean clickMenuButton(Player player, int button) {
         if (node instanceof Crafter c && !c.isFurnace() && button >= 0 && button < recipes.size()) {
             Catalog cat = factory.catalog;
-            c.setRecipe(cat.recipes.get(recipes.get(button).id().toString()), (item, count) -> {
-                while (count > 0) {
-                    ItemStack s = new ItemStack(Content.item(cat, item));
-                    s.setCount(Math.min(count, s.getMaxStackSize()));
-                    count -= s.getCount();
-                    player.getInventory().placeItemBackInInventory(s);
-                }
-            });
+            c.setRecipe(cat.recipes.get(recipes.get(button).id().toString()), (item, count) ->
+                    Content.stacks(cat, item, count, player.getInventory()::placeItemBackInInventory));
             return true;
         }
         if (node instanceof Chest c && button >= 0 && button <= c.item.length) {

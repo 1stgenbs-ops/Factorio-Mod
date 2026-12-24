@@ -20,6 +20,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -130,6 +131,11 @@ public class MachineBlock extends Block {
     @Override
     protected float getShadeBrightness(BlockState s, BlockGetter level, BlockPos pos) {
         return 1;
+    }
+
+    @Override
+    protected BlockState rotate(BlockState s, Rotation r) {
+        return s.setValue(FACING, r.rotate(s.getValue(FACING)));
     }
 
     // ---- Placing and removing ----

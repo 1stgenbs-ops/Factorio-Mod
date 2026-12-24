@@ -31,7 +31,7 @@ MACHINES = {
 }
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin"}
 ITEMS = {
-    "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
+    "blueprint": "Blueprint", "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
     "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
     "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
 }
@@ -485,6 +485,15 @@ def items():
     d.line([(4, 5), (6, 7)], (214, 190, 80))
     d.line([(9, 8), (11, 10)], (214, 190, 80))
     save(img, "item/circuit")
+    img, d = blank()
+    d.rectangle((1, 2, 14, 13), (44, 92, 168), (24, 54, 108))
+    for v in (5, 8, 11):
+        d.line([(2, v - 1), (13, v - 1)], (62, 112, 190))
+        d.line([(v, 3), (v, 12)], (62, 112, 190))
+    d.rectangle((4, 5, 8, 9), None, (226, 236, 250))
+    d.line([(8, 7), (11, 7)], (226, 236, 250))
+    d.point((11, 10), (226, 236, 250))
+    save(img, "item/blueprint")
     for name in ITEMS:
         item_model(name)
 
@@ -498,6 +507,13 @@ def language():
         "needs_water": "The pump has to stand on water",
         "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
         "fluid": "%s: %s of %s", "limit": "Scroll: automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
+    t["key.ferroworks.turn"] = "Turn Blueprint"
+    t |= {f"message.{ID}.blueprint.{k}": v for k, v in {
+        "corner": "First corner set. Right-click the opposite corner", "too_big": "At most %s blocks along each side",
+        "too_many": "At most %s blocks in one blueprint", "nothing": "Nothing here can be copied", "saved": "Saved %s blocks. Right-click to build, R to turn",
+        "cleared": "Blueprint cleared", "placed": "Placed %s", "blocked": ", %s in the way", "missing": ", missing",
+        "holds": "%s blocks, %s × %s × %s", "help_copy": "Right-click two corners to copy",
+        "help_paste": "Right-click to build, R to turn, sneak and right-click to clear"}.items()}
     t |= {f"fluid.{ID}.{k}": v for k, v in {"none": "Empty", "water": "Water", "steam": "Steam"}.items()}
     t |= {f"status.{ID}.{k}": v for k, v in {
         "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
@@ -599,6 +615,8 @@ def recipes():
     for out, n, one in (("iron_stick", 2, p), ("copper_cable", 2, "copper_plate")):
         write(DATA / ID / f"recipe/table/{out}.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
               "ingredients": [ingredient(one)], "result": {"id": name(out), "count": n}})
+    write(DATA / ID / "recipe/table/blueprint.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
+          "ingredients": [{"item": "minecraft:paper"}, {"item": "minecraft:paper"}, {"tag": "c:dyes/blue"}], "result": {"id": name("blueprint"), "count": 1}})
     # Tin smelts in vanilla furnaces too, so the first bronze needs no special start.
     write(DATA / ID / "recipe/table/tin_plate.json", {"type": "minecraft:smelting", "category": "misc", "cookingtime": 200,
           "experience": 0.5, "ingredient": ingredient("raw_tin"), "result": {"id": name("tin_plate")}})

@@ -1,13 +1,17 @@
 package ferroworks.mod.test;
 
+import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.blueprint.Blueprint;
+import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -127,6 +131,37 @@ public final class FactoryTests {
         p.getInventory().setItem(9, named);
         menu.clicked(first, 0, ClickType.QUICK_MOVE, p);
         h.assertTrue(!p.getInventory().getItem(9).isEmpty(), "items with own data stay with the player");
+        h.succeed();
+    }
+
+    /** Copies an assembler and an inserter with their settings, turns the copy and pays for it from the inventory. */
+    @GameTest(template = ROOM)
+    public static void blueprintCopiesBlocksAndSettings(GameTestHelper h) {
+        Crafter a = (Crafter) put(h, "assembler", 1, 2, 1, Direction.NORTH);
+        a.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
+        give(h, a, ours("iron_plate"), 2);
+        ((Inserter) put(h, "inserter", 2, 2, 1, Direction.EAST)).setFilter(id(h, ours("iron_gear")));
+        ((Chest) put(h, "iron_chest", 3, 2, 1, Direction.NORTH)).limit = 3;
+        Blueprint b = Blueprint.copy(h.getLevel(), factory(h), h.absolutePos(new BlockPos(1, 2, 1)), h.absolutePos(new BlockPos(3, 2, 1)));
+        h.assertTrue(b != null && b.blocks().size() == 3, "three blocks are copied");
+
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(ours("assembler"), 2));
+        p.getInventory().setItem(1, new ItemStack(ours("inserter")));
+        BlockPos at = h.absolutePos(new BlockPos(6, 2, 3));
+        BlueprintItem.paste(h.getLevel(), p, b.turned(), at);
+        // Turned once, what ran along x now runs along z.
+        Crafter copy = (Crafter) node(h, new BlockPos(6, 2, 2));
+        Inserter arm = (Inserter) node(h, new BlockPos(6, 2, 3));
+        h.assertTrue(copy != null && copy.recipe() == a.recipe() && copy.inputCount(0) == 0, "recipe without contents");
+        h.assertTrue(arm != null && arm.filter() == id(h, ours("iron_gear")) && arm.dir == Dir.SOUTH, "filter and direction");
+        h.assertTrue(node(h, new BlockPos(6, 2, 4)) == null, "there was no chest to place");
+        h.assertTrue(p.getInventory().countItem(ours("assembler")) == 1 && p.getInventory().countItem(ours("inserter")) == 0, "paid once");
+
+        p.getInventory().setItem(2, new ItemStack(ours("iron_chest")));
+        BlueprintItem.paste(h.getLevel(), p, b.turned(), at);
+        h.assertTrue(node(h, new BlockPos(6, 2, 4)) instanceof Chest c && c.limit == 3, "the second click adds the chest");
+        h.assertTrue(p.getInventory().countItem(ours("assembler")) == 1, "nothing is paid twice");
         h.succeed();
     }
 

@@ -10,11 +10,14 @@ import ferroworks.core.node.Node;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.blueprint.BlueprintItem;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -30,11 +33,30 @@ public final class Packets {
         PayloadRegistrar r = event.registrar("1");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
+        r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
+            for (InteractionHand hand : InteractionHand.values()) {
+                ItemStack s = c.player().getItemInHand(hand);
+                if (!(s.getItem() instanceof BlueprintItem)) continue;
+                BlueprintItem.set(s, BlueprintItem.get(s).turned());
+                return;
+            }
+        });
         r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
     }
 
     private static int itemOut(Catalog c, int id) {
         return BuiltInRegistries.ITEM.getId(Content.item(c, id));
+    }
+
+    /** The player wants to turn the blueprint in their hand. */
+    public record Turn() implements CustomPacketPayload {
+        public static final Type<Turn> TYPE = new Type<>(Ferroworks.id("turn"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Turn> CODEC = StreamCodec.unit(new Turn());
+
+        @Override
+        public Type<Turn> type() {
+            return TYPE;
+        }
     }
 
     /** Machines that came into view or were built, and ids of machines that are gone. */

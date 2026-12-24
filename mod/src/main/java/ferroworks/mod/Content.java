@@ -7,8 +7,11 @@ import ferroworks.core.node.Inserter;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
+import ferroworks.mod.blueprint.Blueprint;
+import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.worldgen.DepositFeature;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -17,6 +20,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -37,6 +41,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Every block and item, together with the numbers of the machines. */
@@ -49,6 +54,7 @@ public final class Content {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Ferroworks.ID);
     private static final DeferredRegister<RecipeType<?>> RECIPE_TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, Ferroworks.ID);
     private static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Ferroworks.ID);
+    private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ferroworks.ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Ferroworks.ID);
 
     /** Machine blocks by the name of their type, in the order of the creative tab. */
@@ -59,7 +65,12 @@ public final class Content {
 
     private static final DeferredItem<Item> RAW_TIN = ITEMS.registerSimpleItem("raw_tin");
 
+    public static final Supplier<DataComponentType<Blueprint>> BLUEPRINT_DATA = COMPONENTS.registerComponentType("blueprint",
+            b -> b.persistent(Blueprint.CODEC).networkSynchronized(Blueprint.STREAM).cacheEncoding());
+    public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
+
     static {
+        TAB.add(BLUEPRINT);
         TAB.add(RAW_TIN);
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
         machine(Proto.belt("transport_belt", 24));
@@ -135,7 +146,7 @@ public final class Content {
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, FEATURES)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES)) r.register(bus);
     }
 
     /** A catalog with all machines and stack sizes but without recipes. */
@@ -147,6 +158,16 @@ public final class Content {
 
     public static Item item(Catalog c, int id) {
         return id == 0 ? Items.AIR : BuiltInRegistries.ITEM.get(ResourceLocation.parse(c.items.name(id)));
+    }
+
+    /** Splits an amount into stacks. */
+    public static void stacks(Catalog c, int item, int count, Consumer<ItemStack> to) {
+        while (count > 0) {
+            ItemStack s = new ItemStack(item(c, item));
+            s.setCount(Math.min(count, s.getMaxStackSize()));
+            count -= s.getCount();
+            to.accept(s);
+        }
     }
 
     public static int id(Catalog c, Item item) {

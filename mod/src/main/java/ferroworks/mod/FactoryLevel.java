@@ -237,12 +237,7 @@ public final class FactoryLevel {
     }
 
     private void pop(BlockPos pos, int item, int count) {
-        Item i = Content.item(factory.catalog, item);
-        while (count > 0) {
-            int n = Math.min(count, i.getDefaultMaxStackSize());
-            Block.popResource(level, pos, new ItemStack(i, n));
-            count -= n;
-        }
+        Content.stacks(factory.catalog, item, count, s -> Block.popResource(level, pos, s));
     }
 
     public static ItemStack machineItemAt(LevelReader level, BlockPos pos) {

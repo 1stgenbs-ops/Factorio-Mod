@@ -1,0 +1,202 @@
+package ferroworks.mod.blueprint;
+
+import ferroworks.core.Factory;
+import ferroworks.mod.Content;
+import ferroworks.mod.FactoryLevel;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Right-click two corners to copy what is between them, then right-click to build copies. */
+public class BlueprintItem extends Item {
+    public BlueprintItem(Properties properties) {
+        super(properties);
+    }
+
+    public static Blueprint get(ItemStack s) {
+        return s.getOrDefault(Content.BLUEPRINT_DATA.get(), Blueprint.EMPTY);
+    }
+
+    public static void set(ItemStack s, Blueprint b) {
+        s.set(Content.BLUEPRINT_DATA.get(), b);
+    }
+
+    /** The bottom middle of a paste, for a click on this side of this block. */
+    public static BlockPos target(Level level, BlockPos clicked, Direction side) {
+        return level.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(side);
+    }
+
+    private static void say(Player p, String key, Object... args) {
+        p.displayClientMessage(Component.translatable("message.ferroworks.blueprint." + key, args), true);
+    }
+
+    /** Before the block gets the click, because machines and chests would open their screen. */
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext c) {
+        Player player = c.getPlayer();
+        if (player == null) return InteractionResult.PASS;
+        if (!(c.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
+        Blueprint b = get(stack);
+        BlockPos pos = c.getClickedPos();
+        if (player.isSecondaryUseActive()) {
+            clear(stack, player);
+        } else if (!b.blocks().isEmpty()) {
+            paste(level, player, b, target(level, pos, c.getClickedFace()));
+        } else if (b.corner().isEmpty()) {
+            set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0));
+            say(player, "corner");
+        } else if (!Blueprint.fits(b.corner().get(), pos)) {
+            say(player, "too_big", Blueprint.MAX_SIDE);
+        } else {
+            Blueprint made = Blueprint.copy(level, FactoryLevel.get(level).factory, b.corner().get(), pos);
+            if (made == null) {
+                say(player, "too_many", Blueprint.MAX_BLOCKS);
+            } else if (made.blocks().isEmpty()) {
+                set(stack, Blueprint.EMPTY);
+                say(player, "nothing");
+            } else {
+                set(stack, made);
+                say(player, "saved", made.blocks().size());
+                level.playSound(null, player.blockPosition(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 1, 1);
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!player.isSecondaryUseActive()) return InteractionResultHolder.pass(stack);
+        if (!level.isClientSide) clear(stack, player);
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    private static void clear(ItemStack stack, Player player) {
+        if (get(stack).equals(Blueprint.EMPTY)) return;
+        set(stack, Blueprint.EMPTY);
+        say(player, "cleared");
+    }
+
+    /** Builds what fits and what the player has blocks for. Clicking again adds the rest. */
+    public static void paste(ServerLevel level, Player player, Blueprint b, BlockPos at) {
+        Factory f = FactoryLevel.get(level).factory;
+        BlockPos origin = b.origin(at);
+        int placed = 0, blocked = 0;
+        Map<Item, Integer> missing = new LinkedHashMap<>();
+        for (Blueprint.Entry e : b.blocks()) {
+            BlockPos pos = origin.offset(b.turnedOffset(e.offset()));
+            BlockState wanted = e.state().rotate(level, pos, b.rotation()), there = level.isLoaded(pos) ? level.getBlockState(pos) : null;
+            if (there == null || level.isOutsideBuildHeight(pos) || !player.mayInteract(level, pos)) {
+                blocked++;
+            } else if (Blueprint.built(there, wanted)) {
+                e.settings().apply(f, f.at(pos.asLong()), player);
+            } else if (!there.canBeReplaced() || !wanted.canSurvive(level, pos) || !level.isUnobstructed(wanted, pos, CollisionContext.empty())) {
+                blocked++;
+            } else {
+                ItemStack cost = Blueprint.cost(wanted);
+                if (!player.isCreative() && count(player, cost.getItem()) < cost.getCount()) {
+                    missing.merge(cost.getItem(), cost.getCount(), Integer::sum);
+                } else if (build(level, player, pos, wanted)) {
+                    if (!player.isCreative()) take(player, cost);
+                    e.settings().apply(f, f.at(pos.asLong()), player);
+                    placed++;
+                } else {
+                    blocked++;
+                }
+            }
+        }
+        if (placed > 0) level.playSound(null, at, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1, 1);
+        MutableComponent text = Component.translatable("message.ferroworks.blueprint.placed", placed);
+        if (blocked > 0) text.append(Component.translatable("message.ferroworks.blueprint.blocked", blocked));
+        if (!missing.isEmpty()) {
+            text.append(Component.translatable("message.ferroworks.blueprint.missing"));
+            int shown = 0;
+            for (Map.Entry<Item, Integer> m : missing.entrySet()) {
+                if (shown == 3) {
+                    text.append(", …");
+                    break;
+                }
+                text.append(shown++ == 0 ? " " : ", ").append(m.getValue() + " × ").append(m.getKey().getDescription());
+            }
+        }
+        player.displayClientMessage(text, true);
+    }
+
+    /** Places one block the way a player would, so that protection mods can forbid it. */
+    private static boolean build(ServerLevel level, Player player, BlockPos pos, BlockState wanted) {
+        BlockSnapshot before = BlockSnapshot.create(level.dimension(), level, pos);
+        BlockState s = Block.updateFromNeighbourShapes(wanted, level, pos);
+        if (s.isAir() || !level.setBlock(pos, s, Block.UPDATE_ALL)) return false;
+        if (EventHooks.onBlockPlace(player, before, Direction.UP)) {
+            before.restore();
+            return false;
+        }
+        return true;
+    }
+
+    /** Only plain items count. A named or filled one would lose what makes it special. */
+    private static boolean plain(ItemStack s, Item item) {
+        return s.is(item) && s.isComponentsPatchEmpty();
+    }
+
+    private static int count(Player p, Item item) {
+        int n = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            if (plain(s, item)) n += s.getCount();
+        }
+        return n;
+    }
+
+    private static void take(Player p, ItemStack cost) {
+        int left = cost.getCount();
+        for (int i = 0; left > 0 && i < p.getInventory().getContainerSize(); i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            if (!plain(s, cost.getItem())) continue;
+            int n = Math.min(left, s.getCount());
+            s.shrink(n);
+            left -= n;
+        }
+        p.getInventory().setChanged();
+    }
+
+    @Override
+    public boolean isFoil(ItemStack s) {
+        return !get(s).blocks().isEmpty();
+    }
+
+    @Override
+    public void appendHoverText(ItemStack s, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        Blueprint b = get(s);
+        String key = b.blocks().isEmpty() ? "help_copy" : "help_paste";
+        if (!b.blocks().isEmpty()) {
+            lines.add(Component.translatable("message.ferroworks.blueprint.holds", b.blocks().size(),
+                    b.size().getX(), b.size().getY(), b.size().getZ()).withStyle(ChatFormatting.BLUE));
+        }
+        lines.add(Component.translatable("message.ferroworks.blueprint." + key).withStyle(ChatFormatting.GRAY));
+    }
+}

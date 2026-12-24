@@ -42,6 +42,7 @@ final class TestCatalog {
         c.add(new Recipe("steel_plate", "smelting", 16000, s(c, "iron_plate", 5), s(c, "steel_plate", 1)));
         c.fuel(c.items.id("coal"), 4_000_000);
         c.oil = c.items.id("oil_seep");
+        c.add(Proto.coupler("coupler", 10_000_000));
         c.add(Proto.tank("tank", 25_000));
         c.add(Proto.tunnel("tunnel", 10));
         c.add(Proto.pumpjack("pumpjack", 1000, 90_000, 10_000));

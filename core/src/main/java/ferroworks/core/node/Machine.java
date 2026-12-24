@@ -21,6 +21,10 @@ public abstract class Machine extends Node {
     /** Joules wanted from the network in the next tick. */
     public long demand;
     private long perTick, drainPerTick;
+    /** Ticks of full work that a cable of another mod can bring in advance. */
+    private static final int INTAKE = 10;
+    /** Joules from such a cable that are not used yet. */
+    private long intake;
 
     protected Machine(long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
@@ -36,6 +40,27 @@ public abstract class Machine extends Node {
 
     public final boolean needsElectricity() {
         return burner == null && perTick > 0;
+    }
+
+    public final long intake() {
+        return intake;
+    }
+
+    /** Most joules that can wait. */
+    public final long intakeLimit() {
+        return needsElectricity() ? INTAKE * (perTick + drainPerTick) : 0;
+    }
+
+    /** Only for {@link Factory#feed}. */
+    public final void addIntake(long joules) {
+        intake += joules;
+    }
+
+    /** Uses up to this much of what the cable has brought and returns how much there was. */
+    public final long useIntake(long joules) {
+        long n = Math.min(intake, joules);
+        intake -= n;
+        return n;
     }
 
     /** Uses one tick of energy and returns how much of full speed it buys, from 0 to {@link #FULL}. */

@@ -40,7 +40,7 @@ import java.util.Locale;
 /** The block of any machine. It only shows a node of the {@link Factory} and holds nothing itself. */
 public class MachineBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** Undergrounds: the end where items come up. */
+    /** Undergrounds: the end where items come up. Couplers: true while they give power away. */
     public static final BooleanProperty EXIT = BooleanProperty.create("exit");
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
     public static final EnumProperty<BeltShape> SHAPE = EnumProperty.create("shape", BeltShape.class);
@@ -93,7 +93,7 @@ public class MachineBlock extends Block {
         b.add(FACING);
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
-            case UNDERGROUND -> b.add(EXIT);
+            case UNDERGROUND, COUPLER -> b.add(EXIT);
             case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK -> b.add(ACTIVE);
             case PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));

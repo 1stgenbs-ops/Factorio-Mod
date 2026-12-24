@@ -17,6 +17,7 @@ import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
+import ferroworks.core.power.Coupler;
 import ferroworks.core.power.PowerNet;
 import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
@@ -24,6 +25,7 @@ import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
 import ferroworks.mod.link.Plumbing;
 import ferroworks.mod.link.Stranger;
+import ferroworks.mod.link.Wiring;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchData;
@@ -90,6 +92,7 @@ public final class FactoryLevel {
     private final ServerLevel level;
     private final RegionStore store;
     private final Plumbing plumbing;
+    private final Wiring wiring;
 
     /** Nodes by the chunk. */
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
@@ -116,6 +119,7 @@ public final class FactoryLevel {
         factory = new Factory(c);
         factory.research = ResearchData.get(level.getServer()).research;
         plumbing = new Plumbing(level, factory, restyle::add);
+        wiring = new Wiring(level, factory);
         factory.spill = (pos, item) -> pop(BlockPos.of(pos), item, 1);
         factory.watcher = new Factory.Watcher() {
             @Override
@@ -458,6 +462,7 @@ public final class FactoryLevel {
         if (level.tickRateManager().runsNormally()) {
             plumbing.tick();
             factory.tick();
+            wiring.tick();
             swarm.tick();
         }
         if (!emptiedNow.isEmpty()) {
@@ -525,6 +530,11 @@ public final class FactoryLevel {
                     Content.MACHINES.get(n.proto.name()).get().getName()), buf -> buf.writeUtf(n.proto.name()));
             return InteractionResult.CONSUME;
         }
+        if (n instanceof Coupler c) {
+            c.turn(!c.gives());
+            level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(MachineBlock.EXIT, c.gives()));
+            level.invalidateCapabilities(pos);
+        }
         Component info = describe(n);
         if (info == null) return InteractionResult.PASS;
         player.displayClientMessage(info, true);
@@ -539,6 +549,8 @@ public final class FactoryLevel {
                 yield Component.translatable("message.ferroworks.network", net.demand * 20 / 1000, net.capacity * 20 / 1000,
                         net.satisfaction * 100L / Machine.FULL);
             }
+            case Coupler c -> Component.translatable(c.net == null ? "message.ferroworks.coupler.no_pole" : c.gives() ? "message.ferroworks.coupler.gives"
+                    : "message.ferroworks.coupler.takes");
             case Inserter i -> i.filter() == 0 ? status(n) : Component.translatable("message.ferroworks.filter",
                     Content.item(factory.catalog, i.filter()).getDescription(), status(n));
             case Pumpjack p -> Component.translatable("message.ferroworks.pumpjack", status(n), p.yield(factory) / Pumpjack.PER_PERCENT,

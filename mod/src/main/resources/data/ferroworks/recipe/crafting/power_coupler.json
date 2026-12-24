@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 5
+    },
+    {
+      "tag": "c:wires/copper",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:power_coupler",
+      "count": 1
+    }
+  ]
+}

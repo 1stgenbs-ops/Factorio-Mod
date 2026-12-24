@@ -17,27 +17,59 @@ public final class PowerNet {
     public final List<Pole> poles = new ArrayList<>();
     public final List<Machine> consumers = new ArrayList<>();
     public final List<Engine> engines = new ArrayList<>();
+    public final List<Coupler> couplers = new ArrayList<>();
     /** Share of the demand that was met, 0 to {@link Machine#FULL}. */
     public int satisfaction;
-    /** Joules in the last tick. */
+    /** Joules in the last tick. What couplers give away is not part of the demand. */
     public long demand, supply, capacity;
 
+    /** Uses power from the cables of other mods first, then steam. */
     public void solve() {
         demand = 0;
-        capacity = 0;
-        for (int i = 0, n = consumers.size(); i < n; i++) demand += consumers.get(i).demand;
-        for (Engine e : engines) capacity += e.reserve();
+        long cables = 0, wanted = 0, steam = 0;
+        for (int i = 0, n = consumers.size(); i < n; i++) {
+            Machine m = consumers.get(i);
+            demand += m.demand;
+            cables += m.intake();
+        }
+        for (Coupler c : couplers) {
+            cables += c.brings();
+            wanted += c.wants();
+        }
+        for (Engine e : engines) steam += e.reserve();
+        capacity = cables + steam;
         supply = Math.min(demand, capacity);
         satisfaction = demand == 0 ? (capacity > 0 ? Machine.FULL : 0) : (int) (supply * Machine.FULL / demand);
-        long left = supply;
+
+        long left = Math.min(demand, cables);
+        long used = supply - left, spare = Math.min(wanted, steam - used);
+        if (cables > 0) {
+            for (int i = 0, n = consumers.size(); i < n && left > 0; i++) left -= consumers.get(i).useIntake(left);
+        }
+        for (Coupler c : couplers) {
+            long part = c.gives() ? Math.min(c.wants(), spare) : Math.min(c.brings(), left);
+            c.move(part);
+            if (c.gives()) spare -= part;
+            else left -= part;
+            if (c.gives()) used += part;
+        }
+        left = used;
         for (int i = 0; i < engines.size(); i++) {
             Engine e = engines.get(i);
             // Same share for every engine; the last one also takes what rounding left over.
-            long share = capacity == 0 ? 0 : i == engines.size() - 1 ? left : supply * e.reserved() / capacity;
+            long share = steam == 0 ? 0 : i == engines.size() - 1 ? left : used * e.reserved() / steam;
             share = Math.min(share, e.reserved());
             e.produce(share);
             left -= share;
         }
+    }
+
+    /** A network without poles, for one machine that has a cable of its own. */
+    public static PowerNet alone(Machine m) {
+        PowerNet net = new PowerNet();
+        net.consumers.add(m);
+        m.net = net;
+        return net;
     }
 
     /** Builds all networks of a factory from its poles. */
@@ -85,14 +117,16 @@ public final class PowerNet {
                         Node n = f.at(Pos.add(p.pos, x, y, z));
                         if (n != null) n = n.master();
                         if (n instanceof Engine e && e.net == null) e.net = p.net;
-                        else if (n instanceof Machine m && m.needsElectricity() && m.net == null) m.net = p.net;
+                        else if (n instanceof Machine m && (m.needsElectricity() || m instanceof Coupler) && m.net == null) m.net = p.net;
                     }
                 }
             }
         }
         for (Node n : nodes) {
             if (n instanceof Engine e && e.net != null) e.net.engines.add(e);
+            else if (n instanceof Coupler c && c.net != null) c.net.couplers.add(c);
             else if (n instanceof Machine m && m.net != null) m.net.consumers.add(m);
+            else if (n instanceof Machine m && m.intake() > 0) nets.add(alone(m));
         }
         return nets;
     }

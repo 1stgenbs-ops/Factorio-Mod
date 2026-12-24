@@ -174,6 +174,7 @@ public final class Content {
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5).health(100));
         machine(Proto.pole("medium_pole", 36, 7).health(100));
+        machine(Proto.coupler("power_coupler", 10_000_000).health(200));
         machine(Proto.turret("gun_turret", 2, 18).health(400));
         machine(Proto.wall("wall").health(350));
         TAB.add(ITEMS.registerSimpleBlockItem(NEST));

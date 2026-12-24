@@ -33,7 +33,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public enum Kind {
         BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
-        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK
+        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -133,6 +133,11 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public static Proto pumpjack(String name, int speed, int watts, int pollution) {
         return new Proto(name, Kind.PUMPJACK, watts, 0, false, speed, 0, 0, "", pollution);
+    }
+
+    /** @param watts most power that passes through it */
+    public static Proto coupler(String name, int watts) {
+        return new Proto(name, Kind.COUPLER, watts, 0, false, 0, 0, 0, "", 0);
     }
 
     /** The openings of pipes, pumps, boilers and engines are in {@link ferroworks.core.fluid.FluidNode}. */

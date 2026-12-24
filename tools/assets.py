@@ -31,7 +31,7 @@ MACHINES = {
     "underground_pipe": "Underground Pipe", "storage_tank": "Storage Tank", "pumpjack": "Pumpjack", "oil_refinery": "Oil Refinery",
     "chemical_plant": "Chemical Plant", "electric_furnace": "Electric Furnace",
     "lab": "Lab",
-    "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole",
+    "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole", "power_coupler": "Power Coupler",
     "gun_turret": "Gun Turret", "wall": "Reinforced Wall",
 }
 # name: title, requires, red packs, green packs, units, seconds, unlocks, percent of lab speed, then maybe blue packs and machine recipes
@@ -40,6 +40,7 @@ TECHNOLOGIES = {
     "logistics": ("Logistics", [], 1, 0, 20, 15, ["underground_belt", "splitter"], 0),
     "electric_mining": ("Electric Mining", [], 1, 0, 25, 10, ["electric_drill"], 0),
     "steel_processing": ("Steel Processing", [], 1, 0, 50, 5, ["steel_plate"], 0),
+    "power_coupling": ("Power Coupling", [], 1, 0, 20, 10, ["power_coupler"], 0),
     "gun_turrets": ("Gun Turrets", [], 1, 0, 10, 10, ["gun_turret"], 0),
     "walls": ("Reinforced Walls", [], 1, 0, 10, 10, ["wall"], 0),
     "fast_inserters": ("Fast Inserters", ["automation"], 1, 0, 30, 15, ["fast_inserter"], 0),
@@ -637,6 +638,31 @@ def poles():
         item_model(name, name)
 
 
+def coupler():
+    """Blue arrows point inwards while it takes power in, orange ones outwards while it gives power away."""
+    shell = (104, 108, 118)
+    takes = ["..######..", "...####...", "#...##...#", "##......##", "###.cc.###"]
+    gives = ["....##....", "...####...", "..######..", ".#......#.", "###.cc.###"]
+    for suffix, glow, rows in (("", (92, 176, 236), takes), ("_out", (244, 150, 52), gives)):
+        img = panel(shell, 60)
+        d = ImageDraw.Draw(img)
+        d.rectangle((2, 2, 13, 13), (30, 32, 38), shade(shell, 0.6))
+        for y, row in enumerate(rows + rows[::-1]):
+            for x, c in enumerate(row):
+                if c != ".":
+                    img.putpixel((x + 3, y + 3), (glow if c == "#" else METAL["copper"]) + (255,))
+        save(img, f"block/power_coupler{suffix}")
+        model(f"block/power_coupler{suffix}", {"all": f"power_coupler{suffix}", "core": "power_coupler_core"},
+              [box((1, 1, 1), (15, 15, 15), "all"), box((5, 0, 5), (11, 16, 11), "core"), box((0, 5, 5), (16, 11, 11), "core"), box((5, 5, 0), (11, 11, 16), "core")])
+    img = noise(16, METAL["copper"], 0.06, 61)
+    d = ImageDraw.Draw(img)
+    for y in range(1, 16, 3):
+        d.line([(0, y), (15, y)], shade(METAL["copper"], 0.7))
+    save(img, "block/power_coupler_core")
+    variants("power_coupler", {"exit=false": "power_coupler", "exit=true": "power_coupler_out"})
+    item_model("power_coupler", "power_coupler")
+
+
 def defence():
     c = (120, 124, 112)
     save(panel(c, 50), "block/gun_turret")
@@ -895,6 +921,9 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
+        "help.coupler": "Joins the electric network to the cables of other mods. Right-click to turn it round",
+        "coupler.takes": "Takes power in from cables", "coupler.gives": "Gives spare power of the steam engines away",
+        "coupler.no_pole": "It has to stand in the area of an electric pole",
         "help.tunnel": "Reaches 10 blocks. Place the second one while walking away from the first",
         "help.oil_refinery": "Crude oil goes in at the back, water at the bottom. Seen from the front, light oil comes out at the front, petroleum gas on the left, heavy oil on the right",
         "help.chemical_plant": "Oil and gas go in at the back, water at the bottom. Fluids come out at the top",
@@ -978,6 +1007,7 @@ def recipes():
         ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
         ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),
         ("offshore_pump", 1, 0.5, {"iron_gear": 1, "pipe": 3, "bronze_plate": 2}),
+        ("power_coupler", 1, 1, {"circuit": 5, "copper_cable": 10, "iron_plate": 10}),
         ("medium_pole", 1, 0.5, {"iron_stick": 4, "steel_plate": 2, "copper_plate": 2}),
         ("magazine", 1, 1, {"iron_plate": 4}), ("piercing_magazine", 2, 6, {"magazine": 2, "steel_plate": 1, "copper_plate": 2}),
         ("gun_turret", 1, 8, {"iron_gear": 10, "copper_plate": 10, "iron_plate": 20}), ("wall", 1, 0.5, {"stone_brick": 5}),
@@ -1132,6 +1162,6 @@ def test_room():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, oil, pipe_fluid, pipes, poles, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_room):
+    for step in (belts, inserters, chests, machines, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_room):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

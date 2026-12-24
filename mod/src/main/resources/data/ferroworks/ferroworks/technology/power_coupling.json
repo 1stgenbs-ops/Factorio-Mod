@@ -1,0 +1,12 @@
+{
+  "icon": "ferroworks:power_coupler",
+  "requires": [],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 20,
+  "seconds": 10,
+  "unlocks": [
+    "ferroworks:power_coupler"
+  ]
+}

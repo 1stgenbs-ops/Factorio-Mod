@@ -15,10 +15,12 @@ import ferroworks.core.node.Drill;
 import ferroworks.core.node.Frame;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Lab;
+import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Turret;
 import ferroworks.core.node.Wall;
+import ferroworks.core.power.Coupler;
 import ferroworks.core.power.PowerNet;
 import ferroworks.core.swarm.Pollution;
 
@@ -106,6 +108,7 @@ public final class Factory {
     private final List<FluidNode> fluidTickers = new ArrayList<>();
     private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
+    private final List<Coupler> couplers = new ArrayList<>();
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
     private final Set<Node> relink = new LinkedHashSet<>();
@@ -163,6 +166,17 @@ public final class Factory {
         return nets;
     }
 
+    public List<Coupler> couplers() {
+        return Collections.unmodifiableList(couplers);
+    }
+
+    /** Brings a machine power over a cable of its own. All machines in its network share it. */
+    public void feed(Machine m, long joules) {
+        flush();
+        if (m.net == null) nets.add(PowerNet.alone(m));
+        m.addIntake(joules);
+    }
+
     public List<Segment> segments() {
         flush();
         return segments;
@@ -186,7 +200,7 @@ public final class Factory {
         return place(proto, pos, dir, false);
     }
 
-    /** @param exit for undergrounds: true for the end where items come up */
+    /** @param exit for undergrounds: true for the end where items come up. For couplers: true when they give power away */
     public Node place(String proto, long pos, Dir dir, boolean exit) {
         Proto p = catalog.protos.get(proto);
         if (p == null) throw new IllegalArgumentException("unknown machine " + proto);
@@ -214,6 +228,7 @@ public final class Factory {
             case PUMPJACK -> new Pumpjack(this, id, p, pos, dir);
             case BOILER -> new Boiler(this, id, p, pos, dir);
             case ENGINE -> new Engine(this, id, p, pos, dir);
+            case COUPLER -> new Coupler(id, p, pos, dir, exit);
         };
     }
 
@@ -234,6 +249,7 @@ public final class Factory {
             case Lab l -> labs.add(l);
             case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
+            case Coupler c -> couplers.add(c);
             case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack -> fluidTickers.add(f);
             default -> {}
         }
@@ -247,7 +263,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
     }
@@ -273,6 +289,7 @@ public final class Factory {
             case Lab l -> labs.remove(l);
             case Turret t -> turrets.remove(t);
             case Pole p -> poles.remove(p);
+            case Coupler c -> couplers.remove(c);
             case FluidNode f -> fluidTickers.remove(f);
             default -> {}
         }

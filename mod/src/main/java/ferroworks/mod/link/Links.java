@@ -32,6 +32,10 @@ public final class Links {
                 e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? new ItemLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
             }
+            if (p.watts() > 0 && !p.burner() && p.kind() != Proto.Kind.ENGINE || p.isControl()) {
+                e.registerBlock(Capabilities.EnergyStorage.BLOCK, (level, pos, state, entity, side) ->
+                        level instanceof ServerLevel s ? new EnergyLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
+            }
             if (hasFluids(p)) {
                 e.registerBlock(Capabilities.FluidHandler.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? FluidLink.of(FactoryLevel.get(s).factory, pos.asLong(), side == null ? null : Dir.valueOf(side.name())) : null, b.get());

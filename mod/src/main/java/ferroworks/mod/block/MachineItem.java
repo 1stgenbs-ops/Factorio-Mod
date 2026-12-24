@@ -68,6 +68,7 @@ public class MachineItem extends BlockItem {
         String help = switch (machine.proto.kind()) {
             case PUMPJACK -> "pumpjack";
             case TUNNEL -> "tunnel";
+            case COUPLER -> "coupler";
             case CRAFTER -> machine.proto.ports().size() > 0 ? machine.proto.name() : null;
             default -> null;
         };

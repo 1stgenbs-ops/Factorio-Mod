@@ -3,6 +3,8 @@ package ferroworks.mod.test;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Node;
+import ferroworks.core.power.Coupler;
+import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
 import net.minecraft.core.BlockPos;
@@ -13,13 +15,17 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -221,5 +227,47 @@ public final class LinkTests {
         h.assertTrue(water.getFluidInTank(0).getAmount() == 200 && water.drain(100, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "water stays in");
         h.assertTrue(steam.fill(new FluidStack(fluid("steam"), 100), IFluidHandler.FluidAction.EXECUTE) == 0, "steam only comes out");
         h.succeed();
+    }
+
+    // ---- Power ----
+
+    private static IEnergyStorage energy(GameTestHelper h, int x, int y, int z) {
+        IEnergyStorage e = h.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, h.absolutePos(new BlockPos(x, y, z)), Direction.UP);
+        h.assertTrue(e != null, "no connection for power");
+        return e;
+    }
+
+    /** A cable of another mod runs an assembler that has no pole. */
+    @GameTest(template = ROOM, timeoutTicks = 200)
+    public static void cablesRunMachines(GameTestHelper h) {
+        Crafter a = (Crafter) put(h, "assembler", 2, 2, 2, Direction.NORTH);
+        a.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
+        give(h, a, ours("iron_plate"), 4);
+        IEnergyStorage e = energy(h, 2, 2, 2);
+        h.assertTrue(e.canReceive() && !e.canExtract(), "it only takes power");
+        h.onEachTick(() -> e.receiveEnergy(1000, false));
+        h.succeedWhen(() -> h.assertTrue(a.outputCount(0) == 2, "no gears, status " + a.status));
+    }
+
+    /** A coupler that gives power away fills a battery of another mod, and turned round it takes from cables. */
+    @GameTest(template = ROOM, timeoutTicks = 300)
+    public static void couplerGivesAndTakes(GameTestHelper h) {
+        h.setBlock(1, 1, 1, Blocks.WATER);
+        put(h, "offshore_pump", 1, 2, 1, Direction.NORTH);
+        give(h, put(h, "boiler", 2, 2, 1, Direction.NORTH), Items.COAL, 5);
+        put(h, "steam_engine", 2, 3, 1, Direction.NORTH);
+        put(h, "small_pole", 3, 2, 2, Direction.NORTH);
+        Coupler c = (Coupler) put(h, "power_coupler", 4, 2, 2, Direction.NORTH);
+        BlockPos pos = new BlockPos(4, 2, 2), at = h.absolutePos(new BlockPos(5, 2, 2));
+        EnergyStorage battery = new EnergyStorage(100_000);
+        Strangers.BATTERIES.put(at, battery);
+        h.setBlock(5, 2, 2, Blocks.LODESTONE);
+        IEnergyStorage link = energy(h, 4, 2, 2);
+        h.assertTrue(link.canReceive() && link.receiveEnergy(100, true) == 100, "takes power at first");
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        FactoryLevel.get(h.getLevel()).use(p, h.absolutePos(pos));
+        h.assertBlockProperty(pos, MachineBlock.EXIT, true);
+        h.assertTrue(c.gives() && !link.canReceive() && link.canExtract(), "turned round");
+        h.succeedWhen(() -> h.assertTrue(battery.getEnergyStored() > 5000, "the battery holds " + battery.getEnergyStored()));
     }
 }

@@ -1,5 +1,6 @@
 package ferroworks.mod.link;
 
+import ferroworks.core.Dir;
 import ferroworks.core.Proto;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
@@ -14,6 +15,13 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 public final class Links {
     private Links() {}
 
+    private static boolean hasFluids(Proto p) {
+        return switch (p.kind()) {
+            case PIPE, TUNNEL, TANK, PUMP, PUMPJACK, BOILER, ENGINE -> true;
+            default -> p.ports().size() > 0;
+        };
+    }
+
     public static void register(RegisterCapabilitiesEvent e) {
         for (DeferredBlock<MachineBlock> b : Content.MACHINES.values()) {
             Proto p = b.get().proto;
@@ -23,6 +31,10 @@ public final class Links {
             } else if (NodeMenu.hasSlots(p)) {
                 e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? new ItemLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
+            }
+            if (hasFluids(p)) {
+                e.registerBlock(Capabilities.FluidHandler.BLOCK, (level, pos, state, entity, side) ->
+                        level instanceof ServerLevel s ? FluidLink.of(FactoryLevel.get(s).factory, pos.asLong(), side == null ? null : Dir.valueOf(side.name())) : null, b.get());
             }
         }
     }

@@ -22,6 +22,7 @@ import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
+import ferroworks.mod.link.Plumbing;
 import ferroworks.mod.link.Stranger;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
@@ -88,6 +89,7 @@ public final class FactoryLevel {
     public final SwarmLevel swarm;
     private final ServerLevel level;
     private final RegionStore store;
+    private final Plumbing plumbing;
 
     /** Nodes by the chunk. */
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
@@ -113,6 +115,7 @@ public final class FactoryLevel {
         MachineRecipe.load(c, level.getServer().getRecipeManager());
         factory = new Factory(c);
         factory.research = ResearchData.get(level.getServer()).research;
+        plumbing = new Plumbing(level, factory, restyle::add);
         factory.spill = (pos, item) -> pop(BlockPos.of(pos), item, 1);
         factory.watcher = new Factory.Watcher() {
             @Override
@@ -123,6 +126,8 @@ public final class FactoryLevel {
             @Override
             public void portsChanged(Node n) {
                 restyleAround(n);
+                plumbing.look(n.pos);
+                level.invalidateCapabilities(BlockPos.of(n.pos));
             }
         };
         factory.outside = (pos, side) -> new Stranger(level, c, pos, side);
@@ -238,6 +243,7 @@ public final class FactoryLevel {
         index(n);
         added.computeIfAbsent(chunk(n), k -> new ArrayList<>()).add(n);
         restyleAround(n);
+        plumbing.look(n.pos);
         level.invalidateCapabilities(pos);
         return true;
     }
@@ -257,7 +263,14 @@ public final class FactoryLevel {
         List<Node> news = added.get(chunk(n));
         if (news != null) news.remove(n);
         gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
+        plumbing.look(n.pos);
         level.invalidateCapabilities(at);
+    }
+
+    /** A block next to this one is different now. */
+    public void neighborChanged(BlockPos pos) {
+        Node n = factory.at(pos.asLong());
+        if (n != null && n.boxes().length > 0) plumbing.look(n.pos);
     }
 
     /** Damage by enemies. Returns true when the machine is destroyed. Only what was inside is left of it. */
@@ -397,7 +410,7 @@ public final class FactoryLevel {
         } else if (n instanceof FluidNode f) {
             factory.segments();
             for (Direction d : Direction.values()) {
-                now = now.setValue(MachineBlock.side(d), f.connects(factory, Dir.valueOf(d.name())));
+                now = now.setValue(MachineBlock.side(d), f.connects(factory, Dir.valueOf(d.name())) || plumbing.connects(cell, Dir.valueOf(d.name())));
             }
         }
         if (now != s) level.setBlock(pos, now, Block.UPDATE_CLIENTS);
@@ -443,6 +456,7 @@ public final class FactoryLevel {
             unchecked.clear();
         }
         if (level.tickRateManager().runsNormally()) {
+            plumbing.tick();
             factory.tick();
             swarm.tick();
         }

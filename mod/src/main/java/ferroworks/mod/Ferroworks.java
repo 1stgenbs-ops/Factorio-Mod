@@ -1,6 +1,7 @@
 package ferroworks.mod;
 
 import com.mojang.logging.LogUtils;
+import ferroworks.mod.link.FluidNames;
 import ferroworks.mod.link.Links;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchCommand;
@@ -13,6 +14,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 import org.slf4j.Logger;
 
@@ -32,6 +34,7 @@ public final class Ferroworks {
             ResearchCommand.register(e.getDispatcher());
             SwarmCommand.register(e.getDispatcher());
         });
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> FluidNames.refresh());
         FactoryLevel.register(NeoForge.EVENT_BUS);
     }
 

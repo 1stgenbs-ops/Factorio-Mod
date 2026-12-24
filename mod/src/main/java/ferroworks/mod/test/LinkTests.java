@@ -1,11 +1,14 @@
 package ferroworks.mod.test;
 
+import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.block.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -14,7 +17,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -122,6 +130,96 @@ public final class LinkTests {
         BlockPos pos = h.absolutePos(new BlockPos(3, 2, 1));
         h.getLevel().removeBlock(pos, false);
         h.assertTrue(m.getSlots() == 0 && m.insertItem(0, plates, false).getCount() == 64, "a machine that is gone takes nothing");
+        h.succeed();
+    }
+
+    // ---- Fluids ----
+
+    private static FluidTank tank(GameTestHelper h, int x, int y, int z, FluidTank t) {
+        BlockPos pos = new BlockPos(x, y, z);
+        Strangers.TANKS.put(h.absolutePos(pos), t);
+        h.setBlock(pos, Blocks.SPONGE);
+        return t;
+    }
+
+    private static Fluid fluid(String name) {
+        return BuiltInRegistries.FLUID.get(Ferroworks.id(name));
+    }
+
+    /** A pump fills a pipe with a tank of another mod at its end, and the pipe reaches for it. */
+    @GameTest(template = ROOM, timeoutTicks = 200)
+    public static void pipesShareWithTanks(GameTestHelper h) {
+        h.setBlock(1, 1, 1, Blocks.WATER);
+        put(h, "offshore_pump", 1, 2, 1, Direction.NORTH);
+        put(h, "pipe", 2, 2, 1, Direction.NORTH);
+        FluidTank t = tank(h, 3, 2, 1, new FluidTank(4000));
+        FluidNode far = (FluidNode) put(h, "pipe", 4, 2, 1, Direction.NORTH);
+        h.succeedWhen(() -> {
+            h.assertTrue(t.getFluidAmount() == 4000 && t.getFluid().is(Fluids.WATER), "the tank fills up: " + t.getFluidAmount());
+            h.assertTrue(far.boxes()[0].segment.amount >= 95 * FluidNode.UNIT, "and passes water on");
+            h.assertBlockProperty(new BlockPos(2, 2, 1), MachineBlock.side(h.getTestRotation().rotate(Direction.EAST)), true);
+        });
+    }
+
+    /** Between a tank of ours and one of another mod both end up equally full, and nothing is lost. */
+    @GameTest(template = ROOM, timeoutTicks = 200)
+    public static void tanksLevelOut(GameTestHelper h) {
+        FluidTank t = tank(h, 2, 2, 1, new FluidTank(10_000));
+        t.fill(new FluidStack(fluid("light_oil"), 7000), IFluidHandler.FluidAction.EXECUTE);
+        FluidNode ours = (FluidNode) put(h, "storage_tank", 1, 2, 1, Direction.NORTH);
+        h.runAfterDelay(40, () -> {
+            long units = ours.boxes()[0].segment.amount / FluidNode.UNIT;
+            h.assertTrue(units + t.getFluidAmount() == 7000, "nothing is lost: " + units + " and " + t.getFluidAmount());
+            h.assertTrue(Math.abs(units - 5000) <= 2, "both are a fifth full, ours has " + units);
+            h.succeed();
+        });
+    }
+
+    /** Machines take all they can from a tank and give all they have to one that lets nothing out again. */
+    @GameTest(template = ROOM, timeoutTicks = 200)
+    public static void machinesUseTanks(GameTestHelper h) {
+        Crafter plant = (Crafter) put(h, "chemical_plant", 2, 3, 2, Direction.NORTH);
+        plant.setRecipe(factory(h).catalog.recipes.get("ferroworks:chemistry/plastic"), (i, n) -> {});
+        FluidTank below = tank(h, 2, 2, 2, new FluidTank(10_000));
+        below.fill(new FluidStack(fluid("petroleum_gas"), 1000), IFluidHandler.FluidAction.EXECUTE);
+        FluidTank south = tank(h, 2, 3, 3, new FluidTank(10_000));
+        south.fill(new FluidStack(fluid("petroleum_gas"), 1000), IFluidHandler.FluidAction.EXECUTE);
+
+        FluidNode full = (FluidNode) put(h, "storage_tank", 6, 2, 2, Direction.NORTH);
+        factory(h).segments();
+        full.boxes()[0].segment.fill(factory(h).catalog.fluids.id("crude_oil"), 500 * FluidNode.UNIT);
+        FluidTank sink = tank(h, 7, 2, 2, new FluidTank(10_000) {
+            @Override
+            public FluidStack drain(int max, FluidAction action) {
+                return FluidStack.EMPTY;
+            }
+
+            @Override
+            public FluidStack drain(FluidStack wanted, FluidAction action) {
+                return FluidStack.EMPTY;
+            }
+        });
+        h.runAfterDelay(40, () -> {
+            h.assertTrue(below.getFluidAmount() + south.getFluidAmount() == 1700, "the plant takes 300, left " + below.getFluidAmount() + " and " + south.getFluidAmount());
+            h.assertTrue(sink.getFluidAmount() == 500 && full.boxes()[0].segment.amount == 0, "all oil goes over, not only " + sink.getFluidAmount());
+            h.succeed();
+        });
+    }
+
+    /** What pipes of other mods may do with ours. */
+    @GameTest(template = ROOM)
+    public static void sidesKeepTheRules(GameTestHelper h) {
+        put(h, "boiler", 2, 2, 2, Direction.NORTH);
+        var level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(2, 2, 2));
+        Direction back = h.getTestRotation().rotate(Direction.SOUTH);
+        IFluidHandler water = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, back), steam = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, Direction.UP);
+        h.assertTrue(level.getCapability(Capabilities.FluidHandler.BLOCK, pos, back.getOpposite()) == null, "nothing connects to the fire");
+        h.assertTrue(water.fill(new FluidStack(Fluids.LAVA, 100), IFluidHandler.FluidAction.EXECUTE) == 0, "no lava");
+        h.assertTrue(water.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.SIMULATE) == 200, "asking");
+        h.assertTrue(water.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE) == 200, "filling");
+        h.assertTrue(water.getFluidInTank(0).getAmount() == 200 && water.drain(100, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "water stays in");
+        h.assertTrue(steam.fill(new FluidStack(fluid("steam"), 100), IFluidHandler.FluidAction.EXECUTE) == 0, "steam only comes out");
         h.succeed();
     }
 }

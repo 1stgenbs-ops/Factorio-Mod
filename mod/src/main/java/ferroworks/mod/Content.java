@@ -12,6 +12,7 @@ import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.block.OilSeepBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
+import ferroworks.mod.link.PipeFluid;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchedRecipe;
 import ferroworks.mod.swarm.MeterItem;
@@ -39,15 +40,18 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -74,6 +78,9 @@ public final class Content {
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Ferroworks.ID);
 
+    private static final DeferredRegister<FluidType> FLUID_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, Ferroworks.ID);
+    private static final DeferredRegister<Fluid> PIPED = DeferredRegister.create(Registries.FLUID, Ferroworks.ID);
+
     /** Machine blocks by the name of their type, in the order of the creative tab. */
     public static final Map<String, DeferredBlock<MachineBlock>> MACHINES = new LinkedHashMap<>();
     /** Deposit blocks and the item that each one gives. */
@@ -96,6 +103,11 @@ public final class Content {
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
     /** Fluids in the order of their numbers on machine screens. New ones go at the end. */
     public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas");
+    /** The same fluids for pipes of other mods, except for water, which Minecraft has itself. */
+    public static final Map<String, Supplier<Fluid>> PIPE_FLUIDS = new LinkedHashMap<>();
+    /** Their colours on screens and in tanks. */
+    public static final Map<String, Integer> FLUID_COLORS = Map.of("steam", 0xFFDEE0E6, "crude_oil", 0xFF221E22, "heavy_oil", 0xFFB24A22,
+            "light_oil", 0xFFE8B43E, "petroleum_gas", 0xFF9654BE);
     public static final DeferredBlock<OilSeepBlock> OIL_SEEP = BLOCKS.register("oil_seep", () -> new OilSeepBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1, 3_600_000).sound(SoundType.MUD).noLootTable().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<Block> OILY_GROUND = BLOCKS.registerSimpleBlock("oily_ground",
@@ -109,6 +121,13 @@ public final class Content {
     }
 
     static {
+        for (String name : FLUIDS) {
+            if (name.equals("water")) continue;
+            boolean gas = name.equals("steam") || name.equals("petroleum_gas");
+            Supplier<FluidType> type = FLUID_TYPES.register(name, () -> new FluidType(FluidType.Properties.create()
+                    .descriptionId("fluid." + Ferroworks.ID + "." + name).density(gas ? -100 : 900).temperature(name.equals("steam") ? 438 : 300)));
+            PIPE_FLUIDS.put(name, PIPED.register(name, () -> new PipeFluid(type)));
+        }
         TAB.add(BLUEPRINT);
         TAB.add(ITEMS.register("pollution_meter", () -> new MeterItem(new Item.Properties().stacksTo(1))));
         TAB.add(ITEMS.register("repair_kit", () -> new RepairItem(new Item.Properties().durability(30))));
@@ -223,7 +242,7 @@ public final class Content {
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, ENTITIES)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
     }
 

@@ -45,7 +45,8 @@ public final class Crafter extends Machine {
         Proto.Ports p = proto.ports();
         boxes = p.size() == 0 ? Box.NONE : new Box[p.size()];
         for (int i = 0; i < boxes.length; i++) {
-            boxes[i] = Box.of(this, BOX, Box.CLOSED, i < p.in().size() ? p.in().get(i) : p.out().get(i - p.in().size()));
+            boolean in = i < p.in().size();
+            boxes[i] = Box.of(this, in ? Box.Flow.IN : Box.Flow.OUT, BOX, Box.CLOSED, in ? p.in().get(i) : p.out().get(i - p.in().size()));
         }
     }
 

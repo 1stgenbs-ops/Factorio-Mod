@@ -14,10 +14,14 @@ public final class Segment {
     /** Promised to generators during the current tick. */
     long reserved;
 
+    /** How much of this fluid fits in. */
+    public long room(int id) {
+        return (fluid == 0 || fluid == id) && (only == 0 || only == id) ? capacity - amount : 0;
+    }
+
     /** Adds up to {@code n} and returns how much fitted. */
     public long fill(int id, long n) {
-        if (fluid != 0 && fluid != id || only != 0 && only != id) return 0;
-        n = Math.min(n, capacity - amount);
+        n = Math.min(n, room(id));
         if (n <= 0) return 0;
         fluid = id;
         amount += n;
@@ -26,7 +30,7 @@ public final class Segment {
 
     /** Whether all of this would fit. */
     public boolean takes(int id, long n) {
-        return (fluid == 0 || fluid == id) && (only == 0 || only == id) && capacity - amount >= n;
+        return room(id) >= n;
     }
 
     public long drain(long n) {

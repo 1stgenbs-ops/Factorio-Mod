@@ -14,10 +14,14 @@ public final class Box {
     /** For {@link #only()}: a box that the current recipe does not need. It holds nothing and connects to nothing. */
     public static final int CLOSED = -1;
 
+    /** Which way fluid passes between this box and something outside of the factory. */
+    public enum Flow { IN, OUT, BOTH }
+
     /** An opening: the cell it is in and the side it faces. {@code reach} is above 1 for underground pipes. */
     public record Port(long cell, Dir face, int reach) {}
 
     public final Node owner;
+    public final Flow flow;
     public final Port[] ports;
     /** In thousandths of a unit. */
     public final long capacity;
@@ -28,18 +32,28 @@ public final class Box {
     long amount;
     int fluid;
 
-    public Box(Node owner, long capacity, int only, Port... ports) {
+    public Box(Node owner, Flow flow, long capacity, int only, Port... ports) {
         this.owner = owner;
+        this.flow = flow;
         this.capacity = capacity;
         this.only = only;
         this.ports = ports;
     }
 
     /** One box with openings on these sides of a one-block machine, given for one that faces north. */
-    public static Box of(Node owner, long capacity, int only, Dir... faces) {
+    public static Box of(Node owner, Flow flow, long capacity, int only, Dir... faces) {
         Port[] ports = new Port[faces.length];
         for (int i = 0; i < faces.length; i++) ports[i] = new Port(owner.pos, faces[i].rotatedBy(owner.dir), 1);
-        return new Box(owner, capacity, only, ports);
+        return new Box(owner, flow, capacity, only, ports);
+    }
+
+    /** The box of a node that opens to this side for whatever stands next to it, or null. */
+    public static Box at(Node n, Dir side) {
+        for (Box b : n.boxes()) {
+            if (b.only == CLOSED) continue;
+            for (Port p : b.ports) if (p.reach == 1 && p.face == side) return b;
+        }
+        return null;
     }
 
     /** Only this fluid may enter, unless it is 0. */

@@ -22,18 +22,19 @@ public class FluidNode extends Machine {
         super(id, proto, pos, dir);
         int water = f.catalog.fluids.id("water"), steam = f.catalog.fluids.id("steam");
         boxes = switch (proto.kind()) {
-            case PIPE -> new Box[]{Box.of(this, 100 * UNIT, 0, Dir.ALL)};
-            case TANK -> new Box[]{Box.of(this, proto.supply() * UNIT, 0, Dir.ALL)};
+            case PIPE -> new Box[]{Box.of(this, Box.Flow.BOTH, 100 * UNIT, 0, Dir.ALL)};
+            case TANK -> new Box[]{Box.of(this, Box.Flow.BOTH, proto.supply() * UNIT, 0, Dir.ALL)};
             // One opening for the pipe behind it, and a long one to the other end, which looks back at this one.
-            case TUNNEL -> new Box[]{new Box(this, 100 * UNIT, 0,
+            case TUNNEL -> new Box[]{new Box(this, Box.Flow.BOTH, 100 * UNIT, 0,
                     new Box.Port(pos, dir.opposite(), 1), new Box.Port(pos, dir, proto.reach()))};
-            case PUMP -> new Box[]{Box.of(this, 1000 * UNIT, water, Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST, Dir.UP)};
-            case PUMPJACK -> new Box[]{Box.of(this, 1000 * UNIT, f.catalog.fluids.id("crude_oil"), Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST, Dir.UP)};
+            case PUMP -> new Box[]{Box.of(this, Box.Flow.OUT, 1000 * UNIT, water, Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST, Dir.UP)};
+            case PUMPJACK -> new Box[]{Box.of(this, Box.Flow.OUT, 1000 * UNIT, f.catalog.fluids.id("crude_oil"),
+                    Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST, Dir.UP)};
             // Water on every side but the front, where the fire is. Steam rises, so an engine can stand on top.
             case BOILER -> new Box[]{
-                    Box.of(this, 200 * UNIT, water, Dir.EAST, Dir.SOUTH, Dir.WEST),
-                    Box.of(this, 200 * UNIT, steam, Dir.UP)};
-            case ENGINE -> new Box[]{Box.of(this, 200 * UNIT, steam, Dir.ALL)};
+                    Box.of(this, Box.Flow.IN, 200 * UNIT, water, Dir.EAST, Dir.SOUTH, Dir.WEST),
+                    Box.of(this, Box.Flow.OUT, 200 * UNIT, steam, Dir.UP)};
+            case ENGINE -> new Box[]{Box.of(this, Box.Flow.IN, 200 * UNIT, steam, Dir.ALL)};
             default -> throw new IllegalArgumentException(proto.name());
         };
     }

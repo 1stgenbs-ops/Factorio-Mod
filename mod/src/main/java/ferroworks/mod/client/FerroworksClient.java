@@ -7,6 +7,7 @@ import ferroworks.mod.Ferroworks;
 import ferroworks.mod.net.Packets;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -14,6 +15,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
@@ -40,6 +43,23 @@ public final class FerroworksClient {
 
         bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> e.registerLayerDefinition(SkitterRenderer.LAYER, SkitterRenderer.Model::create));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> Content.SKITTERS.forEach((s, t) -> e.registerEntityRenderer(t.get(), c -> new SkitterRenderer(c, s))));
+
+        bus.addListener((RegisterClientExtensionsEvent e) -> Content.PIPE_FLUIDS.forEach((name, fluid) -> e.registerFluidType(new IClientFluidTypeExtensions() {
+            @Override
+            public ResourceLocation getStillTexture() {
+                return Ferroworks.id("block/pipe_fluid");
+            }
+
+            @Override
+            public ResourceLocation getFlowingTexture() {
+                return getStillTexture();
+            }
+
+            @Override
+            public int getTintColor() {
+                return Content.FLUID_COLORS.get(name);
+            }
+        }, fluid.get().getFluidType())));
 
         bus.addListener((RegisterKeyMappingsEvent e) -> {
             e.register(TURN);

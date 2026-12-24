@@ -595,6 +595,21 @@ def oil():
         save(img, f"gui/fluid/{kind}_fill")
 
 
+def pipe_fluid():
+    """The surface of our fluids in the tanks of other mods, in grey, so that each fluid can have its colour."""
+    frames, turn = 16, 2 * math.pi
+    img = Image.new("RGBA", (16, 16 * frames))
+    for t in range(frames):
+        for y in range(16):
+            for x in range(16):
+                a, b, c = x / 16 * turn, y / 16 * turn, t / frames * turn
+                v = math.sin(a + 1.6 * math.sin(b + c)) + math.sin(2 * b - a + c) * 0.6 + math.sin(a + b - 2 * c) * 0.5
+                k = round(214 + 18 * v)
+                img.putpixel((x, y + 16 * t), (k, k, k, 255))
+    save(img, "block/pipe_fluid")
+    write(ASSETS / "textures/block/pipe_fluid.png.mcmeta", {"animation": {"frametime": 4, "interpolate": True}})
+
+
 def pipes():
     img = noise(16, (128, 130, 136), 0.05, 28)
     d = ImageDraw.Draw(img)
@@ -1082,6 +1097,11 @@ def links():
     """What the machines need to know about blocks of Minecraft and other mods."""
     write(DATA / ID / "tags/block/inserters_reach_all_sides.json", {
         "values": [f"minecraft:{b}" for b in ("furnace", "blast_furnace", "smoker", "brewing_stand")]})
+    # Other mods put their own steam and oil into the same tags.
+    for fluid in FLUIDS:
+        if fluid != "water":
+            write(DATA / f"c/tags/fluid/{fluid}.json", {"values": [f"{ID}:{fluid}"]})
+    write(DATA / "c/tags/fluid/gaseous.json", {"values": [f"{ID}:steam", f"{ID}:petroleum_gas"]})
 
 
 def worldgen():
@@ -1112,6 +1132,6 @@ def test_room():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, oil, pipes, poles, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_room):
+    for step in (belts, inserters, chests, machines, oil, pipe_fluid, pipes, poles, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_room):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

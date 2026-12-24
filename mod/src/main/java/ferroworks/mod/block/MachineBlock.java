@@ -32,6 +32,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidUtil;
 
 import java.util.Locale;
 
@@ -192,6 +194,12 @@ public class MachineBlock extends Block {
         super.onRemove(s, level, pos, now, moved);
     }
 
+    @Override
+    protected void neighborChanged(BlockState s, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moved) {
+        super.neighborChanged(s, level, pos, neighbor, from, moved);
+        if (level instanceof ServerLevel server) FactoryLevel.get(server).neighborChanged(pos);
+    }
+
     // ---- Using ----
 
     @Override
@@ -210,6 +218,11 @@ public class MachineBlock extends Block {
         if (stack.getItem() instanceof MachineItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         if (proto.kind() == Kind.INSERTER && !stack.isEmpty()) {
             if (level instanceof ServerLevel server) FactoryLevel.get(server).setFilter(player, pos, stack);
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        // Buckets and similar items of other mods.
+        if (proto.kind() == Kind.TANK && stack.getCapability(Capabilities.FluidHandler.ITEM) != null) {
+            if (!level.isClientSide) FluidUtil.interactWithFluidHandler(player, hand, level, pos, hit.getDirection());
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;

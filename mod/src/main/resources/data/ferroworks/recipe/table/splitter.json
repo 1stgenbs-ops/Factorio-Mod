@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CPC",
+    "BCB",
+    "PGP"
+  ],
+  "key": {
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "B": {
+      "item": "ferroworks:transport_belt"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    }
+  },
+  "result": {
+    "id": "ferroworks:splitter",
+    "count": 2
+  }
+}

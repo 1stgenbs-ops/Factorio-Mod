@@ -37,33 +37,19 @@ class FactoryTest {
         return sum;
     }
 
-    /** Pump, boiler and one engine, covering x to x+5 and z to z+6. */
+    /** Pump, boiler and one engine on top of it, covering x and x+1. */
     static Engine powerPlant(Factory f, int x, int z) {
-        f.place("pipe", p(x + 3, z), Dir.NORTH);
-        f.place("pump", p(x + 4, z), Dir.EAST);
+        f.place("pump", p(x + 1, z), Dir.EAST);
         f.place("boiler", p(x, z), Dir.SOUTH);
         ((Boiler) f.at(p(x, z))).insert(f.catalog.items.id("coal"), 5);
-        return (Engine) f.place("engine", p(x, z + 2), Dir.NORTH);
-    }
-
-    @Test
-    void rotatedCellsStayInsideTheFootprint() {
-        for (int d = 0; d < 4; d++) {
-            Factory f = new Factory(TestCatalog.create());
-            Node n = f.place("engine", p(10, 10), Dir.ALL[d]);
-            for (int x = 0; x < 3; x++) {
-                for (int z = 0; z < 5; z++) assertEquals(n, f.at(n.cell(x, 0, z)));
-            }
-            // The front row lies on the side the machine faces.
-            assertNotEquals(n, f.at(Pos.step(n.cell(1, 0, 0), n.dir)));
-        }
+        return (Engine) f.place("engine", Pos.add(p(x, z), 0, 1, 0), Dir.NORTH);
     }
 
     @Test
     void steamPowerRunsAnAssembler() {
         Engine e = powerPlant(f, 0, 0);
-        f.place("pole", p(3, 4), Dir.NORTH);
-        Crafter a = (Crafter) f.place("assembler", p(4, 5), Dir.NORTH);
+        f.place("pole", p(1, 1), Dir.NORTH);
+        Crafter a = (Crafter) f.place("assembler", p(2, 2), Dir.NORTH);
         a.setRecipe(f.catalog.recipes.get("gear"), (i, n) -> {});
         a.insert(plate, 4);
         run(100);
@@ -77,9 +63,9 @@ class FactoryTest {
     void overloadedNetworkSlowsEveryoneDown() {
         powerPlant(f, 0, 0);
         // Twenty-four assemblers want 1.8 MW, twice what one engine makes.
-        for (int z = 4; z < 80; z += 3) f.place("pole", p(3, z), Dir.NORTH);
+        for (int z = 1; z < 28; z += 3) f.place("pole", p(1, z), Dir.NORTH);
         for (int i = 0; i < 24; i++) {
-            Crafter a = (Crafter) f.place("assembler", p(4, 4 + i * 3), Dir.NORTH);
+            Crafter a = (Crafter) f.place("assembler", p(2, 1 + i), Dir.NORTH);
             a.setRecipe(f.catalog.recipes.get("gear"), (x, n) -> {});
         }
         int made = 0;
@@ -103,11 +89,11 @@ class FactoryTest {
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) f.deposits.set(Pos.of(x, 63, z), ore, 10);
         Drill d = (Drill) f.place("burner_drill", p(0, 0), Dir.EAST);
         d.insert(coal, 7);
-        Crafter furnace = (Crafter) f.place("stone_furnace", p(2, 0), Dir.NORTH);
+        Crafter furnace = (Crafter) f.place("stone_furnace", p(1, 0), Dir.NORTH);
         furnace.insert(coal, 5);
-        Inserter i = (Inserter) f.place("burner_inserter", p(4, 0), Dir.EAST);
+        Inserter i = (Inserter) f.place("burner_inserter", p(2, 0), Dir.EAST);
         i.insert(coal, 2);
-        Node chest = f.place("chest", p(5, 0), Dir.NORTH);
+        Node chest = f.place("chest", p(3, 0), Dir.NORTH);
         int[] emptied = {0};
         f.deposits.listener = pos -> emptied[0]++;
         run(20 * 200);
@@ -158,6 +144,30 @@ class FactoryTest {
         a.setRecipe(f.catalog.recipes.get("gear"), (i, n) -> {});
         assertTrue(a.accepts(plate) >= 4);
         assertEquals(0, a.accepts(ore));
+    }
+
+    @Test
+    void kilnMakesBronzeAlsoFromTheTinOfAnotherMod() {
+        int copper = id("copper_plate"), tin = id("tin_plate"), foreign = id("other:tin_plate");
+        f.catalog.standsFor(foreign, tin);
+        Crafter k = (Crafter) f.place("kiln", p(0, 0), Dir.NORTH);
+        k.setRecipe(f.catalog.recipes.get("bronze"), (i, n) -> {});
+        assertEquals(5, k.accepts(coal));
+        k.insert(coal, 1);
+        k.insert(copper, 3);
+        assertTrue(k.accepts(foreign) > 0);
+        k.insert(foreign, 1);
+        run(130);
+        assertEquals(4, k.outputCount(0));
+    }
+
+    @Test
+    void waterAndSteamStayApartAroundABoiler() {
+        powerPlant(f, 0, 0);
+        run(200);
+        Boiler b = (Boiler) f.at(p(0, 0));
+        assertEquals(f.catalog.fluids.id("water"), b.boxes()[0].segment.fluid);
+        assertEquals(f.catalog.fluids.id("steam"), b.boxes()[1].segment.fluid);
     }
 
     @Test

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P",
+    "G",
+    "I"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "I": {
+      "item": "ferroworks:inserter"
+    }
+  },
+  "result": {
+    "id": "ferroworks:long_inserter",
+    "count": 1
+  }
+}

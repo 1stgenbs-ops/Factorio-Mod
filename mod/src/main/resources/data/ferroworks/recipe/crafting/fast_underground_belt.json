@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 40
+    },
+    {
+      "item": "ferroworks:underground_belt",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:fast_underground_belt",
+      "count": 2
+    }
+  ]
+}

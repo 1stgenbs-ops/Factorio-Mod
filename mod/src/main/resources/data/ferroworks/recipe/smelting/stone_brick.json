@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "smelting",
+  "seconds": 3.2,
+  "ingredients": [
+    {
+      "item": "minecraft:cobblestone",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 1
+    }
+  ]
+}

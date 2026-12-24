@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "smelting",
+  "seconds": 3.2,
+  "ingredients": [
+    {
+      "tag": "c:raw_materials/iron",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:iron_plate",
+      "count": 1
+    }
+  ]
+}

@@ -78,10 +78,10 @@ public final class PowerNet {
         }
         // In id order, so that a machine covered by two networks always joins the older one.
         for (Pole p : poles) {
-            int half = (p.proto.supply() - p.sizeX()) / 2;
-            for (int y = -half; y < p.proto.h() + half; y++) {
-                for (int z = -half; z < p.sizeZ() + half; z++) {
-                    for (int x = -half; x < p.sizeX() + half; x++) {
+            int half = p.proto.supply() / 2;
+            for (int y = -half; y <= half; y++) {
+                for (int z = -half; z <= half; z++) {
+                    for (int x = -half; x <= half; x++) {
                         Node n = f.at(Pos.add(p.pos, x, y, z));
                         if (n instanceof Engine e && e.net == null) e.net = p.net;
                         else if (n instanceof Machine m && m.burner == null && m.net == null && m.proto.watts() > 0) m.net = p.net;
@@ -100,12 +100,12 @@ public final class PowerNet {
         return Pos.of((Pos.x(pos) >> 5) + dx, 0, (Pos.z(pos) >> 5) + dz);
     }
 
-    /** Distance between the middles of the poles, against the shorter of the two wires. */
+    /** Distance between the poles, against the shorter of the two wires. */
     private static boolean inReach(Pole a, Pole b) {
         int reach = Math.min(a.proto.reach(), b.proto.reach());
-        long dx = 4L * (Pos.x(a.pos) - Pos.x(b.pos)) + 2L * (a.sizeX() - b.sizeX());
+        long dx = 4L * (Pos.x(a.pos) - Pos.x(b.pos));
         long dy = 4L * (Pos.y(a.pos) - Pos.y(b.pos));
-        long dz = 4L * (Pos.z(a.pos) - Pos.z(b.pos)) + 2L * (a.sizeZ() - b.sizeZ());
+        long dz = 4L * (Pos.z(a.pos) - Pos.z(b.pos));
         return dx * dx + dy * dy + dz * dz <= (long) reach * reach;
     }
 }

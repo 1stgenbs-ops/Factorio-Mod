@@ -2,10 +2,8 @@ package ferroworks.mod.block;
 
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
-import ferroworks.core.Pos;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
-import ferroworks.core.node.Node;
 import ferroworks.mod.FactoryLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,10 +34,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Locale;
 
-/**
- * The block of any machine. It only shows a node of the {@link Factory} and holds nothing itself. For
- * machines of several blocks it stands in the front left corner and the rest is filled with {@link PartBlock}s.
- */
+/** The block of any machine. It only shows a node of the {@link Factory} and holds nothing itself. */
 public class MachineBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** Undergrounds: the end where items come up. */
@@ -112,22 +107,6 @@ public class MachineBlock extends Block {
 
     public static Direction direction(Dir d) {
         return Direction.valueOf(d.name());
-    }
-
-    /** Cell of a machine whose front left bottom cell is {@code controller}. */
-    public static BlockPos cell(BlockPos controller, Dir dir, int right, int up, int back) {
-        Direction front = direction(dir);
-        return controller.relative(front.getClockWise(), right).above(up).relative(front.getOpposite(), back);
-    }
-
-    /** Lowest corner, which is what the simulation calls the position. */
-    public long origin(BlockPos controller, Dir dir) {
-        BlockPos a = cell(controller, dir, proto.w() - 1, 0, proto.d() - 1);
-        return Pos.of(Math.min(controller.getX(), a.getX()), controller.getY(), Math.min(controller.getZ(), a.getZ()));
-    }
-
-    public static BlockPos controllerOf(Node n) {
-        return BlockPos.of(n.cell(0, 0, 0));
     }
 
     @Override

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "GCG",
+    "PGP"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "C": {
+      "item": "ferroworks:circuit"
+    }
+  },
+  "result": {
+    "id": "ferroworks:electric_drill",
+    "count": 1
+  }
+}

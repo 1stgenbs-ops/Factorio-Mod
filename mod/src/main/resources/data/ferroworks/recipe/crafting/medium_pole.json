@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:rods/iron",
+      "count": 4
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:medium_pole",
+      "count": 1
+    }
+  ]
+}

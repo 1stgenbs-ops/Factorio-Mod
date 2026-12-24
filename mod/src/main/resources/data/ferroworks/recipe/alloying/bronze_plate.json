@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "alloying",
+  "seconds": 6.4,
+  "ingredients": [
+    {
+      "tag": "c:plates/copper",
+      "count": 3
+    },
+    {
+      "tag": "c:plates/tin",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:bronze_plate",
+      "count": 4
+    }
+  ]
+}

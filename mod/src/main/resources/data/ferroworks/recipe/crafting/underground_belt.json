@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:transport_belt",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:underground_belt",
+      "count": 2
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:plates/iron"
+    }
+  ],
+  "result": {
+    "id": "ferroworks:iron_stick",
+    "count": 2
+  }
+}

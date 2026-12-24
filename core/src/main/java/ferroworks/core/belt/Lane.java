@@ -19,6 +19,8 @@ public final class Lane {
     private int tailDist;
     /** Items from 1 up to this index are known to have no gap. Saves walking a jammed lane every tick. */
     private int hint = 1;
+    /** Items from this index on moved at full speed in the last tick. Only for smooth drawing. */
+    private int moving;
 
     public int size() {
         return size;
@@ -78,14 +80,20 @@ public final class Lane {
         int move = Math.min(speed, Math.max(0, g - limit));
         if (move > 0) setGap(0, g - move);
         int left = speed - move;
+        moving = left == 0 ? 0 : size;
         while (left > 0 && hint < size) {
             g = gap(hint);
             move = Math.min(left, g);
             setGap(hint, g - move);
             left -= move;
+            if (left == 0) moving = hint;
             if (move == g) hint++;
         }
         tailDist -= speed - left;
+    }
+
+    public int movingFrom() {
+        return moving;
     }
 
     /** Index of the first item with distance in [from, to), or -1. */

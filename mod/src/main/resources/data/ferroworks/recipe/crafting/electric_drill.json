@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 3
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:electric_drill",
+      "count": 1
+    }
+  ]
+}

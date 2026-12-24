@@ -34,19 +34,19 @@ class SaveTest {
             int x0 = side * 40;
             for (int x = 0; x < 3; x++) for (int z = 20; z < 23; z++) f.deposits.set(Pos.of(x0 + x, 63, z), ore, 500);
             FactoryTest.powerPlant(f, x0, 0);
-            for (int z = 4; z < 40; z += 6) f.place("pole", FactoryTest.p(x0 + 3, z), Dir.NORTH);
-            f.place("electric_drill", FactoryTest.p(x0, 20), Dir.SOUTH);
+            for (int z = 1; z < 40; z += 5) f.place("pole", FactoryTest.p(x0 + 2, z), Dir.NORTH);
+            f.place("electric_drill", FactoryTest.p(x0 + 1, 22), Dir.SOUTH);
             for (int x = 0; x < 12; x++) f.place("belt", FactoryTest.p(x0 + x + 1, 23 ), Dir.EAST);
         }
-        f.place("splitter", FactoryTest.p(13, 23), Dir.EAST);
+        for (int z = 23; z < 25; z++) f.place("splitter", FactoryTest.p(13, z), Dir.EAST);
         for (int x = 14; x < 30; x++) f.place("belt", FactoryTest.p(x, 23), Dir.EAST);
         f.place("burner_inserter", FactoryTest.p(20, 24), Dir.SOUTH);
         ((Inserter) f.at(FactoryTest.p(20, 24))).insert(coal, 4);
         Crafter furnace = (Crafter) f.place("stone_furnace", FactoryTest.p(20, 25), Dir.NORTH);
         furnace.insert(coal, 5);
-        Inserter i = (Inserter) f.place("burner_inserter", FactoryTest.p(20, 27), Dir.SOUTH);
+        Inserter i = (Inserter) f.place("burner_inserter", FactoryTest.p(20, 26), Dir.SOUTH);
         i.insert(coal, 4);
-        Chest c = (Chest) f.place("chest", FactoryTest.p(20, 28), Dir.NORTH);
+        Chest c = (Chest) f.place("chest", FactoryTest.p(20, 27), Dir.NORTH);
         c.limit = 7;
         return f;
     }
@@ -90,7 +90,7 @@ class SaveTest {
     void sampleReallyWorks() {
         Factory f = sample();
         run(f, 2000);
-        assertTrue(FactoryTest.count(f.at(FactoryTest.p(20, 28)), f.catalog.items.id("iron_plate")) > 5);
+        assertTrue(FactoryTest.count(f.at(FactoryTest.p(20, 27)), f.catalog.items.id("iron_plate")) > 5);
     }
 
     static final class Crash extends RuntimeException {}

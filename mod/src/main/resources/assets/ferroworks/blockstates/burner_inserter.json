@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/burner_inserter"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/burner_inserter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/burner_inserter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/burner_inserter",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,143 @@
+package ferroworks.mod.test;
+
+import ferroworks.core.Factory;
+import ferroworks.core.node.Chest;
+import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Node;
+import ferroworks.mod.Content;
+import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Ferroworks;
+import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.menu.NodeMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/** Builds small factories out of real blocks. Run with {@code ./gradlew :mod:runGameTestServer}. */
+@GameTestHolder(Ferroworks.ID)
+@PrefixGameTestTemplate(false)
+public final class FactoryTests {
+    private static final String ROOM = "empty";
+
+    private static Factory factory(GameTestHelper h) {
+        return FactoryLevel.get(h.getLevel()).factory;
+    }
+
+    private static Node put(GameTestHelper h, String machine, int x, int y, int z, Direction facing) {
+        BlockPos pos = new BlockPos(x, y, z);
+        BlockState s = Content.MACHINES.get(machine).get().defaultBlockState();
+        h.setBlock(pos, s.setValue(MachineBlock.FACING, h.getTestRotation().rotate(facing)));
+        return node(h, pos);
+    }
+
+    private static Node node(GameTestHelper h, BlockPos pos) {
+        return factory(h).at(h.absolutePos(pos).asLong());
+    }
+
+    private static int id(GameTestHelper h, Item item) {
+        return Content.id(factory(h).catalog, item);
+    }
+
+    private static Item ours(String name) {
+        return BuiltInRegistries.ITEM.get(Ferroworks.id(name));
+    }
+
+    private static int count(GameTestHelper h, Node chest, Item item) {
+        Chest c = (Chest) chest;
+        int id = id(h, item), sum = 0;
+        for (int i = 0; i < c.item.length; i++) if (c.item[i] == id) sum += c.count[i];
+        return sum;
+    }
+
+    private static void give(GameTestHelper h, Node n, Item item, int count) {
+        h.assertTrue(n.accepts(id(h, item)) > 0, n.proto.name() + " does not take " + item);
+        n.insert(id(h, item), count);
+    }
+
+    /** Ore in the ground becomes plates in a chest: drill, belt, inserter, furnace, inserter, chest. */
+    @GameTest(template = ROOM, timeoutTicks = 800)
+    public static void drillToPlates(GameTestHelper h) {
+        for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) h.setBlock(x, 1, z, Content.DEPOSITS.keySet().iterator().next().get());
+        give(h, put(h, "burner_drill", 1, 2, 1, Direction.EAST), Items.COAL, 5);
+        for (int x = 2; x < 5; x++) put(h, "transport_belt", x, 2, 1, Direction.EAST);
+        give(h, put(h, "burner_inserter", 5, 2, 1, Direction.EAST), Items.COAL, 2);
+        give(h, put(h, "stone_furnace", 6, 2, 1, Direction.NORTH), Items.COAL, 5);
+        give(h, put(h, "burner_inserter", 7, 2, 1, Direction.EAST), Items.COAL, 2);
+        Node chest = put(h, "iron_chest", 8, 2, 1, Direction.NORTH);
+        h.succeedWhen(() -> h.assertTrue(count(h, chest, ours("iron_plate")) >= 2, "no plates yet"));
+    }
+
+    /** Steam power with one-block machines: the engine stands on the boiler, the pump next to it. */
+    @GameTest(template = ROOM, timeoutTicks = 400)
+    public static void steamRunsAnAssembler(GameTestHelper h) {
+        h.setBlock(1, 1, 1, Blocks.WATER);
+        put(h, "offshore_pump", 1, 2, 1, Direction.NORTH);
+        give(h, put(h, "boiler", 2, 2, 1, Direction.NORTH), Items.COAL, 5);
+        put(h, "steam_engine", 2, 3, 1, Direction.NORTH);
+        put(h, "small_pole", 3, 2, 2, Direction.NORTH);
+        Crafter a = (Crafter) put(h, "assembler", 4, 2, 3, Direction.NORTH);
+        a.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
+        give(h, a, ours("iron_plate"), 4);
+        h.succeedWhen(() -> h.assertTrue(a.outputCount(0) == 2, "no gears, status " + a.status));
+    }
+
+    /** Whoever breaks a machine gets the block and everything that was inside. */
+    @GameTest(template = ROOM)
+    public static void brokenMachineDropsItsContents(GameTestHelper h) {
+        Node chest = put(h, "iron_chest", 2, 2, 2, Direction.NORTH);
+        give(h, chest, Items.DIAMOND, 70);
+        BlockPos pos = new BlockPos(2, 2, 2);
+        h.getLevel().destroyBlock(h.absolutePos(pos), true);
+        h.assertTrue(node(h, pos) == null, "the machine is still there");
+        h.assertItemEntityCountIs(Items.DIAMOND, pos, 3, 70);
+        h.assertItemEntityCountIs(ours("iron_chest"), pos, 3, 1);
+        h.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void screenMovesItemsWithoutLosingAny(GameTestHelper h) {
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        Node chest = put(h, "wooden_chest", 2, 2, 2, Direction.NORTH);
+        p.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(2, 2, 1)));
+        p.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 40));
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), factory(h), chest);
+        int first = menu.layout.size();
+        menu.clicked(first, 0, ClickType.QUICK_MOVE, p);
+        h.assertTrue(count(h, chest, Items.DIAMOND) == 40 && p.getInventory().getItem(9).isEmpty(), "shift-click into the chest");
+        menu.clicked(0, 1, ClickType.PICKUP, p);
+        h.assertTrue(count(h, chest, Items.DIAMOND) == 20 && menu.getCarried().getCount() == 20, "right click takes half");
+        menu.clicked(3, 0, ClickType.PICKUP, p);
+        h.assertTrue(count(h, chest, Items.DIAMOND) == 40 && menu.getCarried().isEmpty(), "put down again");
+        menu.clicked(0, 0, ClickType.QUICK_MOVE, p);
+        h.assertTrue(count(h, chest, Items.DIAMOND) == 20 && p.getInventory().countItem(Items.DIAMOND) == 20, "shift-click out");
+        ItemStack named = new ItemStack(Items.STICK);
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Stick"));
+        p.getInventory().setItem(9, named);
+        menu.clicked(first, 0, ClickType.QUICK_MOVE, p);
+        h.assertTrue(!p.getInventory().getItem(9).isEmpty(), "items with own data stay with the player");
+        h.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void allRecipesAreLoaded(GameTestHelper h) {
+        var recipes = factory(h).catalog.recipes;
+        h.assertTrue(recipes.containsKey("ferroworks:alloying/bronze_plate"), "bronze is missing");
+        h.assertTrue(!recipes.containsKey("ferroworks:crafting/tin_plate_from_ingot"), "nobody has tin ingots here");
+        h.assertTrue(factory(h).catalog.fuel(id(h, Items.COAL)) == 4_000_000, "coal holds 4 MJ");
+        h.succeed();
+    }
+
+    private FactoryTests() {}
+}

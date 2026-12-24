@@ -1,0 +1,283 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "pole": "ferroworks:block/medium_pole",
+    "tip": "ferroworks:block/arm",
+    "particle": "ferroworks:block/medium_pole"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        7
+      ],
+      "to": [
+        9,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pole",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#pole",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#pole",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#pole",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#pole",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#pole",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        12,
+        7.2
+      ],
+      "to": [
+        15,
+        13.5,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pole",
+          "uv": [
+            1,
+            2.5,
+            15,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#pole",
+          "uv": [
+            1,
+            2.5,
+            15,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#pole",
+          "uv": [
+            7.199999999999999,
+            2.5,
+            8.8,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#pole",
+          "uv": [
+            7.2,
+            2.5,
+            8.8,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#pole",
+          "uv": [
+            1,
+            7.2,
+            15,
+            8.8
+          ]
+        },
+        "down": {
+          "texture": "#pole",
+          "uv": [
+            1,
+            7.199999999999999,
+            15,
+            8.8
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        13.5,
+        7.5
+      ],
+      "to": [
+        2,
+        15,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tip",
+          "uv": [
+            14,
+            1,
+            15,
+            2.5
+          ]
+        },
+        "south": {
+          "texture": "#tip",
+          "uv": [
+            1,
+            1,
+            2,
+            2.5
+          ]
+        },
+        "east": {
+          "texture": "#tip",
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            2.5
+          ]
+        },
+        "west": {
+          "texture": "#tip",
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            2.5
+          ]
+        },
+        "up": {
+          "texture": "#tip",
+          "uv": [
+            1,
+            7.5,
+            2,
+            8.5
+          ]
+        },
+        "down": {
+          "texture": "#tip",
+          "uv": [
+            1,
+            7.5,
+            2,
+            8.5
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        14,
+        13.5,
+        7.5
+      ],
+      "to": [
+        15,
+        15,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tip",
+          "uv": [
+            1,
+            1,
+            2,
+            2.5
+          ]
+        },
+        "south": {
+          "texture": "#tip",
+          "uv": [
+            14,
+            1,
+            15,
+            2.5
+          ]
+        },
+        "east": {
+          "texture": "#tip",
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            2.5
+          ]
+        },
+        "west": {
+          "texture": "#tip",
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            2.5
+          ]
+        },
+        "up": {
+          "texture": "#tip",
+          "uv": [
+            14,
+            7.5,
+            15,
+            8.5
+          ]
+        },
+        "down": {
+          "texture": "#tip",
+          "uv": [
+            14,
+            7.5,
+            15,
+            8.5
+          ]
+        }
+      }
+    }
+  ]
+}

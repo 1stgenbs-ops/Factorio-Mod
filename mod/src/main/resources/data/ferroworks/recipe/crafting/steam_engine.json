@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 8
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/bronze",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:steam_engine",
+      "count": 1
+    }
+  ]
+}

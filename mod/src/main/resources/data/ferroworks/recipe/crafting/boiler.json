@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "ferroworks:stone_furnace",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 4
+    },
+    {
+      "tag": "c:plates/bronze",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:boiler",
+      "count": 1
+    }
+  ]
+}

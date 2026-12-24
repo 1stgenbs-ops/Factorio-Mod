@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/splitter"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/splitter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/splitter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/splitter",
+      "y": 270
+    }
+  }
+}

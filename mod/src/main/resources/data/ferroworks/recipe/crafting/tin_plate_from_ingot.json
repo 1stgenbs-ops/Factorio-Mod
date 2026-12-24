@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:ingots/tin",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:tin_plate",
+      "count": 1
+    }
+  ]
+}

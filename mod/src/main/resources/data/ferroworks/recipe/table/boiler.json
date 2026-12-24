@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LIL",
+    "IFI"
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/bronze"
+    },
+    "I": {
+      "item": "ferroworks:pipe"
+    },
+    "F": {
+      "item": "ferroworks:stone_furnace"
+    }
+  },
+  "result": {
+    "id": "ferroworks:boiler",
+    "count": 1
+  }
+}

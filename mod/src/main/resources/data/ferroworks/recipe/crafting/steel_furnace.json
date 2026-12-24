@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 3,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 6
+    },
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:steel_furnace",
+      "count": 1
+    }
+  ]
+}

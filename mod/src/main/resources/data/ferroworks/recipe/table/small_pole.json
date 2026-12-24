@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WSW",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "W": {
+      "tag": "c:wires/copper"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "ferroworks:small_pole",
+    "count": 2
+  }
+}

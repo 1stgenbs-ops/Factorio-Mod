@@ -32,9 +32,9 @@ public final class Drill extends Machine {
         this.f = f;
     }
 
-    /** Where the ore comes out: in front of the middle of the machine. */
+    /** Where the ore comes out: in front of the machine. */
     public long outputPos() {
-        return Pos.step(cell((proto.w() - 1) / 2, 0, 0), dir);
+        return Pos.step(pos, dir);
     }
 
     @Override
@@ -45,11 +45,11 @@ public final class Drill extends Machine {
 
     private void survey(Factory f) {
         int b = proto.reach();
-        long[] found = new long[(sizeX() + 2 * b) * (sizeZ() + 2 * b) * DEPTH];
+        long[] found = new long[(1 + 2 * b) * (1 + 2 * b) * DEPTH];
         int n = 0;
         for (int y = -1; y >= -DEPTH; y--) {
-            for (int z = -b; z < sizeZ() + b; z++) {
-                for (int x = -b; x < sizeX() + b; x++) {
+            for (int z = -b; z <= b; z++) {
+                for (int x = -b; x <= b; x++) {
                     long p = Pos.add(pos, x, y, z);
                     if (f.deposits.amount(p) > 0) found[n++] = p;
                 }

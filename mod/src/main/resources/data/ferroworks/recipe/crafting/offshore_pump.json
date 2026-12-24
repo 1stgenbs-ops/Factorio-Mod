@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 3
+    },
+    {
+      "tag": "c:plates/bronze",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:offshore_pump",
+      "count": 1
+    }
+  ]
+}

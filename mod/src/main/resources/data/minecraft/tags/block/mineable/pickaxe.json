@@ -1,0 +1,32 @@
+{
+  "values": [
+    "ferroworks:transport_belt",
+    "ferroworks:fast_transport_belt",
+    "ferroworks:underground_belt",
+    "ferroworks:fast_underground_belt",
+    "ferroworks:splitter",
+    "ferroworks:fast_splitter",
+    "ferroworks:burner_inserter",
+    "ferroworks:inserter",
+    "ferroworks:long_inserter",
+    "ferroworks:fast_inserter",
+    "ferroworks:iron_chest",
+    "ferroworks:burner_drill",
+    "ferroworks:electric_drill",
+    "ferroworks:stone_furnace",
+    "ferroworks:steel_furnace",
+    "ferroworks:alloy_kiln",
+    "ferroworks:assembler",
+    "ferroworks:offshore_pump",
+    "ferroworks:pipe",
+    "ferroworks:boiler",
+    "ferroworks:steam_engine",
+    "ferroworks:small_pole",
+    "ferroworks:medium_pole",
+    "ferroworks:iron_deposit",
+    "ferroworks:copper_deposit",
+    "ferroworks:coal_deposit",
+    "ferroworks:stone_deposit",
+    "ferroworks:tin_deposit"
+  ]
+}

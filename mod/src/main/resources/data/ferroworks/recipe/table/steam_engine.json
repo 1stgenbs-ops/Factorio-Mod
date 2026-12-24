@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LGL",
+    "GIG",
+    "LGL"
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/bronze"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "I": {
+      "item": "ferroworks:pipe"
+    }
+  },
+  "result": {
+    "id": "ferroworks:steam_engine",
+    "count": 1
+  }
+}

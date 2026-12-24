@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "PBP",
+    "B B"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "B": {
+      "item": "ferroworks:transport_belt"
+    }
+  },
+  "result": {
+    "id": "ferroworks:underground_belt",
+    "count": 2
+  }
+}

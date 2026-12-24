@@ -7,7 +7,6 @@ import ferroworks.core.node.Inserter;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
-import ferroworks.mod.block.PartBlock;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.worldgen.DepositFeature;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -58,7 +57,10 @@ public final class Content {
     public static final Map<DeferredBlock<DepositBlock>, Supplier<Item>> DEPOSITS = new LinkedHashMap<>();
     private static final List<DeferredItem<?>> TAB = new ArrayList<>();
 
+    private static final DeferredItem<Item> RAW_TIN = ITEMS.registerSimpleItem("raw_tin");
+
     static {
+        TAB.add(RAW_TIN);
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
         machine(Proto.belt("transport_belt", 24));
         machine(Proto.belt("fast_transport_belt", 48));
@@ -72,29 +74,28 @@ public final class Content {
         machine(Proto.inserter("fast_inserter", swing(40), 1, 46_200, 500, false));
         machine(Proto.chest("wooden_chest", 16));
         machine(Proto.chest("iron_chest", 32));
-        machine(Proto.drill("burner_drill", 2, 2, 250, 0, 150_000, true, 12_000));
-        machine(Proto.drill("electric_drill", 3, 3, 500, 1, 90_000, false, 10_000));
-        machine(Proto.furnace("stone_furnace", 2, 2, 1000, 90_000, true, 2_000));
-        machine(Proto.furnace("steel_furnace", 2, 2, 2000, 90_000, true, 4_000));
-        machine(Proto.crafter("assembler", 3, 3, 500, 75_000, "crafting", 4_000));
-        machine(Proto.fluid("offshore_pump", Kind.PUMP, 1, 2, 1, 0, false, 0));
-        machine(Proto.fluid("pipe", Kind.PIPE, 1, 1, 1, 0, false, 0));
-        machine(Proto.fluid("boiler", Kind.BOILER, 3, 2, 2, 1_800_000, true, 30_000));
-        machine(Proto.fluid("steam_engine", Kind.ENGINE, 3, 5, 3, 900_000, false, 0));
+        machine(Proto.drill("burner_drill", 250, 1, 150_000, true, 12_000));
+        machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000));
+        machine(Proto.furnace("stone_furnace", 1000, 90_000, true, 2_000));
+        machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000));
+        machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000));
+        machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000));
+        machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0));
+        machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0));
+        machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000));
+        machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0));
         // Wire reach is in quarter blocks.
-        machine(Proto.pole("small_pole", 1, 3, 30, 5));
-        machine(Proto.pole("medium_pole", 1, 4, 36, 7));
+        machine(Proto.pole("small_pole", 30, 5));
+        machine(Proto.pole("medium_pole", 36, 7));
         deposit("iron_deposit", () -> Items.RAW_IRON, MapColor.COLOR_LIGHT_BLUE);
         deposit("copper_deposit", () -> Items.RAW_COPPER, MapColor.COLOR_ORANGE);
         deposit("coal_deposit", () -> Items.COAL, MapColor.COLOR_BLACK);
         deposit("stone_deposit", () -> Items.COBBLESTONE, MapColor.SAND);
-        for (String name : List.of("iron_plate", "copper_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit")) {
+        deposit("tin_deposit", () -> RAW_TIN.get(), MapColor.COLOR_LIGHT_GRAY);
+        for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit")) {
             TAB.add(ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(99)));
         }
     }
-
-    /** Covers the cells of a large machine that its controller block does not stand in. */
-    public static final DeferredBlock<PartBlock> PART = BLOCKS.register("part", () -> new PartBlock(machineProperties().noLootTable()));
 
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
     public static final Supplier<RecipeType<MachineRecipe>> RECIPE_TYPE = RECIPE_TYPES.register("machine", () -> RecipeType.simple(Ferroworks.id("machine")));

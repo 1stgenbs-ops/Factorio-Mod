@@ -1,0 +1,653 @@
+#!/usr/bin/env python3
+"""Writes all textures, models, translations, recipes, tags and loot tables of the mod.
+
+Run it from the root of the repository after changing it: python3 tools/assets.py
+Every picture is drawn here from scratch. Needs Pillow.
+"""
+import gzip
+import json
+import math
+import random
+import shutil
+import struct
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ID = "ferroworks"
+ROOT = Path(__file__).resolve().parent.parent / "mod/src/main/resources"
+ASSETS, DATA = ROOT / "assets" / ID, ROOT / "data"
+
+MACHINES = {
+    "transport_belt": "Transport Belt", "fast_transport_belt": "Fast Transport Belt",
+    "underground_belt": "Underground Belt", "fast_underground_belt": "Fast Underground Belt",
+    "splitter": "Splitter", "fast_splitter": "Fast Splitter",
+    "burner_inserter": "Burner Inserter", "inserter": "Inserter", "long_inserter": "Long-Handed Inserter",
+    "fast_inserter": "Fast Inserter", "wooden_chest": "Wooden Storage Chest", "iron_chest": "Iron Storage Chest",
+    "burner_drill": "Burner Drill", "electric_drill": "Electric Drill", "stone_furnace": "Stone Furnace",
+    "steel_furnace": "Steel Furnace", "alloy_kiln": "Alloy Kiln", "assembler": "Assembler",
+    "offshore_pump": "Offshore Pump", "pipe": "Pipe", "boiler": "Boiler", "steam_engine": "Steam Engine",
+    "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole",
+}
+DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin"}
+ITEMS = {
+    "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
+    "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
+    "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
+}
+METAL = {"iron": (176, 182, 188), "copper": (208, 118, 74), "tin": (206, 214, 208), "bronze": (190, 138, 62),
+         "steel": (112, 122, 136), "coal": (38, 38, 42), "stone": (196, 178, 140)}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def save(img, name):
+    path = ASSETS / "textures" / f"{name}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path)
+
+
+# ---- Drawing ----
+
+def shade(c, f):
+    return tuple(max(0, min(255, round(v * f))) for v in c[:3])
+
+
+def noise(size, color, spread, seed):
+    rng = random.Random(seed)
+    img = Image.new("RGBA", (size, size))
+    for y in range(size):
+        for x in range(size):
+            img.putpixel((x, y), shade(color, 1 + rng.uniform(-spread, spread)) + (255,))
+    return img
+
+
+def panel(color, seed, spread=0.04):
+    """A metal plate with a lit edge, a dark edge and four rivets."""
+    img = noise(16, color, spread, seed)
+    d = ImageDraw.Draw(img)
+    d.line([(0, 0), (15, 0)], shade(color, 1.25))
+    d.line([(0, 0), (0, 15)], shade(color, 1.15))
+    d.line([(0, 15), (15, 15)], shade(color, 0.6))
+    d.line([(15, 0), (15, 15)], shade(color, 0.7))
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        d.point((x, y), shade(color, 0.55))
+    return img
+
+
+def bricks(color, seed):
+    img = noise(16, color, 0.08, seed)
+    d = ImageDraw.Draw(img)
+    for row in range(4):
+        y = row * 4 + 3
+        d.line([(0, y), (15, y)], shade(color, 0.6))
+        for x in range(3 + (row % 2) * 4, 16, 8):
+            d.line([(x, y - 3), (x, y)], shade(color, 0.6))
+    return img
+
+
+def fire(img, box, lit):
+    d = ImageDraw.Draw(img)
+    d.rectangle(box, (28, 24, 24))
+    if lit:
+        x0, y0, x1, y1 = box
+        for x in range(x0 + 1, x1):
+            h = 1 + (x * 7 + 3) % max(2, y1 - y0 - 1)
+            d.line([(x, y1 - h), (x, y1 - 1)], (240, 120, 30))
+            d.point((x, y1 - 1), (255, 214, 90))
+    return img
+
+
+def lamp(img, x, y, lit):
+    ImageDraw.Draw(img).rectangle((x, y, x + 1, y + 1), (110, 230, 90) if lit else (70, 40, 36))
+    return img
+
+
+# ---- Belts ----
+
+BELT = 32  # texels per block, twice the usual, so that the pattern can move in small steps
+
+
+def belt_color(phase, across, mark):
+    """Colour of the belt surface, by the distance along it and from -1 to 1 across it."""
+    v = (phase - abs(across) * 5) % 16
+    base = (72, 72, 76) if int(phase) % 4 else (62, 62, 66)
+    if v < 3 and abs(across) < 0.62:
+        return mark
+    return base
+
+
+def belt_strip(kind, step, mark):
+    frames = 32 // math.gcd(32, step) if step else 1
+    img = Image.new("RGBA", (BELT, BELT * frames))
+    for f in range(frames):
+        for y in range(BELT):
+            for x in range(BELT):
+                px, py = x + 0.5, y + 0.5
+                if kind == "straight":
+                    along, across = BELT - py, (px - 16) / 16
+                else:
+                    # Items come from the right and leave at the top, around the top right corner.
+                    dx, dy = BELT - px, py
+                    r = math.hypot(dx, dy)
+                    along = BELT - math.degrees(math.atan2(dy, dx)) / 90 * BELT
+                    across = (16 - r) / 16
+                    if abs(across) > 1:
+                        img.putpixel((x, y + f * BELT), (0, 0, 0, 0))
+                        continue
+                c = belt_color((f * step - along) % 32, across, mark)
+                if abs(across) > 0.88:
+                    c = (150, 150, 156)
+                img.putpixel((x, y + f * BELT), c + (255,))
+    return img
+
+
+def mirror(img):
+    return img.transpose(Image.FLIP_LEFT_RIGHT)
+
+
+def belt_textures(prefix, step, mark):
+    for kind in ("straight", "right", "left"):
+        img = belt_strip("right" if kind == "left" else kind, step, mark)
+        if kind == "left":
+            img = mirror(img)
+        name = f"block/{prefix}_{kind}"
+        save(img, name)
+        write(ASSETS / "textures" / f"{name}.png.mcmeta", {"animation": {"frametime": 1}})
+
+
+# ---- Models ----
+
+def box(a, b, tex, faces=None, **extra):
+    """One cuboid. tex is a texture key or a dict from face to key."""
+    f = {}
+    for side in faces or ("north", "south", "east", "west", "up", "down"):
+        key = tex if isinstance(tex, str) else tex.get(side, tex["*"])
+        x0, y0, z0, x1, y1, z1 = *a, *b
+        uv = {"up": (x0, z0, x1, z1), "down": (x0, 16 - z1, x1, 16 - z0),
+              "north": (16 - x1, 16 - y1, 16 - x0, 16 - y0), "south": (x0, 16 - y1, x1, 16 - y0),
+              "west": (z0, 16 - y1, z1, 16 - y0), "east": (16 - z1, 16 - y1, 16 - z0, 16 - y0)}[side]
+        # Models may reach out of their block, textures may not.
+        u0, v0, u1, v1 = uv
+        su, sv = math.floor(u0 / 16) * 16, math.floor(v0 / 16) * 16
+        u0, u1, v0, v1 = u0 - su, u1 - su, v0 - sv, v1 - sv
+        if u1 > 16:
+            u0, u1 = 0, 16
+        if v1 > 16:
+            v0, v1 = 0, 16
+        f[side] = {"texture": f"#{key}", "uv": [u0, v0, u1, v1]}
+    return {"from": list(a), "to": list(b), "faces": f, **extra}
+
+
+def model(name, textures, elements, **extra):
+    write(ASSETS / "models" / f"{name}.json", {
+        "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+        "textures": {k: f"{ID}:block/{v}" for k, v in textures.items()} | {"particle": f"{ID}:block/{next(iter(textures.values()))}"},
+        "elements": elements, **extra})
+
+
+TURN = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+
+def ref(name, y=0, **more):
+    return {"model": f"{ID}:block/{name}"} | ({"y": y} if y else {}) | more
+
+
+def variants(name, table):
+    """table maps extra properties, such as 'active=true', to a model name."""
+    write(ASSETS / "blockstates" / f"{name}.json", {"variants": {
+        ",".join(filter(None, [f"facing={side}", props])): ref(m, y) for props, m in table.items() for side, y in TURN.items()}})
+
+
+def item_model(name, parent=None, **extra):
+    if parent:
+        write(ASSETS / "models/item" / f"{name}.json", {"parent": f"{ID}:block/{parent}", **extra})
+    else:
+        write(ASSETS / "models/item" / f"{name}.json",
+              {"parent": "minecraft:item/generated", "textures": {"layer0": f"{ID}:item/{name}"}})
+
+
+def belts():
+    save(noise(16, (92, 92, 98), 0.05, 1), "block/belt_side")
+    for pre, name, step, mark, paint in (("", "", 3, (232, 184, 50), (214, 168, 44)), ("fast_", "fast_", 6, (222, 70, 54), (196, 58, 46))):
+        belt_textures(f"{pre}belt", step, mark)
+        save(panel(paint, 2), f"block/{pre}belt_hood")
+        belt, side = f"{pre}belt_straight", "belt_side"
+        faces = {"top": belt, "side": side}
+        model(f"block/{pre}transport_belt", faces, [box((0, 0, 0), (16, 3, 16), {"up": "top", "*": "side"})])
+        for k in ("left", "right"):
+            model(f"block/{pre}transport_belt_{k}", {"top": f"{pre}belt_{k}", "side": side},
+                  [box((0, 0, 0), (16, 3, 16), {"up": "top", "*": "side"}, ("up", "down")),
+                   box((0, 0, 0), (16, 2.9, 16), "side")])
+        for k, angle in (("up", 45), ("down", -45)):
+            slope = {"rotation": {"origin": [8, 11, 8], "axis": "x", "angle": angle, "rescale": True}}
+            plane = box((0, 11, 0), (16, 11, 16), {"up": "top", "*": "side"}, ("up", "down"), **slope)
+            model(f"block/{pre}transport_belt_{k}", faces, [plane])
+        variants(f"{pre}transport_belt", {"shape=straight": f"{pre}transport_belt", **{
+            f"shape={k}": f"{pre}transport_belt_{k}" for k in ("left", "right", "up", "down")}})
+        item_model(f"{pre}transport_belt", f"{pre}transport_belt")
+
+        hood = {"top": belt, "side": side, "hood": f"{pre}belt_hood"}
+        entry = [box((0, 0, 7), (16, 3, 16), {"up": "top", "*": "side"}), box((0, 0, 0), (16, 8, 7), "hood"),
+                 box((0, 3, 7), (1.5, 8, 11), "hood"), box((14.5, 3, 7), (16, 8, 11), "hood")]
+        exit_ = [box((0, 0, 0), (16, 3, 9), {"up": "top", "*": "side"}), box((0, 0, 9), (16, 8, 16), "hood"),
+                 box((0, 3, 5), (1.5, 8, 9), "hood"), box((14.5, 3, 5), (16, 8, 9), "hood")]
+        model(f"block/{pre}underground_belt", hood, entry)
+        model(f"block/{pre}underground_belt_exit", hood, exit_)
+        variants(f"{pre}underground_belt", {"exit=false": f"{pre}underground_belt", "exit=true": f"{pre}underground_belt_exit"})
+        item_model(f"{pre}underground_belt", f"{pre}underground_belt")
+
+        split = [box((0, 0, 0), (16, 3, 16), {"up": "top", "*": "side"}), box((0, 5.5, 5), (16, 8, 11), "hood"),
+                 box((0, 3, 5), (1, 5.5, 11), "hood"), box((15, 3, 5), (16, 5.5, 11), "hood")]
+        model(f"block/{pre}splitter", hood, split)
+        variants(f"{pre}splitter", {"": f"{pre}splitter"})
+        item_model(f"{pre}splitter", f"{pre}splitter")
+
+
+def inserters():
+    save(noise(16, (150, 150, 158), 0.06, 3), "block/arm")
+    save(noise(16, (52, 44, 40), 0.1, 4), "block/wire")
+    colors = {"burner_inserter": (112, 104, 98), "inserter": (222, 176, 56), "long_inserter": (206, 72, 54), "fast_inserter": (70, 122, 200)}
+    for name, c in colors.items():
+        save(panel(c, 5), f"block/{name}")
+        base = [box((2, 0, 2), (14, 4, 14), "base"), box((6, 4, 6), (10, 7.5, 10), "arm")]
+        model(f"block/{name}", {"base": name, "arm": "arm"}, base)
+        variants(name, {"": name})
+        arm = [box((7, 7, -2), (9, 12, 8), "arm"), box((6.5, 5, -4), (9.5, 11, -2), "arm")]
+        model(f"block/{name}_item", {"base": name, "arm": "arm"}, base + arm)
+        item_model(name, f"{name}_item")
+
+
+def chests():
+    for name, c, lines in (("wooden_chest", (156, 112, 64), True), ("iron_chest", METAL["iron"], False)):
+        side = noise(16, c, 0.06, 6)
+        d = ImageDraw.Draw(side)
+        if lines:
+            for y in (5, 9, 13):
+                d.line([(0, y), (15, y)], shade(c, 0.7))
+        d.rectangle((1, 2, 14, 15), outline=shade(c, 0.55))
+        d.rectangle((7, 6, 8, 9), (70, 66, 60))
+        save(side, f"block/{name}_side")
+        top = noise(16, c, 0.06, 7)
+        ImageDraw.Draw(top).rectangle((1, 1, 14, 14), outline=shade(c, 0.55))
+        save(top, f"block/{name}_top")
+        model(f"block/{name}", {"side": f"{name}_side", "top": f"{name}_top"},
+              [box((1, 0, 1), (15, 14, 15), {"up": "top", "down": "top", "*": "side"})])
+        variants(name, {"": name})
+        item_model(name, name)
+
+
+def cube(name, side, top, front, front_on, back=None):
+    save(side, f"block/{name}_side")
+    save(top, f"block/{name}_top")
+    save(back or side, f"block/{name}_back")
+    for suffix, img in (("", front), ("_on", front_on)):
+        save(img, f"block/{name}_front{suffix}")
+        tex = {"front": f"{name}_front{suffix}", "side": f"{name}_side", "top": f"{name}_top", "back": f"{name}_back"}
+        model(f"block/{name}{suffix}", tex,
+              [box((0, 0, 0), (16, 16, 16), {"north": "front", "south": "back", "up": "top", "down": "side", "*": "side"})])
+    variants(name, {"active=false": name, "active=true": f"{name}_on"})
+    item_model(name, name)
+
+
+def machines():
+    grey, dark = (140, 134, 126), (96, 100, 108)
+
+    def furnace(name, wall):
+        def front(lit):
+            img = wall(9)
+            fire(img, (4, 8, 11, 13), lit)
+            ImageDraw.Draw(img).line([(3, 7), (12, 7)], (60, 56, 54))
+            return img
+        top = wall(10)
+        ImageDraw.Draw(top).rectangle((5, 5, 10, 10), (40, 36, 36), (74, 68, 64))
+        cube(name, wall(8), top, front(False), front(True))
+
+    furnace("stone_furnace", lambda s: bricks(grey, s))
+    furnace("steel_furnace", lambda s: panel(METAL["steel"], s))
+
+    def kiln(lit):
+        img = bricks((170, 96, 66), 12)
+        d = ImageDraw.Draw(img)
+        for x in (3, 9):  # two crucibles
+            d.rectangle((x, 3, x + 3, 6), (64, 52, 48))
+            d.line([(x + 1, 4), (x + 2, 4)], (250, 170, 60) if lit else (120, 100, 90))
+        return fire(img, (4, 9, 11, 13), lit)
+
+    top = bricks((170, 96, 66), 13)
+    for x in (3, 9):
+        ImageDraw.Draw(top).rectangle((x, 6, x + 3, 9), (50, 40, 38), (92, 72, 60))
+    cube("alloy_kiln", bricks((170, 96, 66), 11), top, kiln(False), kiln(True))
+
+    def gear_face(color, lit, seed):
+        img = panel(color, seed)
+        draw_gear(ImageDraw.Draw(img), 8, 8, 5, 3.6, 1.6, (196, 196, 200), color)
+        return lamp(img, 12, 3, lit)
+
+    a = (96, 120, 150)
+    top = panel(a, 15)
+    ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a, 0.5), shade(a, 1.2))
+    cube("assembler", panel(a, 14), top, gear_face(a, False, 16), gear_face(a, True, 16))
+
+    def drill(color, burner, lit):
+        img = panel(color, 18)
+        d = ImageDraw.Draw(img)
+        d.rectangle((5, 9, 10, 15), (36, 34, 34), shade(color, 0.6))  # the chute
+        if burner:
+            fire(img, (5, 3, 10, 6), lit)
+        else:
+            d.line([(4, 5), (11, 5)], (232, 190, 60))
+            lamp(img, 7, 2, lit)
+        return img
+
+    for name, c, burner in (("burner_drill", (130, 108, 88), True), ("electric_drill", (188, 150, 58), False)):
+        top = panel(c, 20)
+        draw_gear(ImageDraw.Draw(top), 8, 8, 6, 4.5, 2, (90, 90, 96), shade(c, 0.6))
+        cube(name, panel(c, 19), top, drill(c, burner, False), drill(c, burner, True))
+
+    b = METAL["bronze"]
+
+    def boiler(lit):
+        return fire(panel(b, 21), (3, 7, 12, 13), lit)
+
+    def port(img, inner):
+        d = ImageDraw.Draw(img)
+        d.ellipse((4, 4, 11, 11), (92, 94, 100), (60, 60, 66))
+        d.ellipse((6, 6, 9, 9), inner)
+        return img
+
+    cube("boiler", port(panel(b, 22), (52, 96, 190)), port(panel(b, 23), (226, 226, 230)), boiler(False), boiler(True))
+
+    def wheel(lit):
+        img = panel(dark, 24)
+        d = ImageDraw.Draw(img)
+        d.ellipse((2, 2, 13, 13), None, b, 2)
+        for i in range(3):
+            t = math.pi * i / 3 + (0.5 if lit else 0)
+            d.line([(8 - 5 * math.cos(t), 8 - 5 * math.sin(t)), (8 + 5 * math.cos(t), 8 + 5 * math.sin(t))], shade(b, 0.8))
+        return lamp(img, 7, 7, lit)
+
+    s = port(panel(dark, 25), (226, 226, 230))
+    cube("steam_engine", s, s, wheel(False), wheel(True))
+
+    c = (84, 124, 130)
+    save(panel(c, 26), "block/offshore_pump")
+    save(port(panel(c, 27), (52, 96, 190)), "block/offshore_pump_port")
+    model("block/offshore_pump", {"side": "offshore_pump_port", "body": "offshore_pump", "pipe": "pipe"}, [
+        box((2, 0, 2), (14, 8, 14), "body"), box((5, 5, 0), (11, 11, 16), {"north": "side", "south": "side", "*": "pipe"}),
+        box((0, 5, 5), (16, 11, 11), {"east": "side", "west": "side", "*": "pipe"}), box((5, 8, 5), (11, 16, 11), {"up": "side", "*": "pipe"})])
+    variants("offshore_pump", {"": "offshore_pump"})
+    item_model("offshore_pump", "offshore_pump")
+
+
+def pipes():
+    img = noise(16, (128, 130, 136), 0.05, 28)
+    d = ImageDraw.Draw(img)
+    d.line([(0, 5), (15, 5)], (166, 168, 174))
+    d.line([(0, 10), (15, 10)], (86, 88, 94))
+    save(img, "block/pipe")
+    core = box((5, 5, 5), (11, 11, 11), "pipe")
+    model("block/pipe", {"pipe": "pipe"}, [core])
+    model("block/pipe_arm", {"pipe": "pipe"}, [box((5, 5, 0), (11, 11, 5), "pipe"), box((4.5, 4.5, 0), (11.5, 11.5, 1.5), "pipe")])
+    parts = [{"apply": ref("pipe")}]
+    for side, (x, y) in {"north": (0, 0), "east": (0, 90), "south": (0, 180), "west": (0, 270), "up": (270, 0), "down": (90, 0)}.items():
+        parts.append({"when": {side: "true"}, "apply": ref("pipe_arm", y, **({"x": x} if x else {}))})
+    write(ASSETS / "blockstates/pipe.json", {"multipart": parts})
+    model("block/pipe_item", {"pipe": "pipe"}, [box((5, 5, 0), (11, 11, 16), "pipe")])
+    item_model("pipe", "pipe_item")
+
+
+def poles():
+    for name, c, arm in (("small_pole", (134, 96, 58), 5), ("medium_pole", (134, 140, 150), 7)):
+        save(noise(16, c, 0.07, 29), f"block/{name}")
+        model(f"block/{name}", {"pole": name, "tip": "arm"}, [
+            box((7, 0, 7), (9, 16, 9), "pole"), box((8 - arm, 12, 7.2), (8 + arm, 13.5, 8.8), "pole"),
+            box((8 - arm, 13.5, 7.5), (9 - arm, 15, 8.5), "tip"), box((7 + arm, 13.5, 7.5), (8 + arm, 15, 8.5), "tip")])
+        variants(name, {"": name})
+        item_model(name, name)
+
+
+def deposits():
+    for i, (kind, _) in enumerate(DEPOSITS.items()):
+        img = noise(16, (124, 122, 118) if kind != "stone" else (150, 140, 120), 0.07, 30 + i)
+        rng, d, c = random.Random(40 + i), ImageDraw.Draw(img), METAL[kind] if kind != "iron" else (120, 150, 178)
+        for _ in range(9):
+            x, y = rng.randrange(0, 14), rng.randrange(0, 14)
+            d.rectangle((x, y, x + 2, y + 1), shade(c, 0.85))
+            d.point((x, y), shade(c, 1.25))
+            d.point((x + 1, y + 2), shade(c, 0.65))
+        name = f"{kind}_deposit"
+        save(img, f"block/{name}")
+        write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}})
+        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
+        item_model(name, name)
+
+
+# ---- Items ----
+
+def draw_gear(d, cx, cy, outer, inner, hole, color, back):
+    for i in range(8):
+        t = math.pi * i / 4
+        x, y = cx - 0.5 + outer * math.cos(t), cy - 0.5 + outer * math.sin(t)
+        d.rectangle((round(x) - 1, round(y) - 1, round(x), round(y)), shade(color, 0.85))
+    d.ellipse((cx - inner - 0.5, cy - inner - 0.5, cx + inner - 0.5, cy + inner - 0.5), color, shade(color, 0.7))
+    d.ellipse((cx - hole - 0.5, cy - hole - 0.5, cx + hole - 0.5, cy + hole - 0.5), back, shade(color, 0.6))
+
+
+def items():
+    def blank():
+        img = Image.new("RGBA", (16, 16))
+        return img, ImageDraw.Draw(img)
+
+    for metal in ("iron", "copper", "tin", "bronze", "steel"):
+        img, d = blank()
+        c = METAL[metal]
+        d.polygon([(1, 9), (9, 3), (14, 6), (6, 12)], c, shade(c, 0.6))
+        d.line([(2, 9), (9, 4)], shade(c, 1.3))
+        d.line([(1, 10), (6, 13), (14, 7)], shade(c, 0.5))
+        d.line([(5, 9), (9, 6)], shade(c, 1.15))
+        save(img, f"item/{metal}_plate")
+    img, d = blank()
+    c = METAL["tin"]
+    d.polygon([(3, 6), (7, 3), (12, 5), (13, 10), (8, 13), (3, 11)], shade(c, 0.85), shade(c, 0.5))
+    for x, y in ((6, 5), (9, 7), (5, 9), (10, 10)):
+        d.rectangle((x, y, x + 1, y), shade(c, 1.2))
+    save(img, "item/raw_tin")
+    img, d = blank()
+    c = (178, 160, 130)
+    for x, y in ((2, 9), (8, 9), (5, 5)):
+        d.rectangle((x, y, x + 5, y + 3), c, shade(c, 0.6))
+        d.line([(x + 1, y), (x + 4, y)], shade(c, 1.2))
+    save(img, "item/stone_brick")
+    img, d = blank()
+    draw_gear(d, 8, 8, 6, 5, 2, METAL["iron"], (0, 0, 0, 0))
+    save(img, "item/iron_gear")
+    img, d = blank()
+    c = METAL["iron"]
+    for o in (0, 4):
+        d.line([(2 + o, 12), (10 + o, 3)], c, 2)
+        d.line([(2 + o, 13), (10 + o, 4)], shade(c, 0.6))
+    save(img, "item/iron_stick")
+    img, d = blank()
+    c = METAL["copper"]
+    for r in (6, 4):
+        d.ellipse((8 - r, 8 - r, 7 + r, 7 + r), None, c if r == 6 else shade(c, 0.8))
+    d.line([(12, 12), (14, 14)], c)
+    save(img, "item/copper_cable")
+    img, d = blank()
+    d.rectangle((2, 3, 13, 12), (62, 142, 66), (36, 88, 42))
+    d.rectangle((6, 6, 9, 9), (44, 44, 50), (24, 24, 28))
+    for x in (4, 11):
+        d.line([(x, 5), (x, 10)], METAL["copper"])
+    d.line([(4, 5), (6, 7)], (214, 190, 80))
+    d.line([(9, 8), (11, 10)], (214, 190, 80))
+    save(img, "item/circuit")
+    for name in ITEMS:
+        item_model(name)
+
+
+def language():
+    t = {"itemGroup.ferroworks": "Ferroworks"}
+    t |= {f"block.{ID}.{k}": v for k, v in MACHINES.items()}
+    t |= {f"block.{ID}.{k}_deposit": f"{k.title()} Deposit" for k in DEPOSITS}
+    t |= {f"item.{ID}.{k}": v for k, v in ITEMS.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "needs_water": "The pump has to stand on water",
+        "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
+        "fluid": "%s: %s of %s", "limit": "Scroll: automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
+    t |= {f"fluid.{ID}.{k}": v for k, v in {"none": "Empty", "water": "Water", "steam": "Steam"}.items()}
+    t |= {f"status.{ID}.{k}": v for k, v in {
+        "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
+        "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
+        "no_resources": "No ore left"}.items()}
+    write(ASSETS / "lang/en_us.json", t)
+
+
+# ---- Data ----
+
+def name(item):
+    return item if ":" in item else f"{ID}:{item}"
+
+
+# Ingredients that other mods may have too are asked for by tag.
+TAGS = {"iron_plate": "plates/iron", "copper_plate": "plates/copper", "tin_plate": "plates/tin", "bronze_plate": "plates/bronze",
+        "steel_plate": "plates/steel", "iron_gear": "gears/iron", "iron_stick": "rods/iron", "copper_cable": "wires/copper",
+        "raw_tin": "raw_materials/tin"}
+VANILLA_TAGS = {"minecraft:raw_iron": "raw_materials/iron", "minecraft:raw_copper": "raw_materials/copper",
+                "minecraft:iron_ingot": "ingots/iron", "minecraft:copper_ingot": "ingots/copper",
+                "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
+
+
+def ingredient(item, count=None):
+    tag = TAGS.get(item) or VANILLA_TAGS.get(item)
+    r = {"tag": f"c:{tag}"} if tag else {"item": name(item)}
+    return r if count is None else r | {"count": count}
+
+
+def machine_recipe(file, category, seconds, ingredients, result, count=1):
+    write(DATA / ID / f"recipe/{category}/{file}.json", {
+        "type": f"{ID}:machine", "category": category, "seconds": seconds,
+        "ingredients": [ingredient(i, n) for i, n in ingredients.items()], "results": [{"item": name(result), "count": count}]})
+
+
+def table_recipe(result, count, rows, **keys):
+    write(DATA / ID / f"recipe/table/{result}.json", {
+        "type": "minecraft:crafting_shaped", "category": "misc", "pattern": rows,
+        "key": {k: ingredient(v) for k, v in keys.items()}, "result": {"id": name(result), "count": count}})
+
+
+def recipes():
+    for ore, plate in (("minecraft:raw_iron", "iron_plate"), ("minecraft:raw_copper", "copper_plate"), ("raw_tin", "tin_plate")):
+        machine_recipe(plate, "smelting", 3.2, {ore: 1}, plate)
+    machine_recipe("stone_brick", "smelting", 3.2, {"minecraft:cobblestone": 2}, "stone_brick")
+    machine_recipe("steel_plate", "smelting", 16, {"iron_plate": 5}, "steel_plate")
+    machine_recipe("bronze_plate", "alloying", 6.4, {"copper_plate": 3, "tin_plate": 1}, "bronze_plate", 4)
+    made = [  # output, count, seconds, ingredients
+        ("iron_gear", 1, 0.5, {"iron_plate": 2}), ("iron_stick", 2, 0.5, {"iron_plate": 1}), ("copper_cable", 2, 0.5, {"copper_plate": 1}),
+        ("circuit", 1, 0.5, {"iron_plate": 1, "copper_cable": 3}), ("pipe", 1, 0.5, {"iron_plate": 1}),
+        ("transport_belt", 2, 0.5, {"iron_plate": 1, "iron_gear": 1}), ("fast_transport_belt", 1, 0.5, {"iron_gear": 5, "transport_belt": 1}),
+        ("underground_belt", 2, 1, {"iron_plate": 10, "transport_belt": 5}), ("fast_underground_belt", 2, 2, {"iron_gear": 40, "underground_belt": 2}),
+        ("splitter", 2, 1, {"circuit": 5, "iron_plate": 5, "transport_belt": 4}),
+        ("fast_splitter", 2, 2, {"splitter": 2, "iron_gear": 10, "circuit": 10}),
+        ("burner_inserter", 1, 0.5, {"iron_plate": 1, "iron_gear": 1}), ("inserter", 1, 0.5, {"circuit": 1, "iron_gear": 1, "iron_plate": 1}),
+        ("long_inserter", 1, 0.5, {"iron_gear": 1, "iron_plate": 1, "inserter": 1}),
+        ("fast_inserter", 1, 0.5, {"circuit": 2, "iron_plate": 2, "inserter": 1}), ("iron_chest", 1, 0.5, {"iron_plate": 8}),
+        ("burner_drill", 1, 2, {"iron_gear": 3, "iron_plate": 3, "stone_furnace": 1}),
+        ("electric_drill", 1, 2, {"circuit": 3, "iron_gear": 5, "iron_plate": 10}),
+        ("steel_furnace", 1, 3, {"steel_plate": 6, "stone_brick": 10}), ("alloy_kiln", 1, 2, {"stone_furnace": 1, "stone_brick": 5, "iron_gear": 3}),
+        ("assembler", 1, 0.5, {"circuit": 3, "iron_gear": 5, "iron_plate": 9}),
+        ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
+        ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),
+        ("offshore_pump", 1, 0.5, {"iron_gear": 1, "pipe": 3, "bronze_plate": 2}),
+        ("medium_pole", 1, 0.5, {"iron_stick": 4, "steel_plate": 2, "copper_plate": 2}),
+    ]
+    for out, n, seconds, parts in made:
+        machine_recipe(out, "crafting", seconds, parts, out, n)
+    # One ingot is worth one plate, in both directions.
+    for metal in ("iron", "copper", "tin", "bronze", "steel"):
+        ingot = f"minecraft:{metal}_ingot" if metal in ("iron", "copper") else f"c:ingots/{metal}"
+        machine_recipe(f"{metal}_plate_from_ingot", "crafting", 0.5, {ingot: 1}, f"{metal}_plate")
+    for metal in ("iron", "copper"):
+        write(DATA / ID / f"recipe/table/{metal}_ingot.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
+              "ingredients": [ingredient(f"{metal}_plate")], "result": {"id": f"minecraft:{metal}_ingot", "count": 1}})
+
+    # What a player can make by hand before the first assembler.
+    p, g, c, w, i = "iron_plate", "iron_gear", "circuit", "copper_cable", "minecraft:cobblestone"
+    table_recipe("stone_furnace", 1, ["SS ", "SSS"], S=i)
+    table_recipe("iron_gear", 1, ["P", "P"], P=p)
+    table_recipe("circuit", 1, ["WWW", " P "], W=w, P=p)
+    table_recipe("pipe", 2, ["P P"], P=p)
+    table_recipe("transport_belt", 2, ["PG"], P=p, G=g)
+    table_recipe("splitter", 2, ["CPC", "BCB", "PGP"], C=c, P=p, B="transport_belt", G=g)
+    table_recipe("underground_belt", 2, ["PPP", "PBP", "B B"], P=p, B="transport_belt")
+    table_recipe("burner_inserter", 1, ["P", "G"], P=p, G=g)
+    table_recipe("inserter", 1, ["P", "G", "C"], P=p, G=g, C=c)
+    table_recipe("long_inserter", 1, ["P", "G", "I"], P=p, G=g, I="inserter")
+    table_recipe("wooden_chest", 1, ["LL", "LL"], L="minecraft:stripped_oak_log")
+    table_recipe("iron_chest", 1, ["PPP", "P P", "PPP"], P=p)
+    table_recipe("burner_drill", 1, ["PGP", "GFG", " P "], P=p, G=g, F="stone_furnace")
+    table_recipe("electric_drill", 1, ["PCP", "GCG", "PGP"], P=p, G=g, C=c)
+    table_recipe("alloy_kiln", 1, ["BGB", "GFG", "BBB"], B="stone_brick", G=g, F="stone_furnace")
+    table_recipe("assembler", 1, ["PCP", "GCG", "PCP"], P=p, G=g, C=c)
+    table_recipe("boiler", 1, ["LIL", "IFI"], L="bronze_plate", I="pipe", F="stone_furnace")
+    table_recipe("steam_engine", 1, ["LGL", "GIG", "LGL"], L="bronze_plate", G=g, I="pipe")
+    table_recipe("offshore_pump", 1, ["LIL", " G "], L="bronze_plate", I="pipe", G=g)
+    table_recipe("small_pole", 2, ["WSW", " S ", " S "], W=w, S="minecraft:stick")
+    for out, n, one in (("iron_stick", 2, p), ("copper_cable", 2, "copper_plate")):
+        write(DATA / ID / f"recipe/table/{out}.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
+              "ingredients": [ingredient(one)], "result": {"id": name(out), "count": n}})
+    # Tin smelts in vanilla furnaces too, so the first bronze needs no special start.
+    write(DATA / ID / "recipe/table/tin_plate.json", {"type": "minecraft:smelting", "category": "misc", "cookingtime": 200,
+          "experience": 0.5, "ingredient": ingredient("raw_tin"), "result": {"id": name("tin_plate")}})
+
+
+def tags_and_loot():
+    for item, tag in TAGS.items():
+        write(DATA / f"c/tags/item/{tag}.json", {"values": [name(item)]})
+        kind = tag.split("/")[0]
+        path = DATA / f"c/tags/item/{kind}.json"
+        values = json.loads(path.read_text())["values"] if path.exists() else []
+        write(path, {"values": values + [f"#c:{tag}"]})
+    blocks = [name(m) for m in MACHINES if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS]
+    write(DATA / "minecraft/tags/block/mineable/pickaxe.json", {"values": blocks})
+    write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest")]})
+    for m in MACHINES:
+        write(DATA / ID / f"loot_table/blocks/{m}.json", {"type": "minecraft:block", "pools": [{
+            "rolls": 1, "entries": [{"type": "minecraft:item", "name": name(m)}],
+            "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+
+
+def worldgen():
+    write(DATA / ID / "worldgen/configured_feature/deposits.json", {"type": f"{ID}:deposits", "config": {}})
+    write(DATA / ID / "worldgen/placed_feature/deposits.json", {"feature": f"{ID}:deposits", "placement": []})
+    write(DATA / ID / "neoforge/biome_modifier/deposits.json", {
+        "type": "neoforge:add_features", "biomes": "#minecraft:is_overworld", "features": f"{ID}:deposits", "step": "underground_ores"})
+
+
+def test_room():
+    """An empty room for the game tests, as an NBT structure."""
+    def text(v):
+        b = v.encode()
+        return struct.pack(">H", len(b)) + b
+
+    def ints(name, values):
+        return b"\x09" + text(name) + b"\x03" + struct.pack(">i", len(values)) + b"".join(struct.pack(">i", v) for v in values)
+
+    air = b"\x08" + text("Name") + text("minecraft:air") + b"\x00"
+    body = (b"\x0a" + text("") + b"\x03" + text("DataVersion") + struct.pack(">i", 3955) + ints("size", [10, 6, 6])
+            + b"\x09" + text("palette") + b"\x0a" + struct.pack(">i", 1) + air
+            + b"\x09" + text("blocks") + b"\x0a" + struct.pack(">i", 0) + b"\x09" + text("entities") + b"\x0a" + struct.pack(">i", 0) + b"\x00")
+    path = DATA / ID / "structure/empty.nbt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(body, mtime=0))
+
+
+if __name__ == "__main__":
+    for d in (ASSETS, DATA):
+        shutil.rmtree(d, ignore_errors=True)
+    for step in (belts, inserters, chests, machines, pipes, poles, deposits, items, language, recipes, tags_and_loot, worldgen, test_room):
+        step()
+    print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

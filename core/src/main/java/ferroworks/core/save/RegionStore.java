@@ -256,7 +256,7 @@ public class RegionStore {
             byte[] state = new byte[in.readInt()];
             in.readFully(state);
             Proto proto = f.catalog.protos.get(name);
-            if (proto == null || !f.fits(proto, pos, dir)) {
+            if (proto == null || f.at(pos) != null) {
                 problems.add("skipped " + name + " at " + Pos.str(pos));
                 continue;
             }

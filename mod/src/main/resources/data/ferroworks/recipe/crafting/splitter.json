@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:transport_belt",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:splitter",
+      "count": 2
+    }
+  ]
+}

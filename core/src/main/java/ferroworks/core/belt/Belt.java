@@ -17,8 +17,10 @@ public final class Belt {
     public final int speed;
     /** Most blocks between an underground entry and its exit. */
     public final int gap;
-    /** Set on the two halves of a splitter. */
-    public Splitter splitter;
+    /** Set while this is one half of a working splitter. A splitter block on its own is a plain belt. */
+    Splitter splitter;
+    /** For the left half of a splitter: a bit per lane, set when the right output is next. */
+    public int turn;
 
     Belt out;
     /** On a client: the server ends a line at this belt. */

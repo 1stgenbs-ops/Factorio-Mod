@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BGB",
+    "GFG",
+    "BBB"
+  ],
+  "key": {
+    "B": {
+      "item": "ferroworks:stone_brick"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "F": {
+      "item": "ferroworks:stone_furnace"
+    }
+  },
+  "result": {
+    "id": "ferroworks:alloy_kiln",
+    "count": 1
+  }
+}

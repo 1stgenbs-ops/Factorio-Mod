@@ -1,6 +1,5 @@
 package ferroworks.core;
 
-import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Belts;
 import ferroworks.core.fluid.Boiler;
 import ferroworks.core.fluid.Engine;
@@ -83,7 +82,7 @@ public final class Factory {
 
     // ---- Looking things up ----
 
-    /** The node that covers a cell, or null. */
+    /** The node in a cell, or null. */
     public Node at(long pos) {
         return cells.get(pos);
     }
@@ -108,18 +107,6 @@ public final class Factory {
 
     // ---- Editing ----
 
-    /** True when nothing is in the way of this machine. {@code pos} is its lowest corner. */
-    public boolean fits(Proto proto, long pos, Dir dir) {
-        boolean turned = dir == Dir.EAST || dir == Dir.WEST;
-        int sx = turned ? proto.d() : proto.w(), sz = turned ? proto.w() : proto.d();
-        for (int y = 0; y < proto.h(); y++) {
-            for (int z = 0; z < sz; z++) {
-                for (int x = 0; x < sx; x++) if (cells.containsKey(Pos.add(pos, x, y, z))) return false;
-            }
-        }
-        return true;
-    }
-
     public Node place(String proto, long pos, Dir dir) {
         return place(proto, pos, dir, false);
     }
@@ -128,7 +115,7 @@ public final class Factory {
     public Node place(String proto, long pos, Dir dir, boolean exit) {
         Proto p = catalog.protos.get(proto);
         if (p == null) throw new IllegalArgumentException("unknown machine " + proto);
-        if (!fits(p, pos, dir)) throw new IllegalStateException(Pos.str(pos) + " is taken");
+        if (cells.containsKey(pos)) throw new IllegalStateException(Pos.str(pos) + " is taken");
         Node n = create(nextId++, p, pos, dir, exit);
         add(n);
         return n;
@@ -151,13 +138,11 @@ public final class Factory {
     }
 
     public void add(Node n) {
-        eachCell(n, c -> cells.put(c, n));
+        cells.put(n.pos, n);
         byId.put(n.id, n);
         nodes.add(n);
         switch (n) {
-            case BeltNode b -> {
-                for (Belt belt : b.belts) belts.add(belt);
-            }
+            case BeltNode b -> belts.add(b.belt);
             case Inserter i -> inserters.add(i);
             case Crafter c -> crafters.add(c);
             case Drill d -> drills.add(d);
@@ -184,11 +169,11 @@ public final class Factory {
     public void remove(Node n, Node.ItemSink sink) {
         if (byId.remove(n.id) == null) return;
         n.drops(this, sink);
-        eachCell(n, cells::remove);
+        cells.remove(n.pos);
         nodes.remove(n);
         switch (n) {
             case BeltNode b -> {
-                for (Belt belt : b.belts) for (int item : belts.remove(belt.pos)) sink.accept(item, 1);
+                for (int item : belts.remove(b.pos)) sink.accept(item, 1);
             }
             case Inserter i -> inserters.remove(i);
             case Crafter c -> crafters.remove(c);
@@ -213,26 +198,12 @@ public final class Factory {
         fluidDirty = true;
     }
 
-    private interface CellVisitor {
-        void visit(long cell);
-    }
-
-    private static void eachCell(Node n, CellVisitor v) {
-        for (int y = 0; y < n.proto.h(); y++) {
-            for (int z = 0; z < n.sizeZ(); z++) {
-                for (int x = 0; x < n.sizeX(); x++) v.visit(Pos.add(n.pos, x, y, z));
-            }
-        }
-    }
-
     /** Marks every node that may reach into this one. Arms are at most two blocks long. */
     private void touchAround(Node n) {
-        for (int y = 0; y < n.proto.h(); y++) {
-            for (int z = -2; z < n.sizeZ() + 2; z++) {
-                for (int x = -2; x < n.sizeX() + 2; x++) {
-                    Node other = cells.get(Pos.add(n.pos, x, y, z));
-                    if (other != null) relink.add(other);
-                }
+        for (int z = -2; z <= 2; z++) {
+            for (int x = -2; x <= 2; x++) {
+                Node other = cells.get(Pos.add(n.pos, x, 0, z));
+                if (other != null) relink.add(other);
             }
         }
     }

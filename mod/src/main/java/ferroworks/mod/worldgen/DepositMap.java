@@ -16,6 +16,8 @@ public final class DepositMap {
 
     /** One patch of each resource per square of this size. */
     private static final int REGION = 256;
+    /** One for each of {@link Content#DEPOSITS}, in the same order. */
+    private static final int KINDS = 5, TIN = 4;
     private static final int MIN_RADIUS = 9, MAX_RADIUS = 22;
     /** Patches in the starting area lie this far from the origin. */
     private static final int START_DISTANCE = 72;
@@ -32,14 +34,15 @@ public final class DepositMap {
     private static Patch patch(long seed, int rx, int rz, int kind) {
         long h = hash(seed, rx, rz, kind);
         int radius = MIN_RADIUS + (int) (h >>> 48) % (MAX_RADIUS - MIN_RADIUS + 1);
+        if (kind == TIN) radius = Math.max(MIN_RADIUS, radius * 2 / 3);
         int x = rx * REGION + (int) ((h & 0xFFFFFF) % REGION), z = rz * REGION + (int) ((h >>> 24 & 0xFFFFFF) % REGION);
         return new Patch(x, z, radius, kind);
     }
 
-    /** The guaranteed patches around the origin, one quarter turn apart. */
+    /** The guaranteed patches around the origin, evenly spread. */
     private static Patch start(long seed, int kind) {
-        double angle = (hash(seed, 0, 0, 99) & 0xFFFF) / 65536.0 * Math.PI * 2 + kind * Math.PI / 2;
-        return new Patch((int) (Math.cos(angle) * START_DISTANCE), (int) (Math.sin(angle) * START_DISTANCE), 13, kind);
+        double angle = (hash(seed, 0, 0, 99) & 0xFFFF) / 65536.0 * Math.PI * 2 + kind * Math.PI * 2 / KINDS;
+        return new Patch((int) (Math.cos(angle) * START_DISTANCE), (int) (Math.sin(angle) * START_DISTANCE), kind == TIN ? 9 : 13, kind);
     }
 
     /** From 0 at the ragged edge to 1 in the middle, or negative outside. */
@@ -59,7 +62,7 @@ public final class DepositMap {
     private static Hit find(long seed, int x, int z) {
         Hit best = null;
         int rx = Math.floorDiv(x, REGION), rz = Math.floorDiv(z, REGION);
-        for (int kind = 0; kind < 4; kind++) {
+        for (int kind = 0; kind < KINDS; kind++) {
             double d = depth(seed, start(seed, kind), x, z);
             for (int i = -1; i <= 1; i++) {
                 for (int j = -1; j <= 1; j++) d = Math.max(d, depth(seed, patch(seed, rx + i, rz + j, kind), x, z));
@@ -73,7 +76,7 @@ public final class DepositMap {
     static boolean near(long seed, int chunkX, int chunkZ) {
         int x = chunkX * 16 + 8, z = chunkZ * 16 + 8, reach = MAX_RADIUS + 4 + 12;
         int rx = Math.floorDiv(x, REGION), rz = Math.floorDiv(z, REGION);
-        for (int kind = 0; kind < 4; kind++) {
+        for (int kind = 0; kind < KINDS; kind++) {
             if (close(start(seed, kind), x, z, reach)) return true;
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (close(patch(seed, rx + i, rz + j, kind), x, z, reach)) return true;
         }

@@ -170,8 +170,8 @@ class BeltTest {
     @Test
     void splitterSharesEvenly() {
         row("belt", 0, 3, 0);
-        // Facing east, the left half is the one further north.
         f.place("splitter", p(4, 0), Dir.EAST);
+        f.place("splitter", p(4, 1), Dir.EAST);
         row("belt", 5, 8, 0);
         row("belt", 5, 8, 1);
         int a = 0, b = 0;
@@ -186,9 +186,24 @@ class BeltTest {
     }
 
     @Test
+    void oneSplitterBlockIsAPlainBelt() {
+        row("belt", 0, 3, 0);
+        f.place("splitter", p(4, 0), Dir.EAST);
+        row("belt", 5, 8, 0);
+        int n = 0;
+        for (int t = 0; t < 1000; t++) {
+            feed(p(0, 0), iron);
+            f.tick();
+            n += drain(p(8, 0));
+        }
+        assertTrue(n > 200, "only " + n);
+    }
+
+    @Test
     void splitterUsesTheFreeSideWhenOneIsBlocked() {
         row("belt", 0, 3, 0);
         f.place("splitter", p(4, 0), Dir.EAST);
+        f.place("splitter", p(4, 1), Dir.EAST);
         row("belt", 5, 8, 0);
         row("belt", 5, 8, 1);
         int late = 0;
@@ -252,7 +267,7 @@ class BeltTest {
                             default -> "belt";
                         };
                         Dir dir = Dir.ALL[r.nextInt(4)];
-                        if (f.fits(f.catalog.protos.get(kind), pos, dir)) f.place(kind, pos, dir, r.nextBoolean());
+                        if (f.at(pos) == null) f.place(kind, pos, dir, r.nextBoolean());
                     }
                     case 2 -> {
                         if (r.nextInt(3) == 0 && f.at(pos) != null) f.remove(f.at(pos), (i, n) -> out[0] += n);

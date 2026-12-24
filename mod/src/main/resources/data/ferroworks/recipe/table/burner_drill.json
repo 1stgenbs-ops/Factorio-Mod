@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PGP",
+    "GFG",
+    " P "
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "F": {
+      "item": "ferroworks:stone_furnace"
+    }
+  },
+  "result": {
+    "id": "ferroworks:burner_drill",
+    "count": 1
+  }
+}

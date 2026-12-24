@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.5,
+  "ingredient": {
+    "tag": "c:raw_materials/tin"
+  },
+  "result": {
+    "id": "ferroworks:tin_plate"
+  }
+}

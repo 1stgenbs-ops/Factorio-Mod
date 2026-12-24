@@ -21,24 +21,22 @@ public class FluidNode extends Machine {
         super(id, proto, pos, dir);
         int water = f.catalog.fluids.id("water"), steam = f.catalog.fluids.id("steam");
         boxes = switch (proto.kind()) {
-            case PIPE -> {
-                Box.Port[] ports = new Box.Port[6];
-                for (Dir d : Dir.ALL) ports[d.ordinal()] = new Box.Port(pos, d, 1);
-                yield new Box[]{new Box(this, 100 * UNIT, 0, ports)};
-            }
-            // The intake is in front, over the water; the pipe goes behind.
-            case PUMP -> new Box[]{new Box(this, 1000 * UNIT, water, port(0, 0, 1, Dir.SOUTH))};
+            case PIPE -> new Box[]{new Box(this, 100 * UNIT, 0, ports(Dir.ALL))};
+            case PUMP -> new Box[]{new Box(this, 1000 * UNIT, water, ports(Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST, Dir.UP))};
+            // Water on every side but the front, where the fire is. Steam rises, so an engine can stand on top.
             case BOILER -> new Box[]{
-                    new Box(this, 200 * UNIT, water, port(0, 0, 1, Dir.WEST), port(2, 0, 1, Dir.EAST)),
-                    new Box(this, 200 * UNIT, steam, port(1, 0, 0, Dir.NORTH))};
-            case ENGINE -> new Box[]{
-                    new Box(this, 200 * UNIT, steam, port(1, 0, 0, Dir.NORTH), port(1, 0, 4, Dir.SOUTH))};
+                    new Box(this, 200 * UNIT, water, ports(Dir.EAST, Dir.SOUTH, Dir.WEST)),
+                    new Box(this, 200 * UNIT, steam, ports(Dir.UP))};
+            case ENGINE -> new Box[]{new Box(this, 200 * UNIT, steam, ports(Dir.ALL))};
             default -> throw new IllegalArgumentException(proto.name());
         };
     }
 
-    private Box.Port port(int lx, int ly, int lz, Dir face) {
-        return new Box.Port(cell(lx, ly, lz), face.rotatedBy(dir), 1);
+    /** Openings of a one-block machine, given for one that faces north. */
+    private Box.Port[] ports(Dir... faces) {
+        Box.Port[] ports = new Box.Port[faces.length];
+        for (int i = 0; i < faces.length; i++) ports[i] = new Box.Port(pos, faces[i].rotatedBy(dir), 1);
+        return ports;
     }
 
     public final Box[] boxes() {

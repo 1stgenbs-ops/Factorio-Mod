@@ -40,7 +40,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         static Layout of(Proto p) {
             return switch (p.kind()) {
                 case CHEST -> new Layout(p.supply(), 0, -1);
-                case CRAFTER -> new Layout(4, 1, -1);
+                case CRAFTER -> new Layout(4, 1, p.burner() ? 5 : -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
                 default -> new Layout(0, 0, 0);
             };
@@ -81,7 +81,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node, layout);
         data = node == null ? new SimpleContainerData(DATA) : new NodeData();
         recipes = inv.player.level().getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
-                .filter(h -> h.value().category().equals(proto.category()))
+                .filter(h -> h.value().category().equals(proto.category()) && h.value().usable())
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
 
         if (proto.kind() == Kind.CHEST) {
@@ -94,7 +94,10 @@ public final class NodeMenu extends AbstractContainerMenu {
                 addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44, proto.kind() == Kind.CRAFTER ? 20 : 22));
             }
             for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124, proto.kind() == Kind.CRAFTER ? 20 : 31));
-            if (layout.fuel >= 0) addSlot(new NodeSlot(layout.fuel, 44, layout.in == 0 ? 31 : 53));
+            if (layout.fuel >= 0) {
+                boolean picks = proto.kind() == Kind.CRAFTER;
+                addSlot(new NodeSlot(layout.fuel, picks ? 150 : 44, picks ? 20 : layout.in == 0 ? 31 : 53));
+            }
         }
         for (int i = 0; i < 27; i++) addSlot(new Slot(inv, 9 + i, 8 + i % 9 * 18, top + i / 9 * 18));
         for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, 8 + i * 18, top + 58));
@@ -206,9 +209,9 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (proto.kind() == Kind.CHEST) return true;
             if (proto.kind() == Kind.CRAFTER) {
                 MachineRecipe r = recipe();
-                return r != null && slot < r.ingredients().size() && s.is(r.ingredients().get(slot).item());
+                return r != null && slot < r.ingredients().size() && r.ingredients().get(slot).test(s);
             }
-            return recipes.stream().anyMatch(h -> s.is(h.value().ingredients().get(0).item()));
+            return recipes.stream().anyMatch(h -> h.value().ingredients().get(0).test(s));
         }
     }
 }

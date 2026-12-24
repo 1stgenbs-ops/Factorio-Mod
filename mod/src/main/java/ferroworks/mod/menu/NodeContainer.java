@@ -102,8 +102,7 @@ final class NodeContainer implements Container {
 
     @Override
     public boolean stillValid(Player player) {
-        return f.byId(node.id) == node && player.distanceToSqr(Vec3.atCenterOf(
-                BlockPos.of(node.cell(node.proto.w() / 2, 0, node.proto.d() / 2)))) < 100;
+        return f.byId(node.id) == node && player.distanceToSqr(Vec3.atCenterOf(BlockPos.of(node.pos))) < 64;
     }
 
     @Override

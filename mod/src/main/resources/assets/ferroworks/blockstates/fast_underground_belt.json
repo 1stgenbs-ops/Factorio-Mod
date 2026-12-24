@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,exit=false": {
+      "model": "ferroworks:block/fast_underground_belt"
+    },
+    "facing=east,exit=false": {
+      "model": "ferroworks:block/fast_underground_belt",
+      "y": 90
+    },
+    "facing=south,exit=false": {
+      "model": "ferroworks:block/fast_underground_belt",
+      "y": 180
+    },
+    "facing=west,exit=false": {
+      "model": "ferroworks:block/fast_underground_belt",
+      "y": 270
+    },
+    "facing=north,exit=true": {
+      "model": "ferroworks:block/fast_underground_belt_exit"
+    },
+    "facing=east,exit=true": {
+      "model": "ferroworks:block/fast_underground_belt_exit",
+      "y": 90
+    },
+    "facing=south,exit=true": {
+      "model": "ferroworks:block/fast_underground_belt_exit",
+      "y": 180
+    },
+    "facing=west,exit=true": {
+      "model": "ferroworks:block/fast_underground_belt_exit",
+      "y": 270
+    }
+  }
+}

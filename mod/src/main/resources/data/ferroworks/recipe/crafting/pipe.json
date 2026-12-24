@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:pipe",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "item": "ferroworks:stone_furnace",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 5
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:alloy_kiln",
+      "count": 1
+    }
+  ]
+}

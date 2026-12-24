@@ -66,6 +66,7 @@ public final class Belts {
         belts.put(b.pos, b);
         dirty.put(b.id, b);
         relink(b);
+        if (b.kind == Belt.Kind.SPLIT) pair(b.pos, b);
     }
 
     /** Removes a belt and returns the items that were on it. */
@@ -84,6 +85,11 @@ public final class Belts {
         }
         b.ins.clear();
         relink(b);
+        if (b.kind == Belt.Kind.SPLIT) {
+            b.splitter = null;
+            pair(Pos.step(b.pos, b.dir.left()), b);
+            pair(Pos.step(b.pos, b.dir.right()), b);
+        }
         int[] found = new int[(items[0].length + items[1].length) / 2];
         int n = 0;
         for (int[] lane : items) for (int i = 0; i < lane.length; i += 2) found[n++] = lane[i];
@@ -94,6 +100,30 @@ public final class Belts {
         dirty.put(b.id, b);
         for (Belt in : b.ins) dirty.put(in.id, in);
         if (b.out != null) dirty.put(b.out.id, b.out);
+    }
+
+    /**
+     * Joins the splitter blocks of a row two by two, starting from its left end. Only the blocks themselves
+     * decide this, not the order in which they were placed.
+     */
+    private void pair(long pos, Belt like) {
+        if (half(pos, like) == null) return;
+        while (half(Pos.step(pos, like.dir.left()), like) != null) pos = Pos.step(pos, like.dir.left());
+        for (Belt a = half(pos, like); a != null; a = half(pos, like)) {
+            pos = Pos.step(pos, like.dir.right());
+            Belt b = half(pos, like);
+            a.splitter = null;
+            if (b != null) {
+                new Splitter(a, b);
+                pos = Pos.step(pos, like.dir.right());
+            }
+        }
+        orderDirty = true;
+    }
+
+    private Belt half(long pos, Belt like) {
+        Belt b = belts.get(pos);
+        return b != null && b.kind == Belt.Kind.SPLIT && b.dir == like.dir && b.speed == like.speed ? b : null;
     }
 
     /** Recomputes the outputs that an edit at this belt can have changed. */
@@ -358,15 +388,9 @@ public final class Belts {
         // Which way a splitter sends an item cannot be told from the outside.
         if (s.left.out != null) s.left.out.line.touched = true;
         if (s.right.out != null) s.right.out.line.touched = true;
-        boolean right = s.nextRight[l];
-        if (s.outputPriority != 0) {
-            boolean priorityRight = s.outputPriority > 0;
-            if (s.filter != 0) return give(item == s.filter == priorityRight ? s.right : s.left, l, item, over);
-            return give(priorityRight ? s.right : s.left, l, item, over)
-                    || give(priorityRight ? s.left : s.right, l, item, over);
-        }
+        boolean right = s.nextRight(l);
         if (give(right ? s.right : s.left, l, item, over)) {
-            s.nextRight[l] = !right;
+            s.flip(l);
             return true;
         }
         return give(right ? s.left : s.right, l, item, over);

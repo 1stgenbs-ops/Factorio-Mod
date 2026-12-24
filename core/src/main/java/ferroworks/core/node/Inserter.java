@@ -38,6 +38,18 @@ public final class Inserter extends Machine {
         return phase;
     }
 
+    /** On a client: takes over what the server says. */
+    public void show(int held, int phase) {
+        this.held = held;
+        this.phase = phase;
+    }
+
+    /** On a client: swings on to the next stop, where the server will tell what happens. */
+    public void swing() {
+        if (held != 0) phase = phase > HALF ? HALF : Math.min(HALF, phase + proto.speed());
+        else if (phase != 0) phase = phase + proto.speed() >= CYCLE ? 0 : phase + proto.speed();
+    }
+
     public int held() {
         return held;
     }

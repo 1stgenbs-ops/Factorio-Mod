@@ -1,20 +1,26 @@
 package ferroworks.mod;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import ferroworks.core.Catalog;
 import ferroworks.core.Recipe;
 import ferroworks.core.Stack;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -29,20 +35,51 @@ import java.util.List;
 public record MachineRecipe(String category, float seconds, List<Part> ingredients, List<Part> results)
         implements net.minecraft.world.item.crafting.Recipe<SingleRecipeInput> {
 
-    public record Part(Item item, int count) {
+    /** An amount of one item, or of any item with a tag. Results are always one item. */
+    public record Part(Either<TagKey<Item>, Item> what, int count) {
         static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(Part::item),
+                Codec.mapEither(TagKey.codec(Registries.ITEM).fieldOf("tag"), BuiltInRegistries.ITEM.byNameCodec().fieldOf("item"))
+                        .forGetter(Part::what),
                 ExtraCodecs.POSITIVE_INT.optionalFieldOf("count", 1).forGetter(Part::count)).apply(i, Part::new));
         static final StreamCodec<RegistryFriendlyByteBuf, Part> STREAM = StreamCodec.composite(
-                ByteBufCodecs.registry(Registries.ITEM), Part::item, ByteBufCodecs.VAR_INT, Part::count, Part::new);
+                ByteBufCodecs.either(ResourceLocation.STREAM_CODEC.map(id -> TagKey.create(Registries.ITEM, id), TagKey::location),
+                        ByteBufCodecs.registry(Registries.ITEM)), Part::what,
+                ByteBufCodecs.VAR_INT, Part::count, Part::new);
+
+        /** All items that will do, the one that stands for the others first: ours, then vanilla, then by name. */
+        public List<Item> items() {
+            return what.map(tag -> BuiltInRegistries.ITEM.getTag(tag).stream().flatMap(HolderSet::stream).map(Holder::value)
+                    .sorted(Comparator.comparing(BuiltInRegistries.ITEM::getKey, Comparator.comparingInt((ResourceLocation id) ->
+                                    id.getNamespace().equals(Ferroworks.ID) ? 0 : id.getNamespace().equals("minecraft") ? 1 : 2)
+                            .thenComparing(Comparator.naturalOrder())))
+                    .toList(), List::of);
+        }
+
+        /** The item to show, or air when the tag is empty. */
+        public Item item() {
+            List<Item> all = items();
+            return all.isEmpty() ? Items.AIR : all.get(0);
+        }
+
+        public boolean test(ItemStack s) {
+            return what.map(s::is, s::is);
+        }
 
         Stack toCore(Catalog c) {
-            return new Stack(Content.id(c, item), count);
+            List<Item> all = items();
+            int main = Content.id(c, all.get(0));
+            for (Item other : all.subList(1, all.size())) c.standsFor(Content.id(c, other), main);
+            return new Stack(main, count);
         }
 
         public ItemStack stack() {
-            return new ItemStack(item, count);
+            return new ItemStack(item(), count);
         }
+    }
+
+    /** False when an ingredient belongs to a mod that is not there. */
+    public boolean usable() {
+        return ingredients.stream().noneMatch(p -> p.item() == Items.AIR);
     }
 
     /** Energy in one furnace tick of vanilla fuel. Coal burns 1,600 ticks and holds 4 MJ. */
@@ -52,7 +89,7 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
     public static void load(Catalog c, RecipeManager recipes) {
         c.clearData();
         recipes.getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
-                .sorted(Comparator.comparing(RecipeHolder::id))
+                .filter(h -> h.value().usable()).sorted(Comparator.comparing(RecipeHolder::id))
                 .forEach(h -> c.add(h.value().toCore(c, h.id().toString())));
         for (Item item : BuiltInRegistries.ITEM) {
             int ticks = new ItemStack(item).getBurnTime(null);

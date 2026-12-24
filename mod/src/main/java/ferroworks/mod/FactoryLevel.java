@@ -21,7 +21,6 @@ import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
-import ferroworks.mod.block.PartBlock;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.worldgen.DepositMap;
@@ -85,7 +84,7 @@ public final class FactoryLevel {
     private final ServerLevel level;
     private final RegionStore store;
 
-    /** Nodes by the chunk of their controller block. */
+    /** Nodes by the chunk. */
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
     private final LongSet loaded = new LongOpenHashSet();
     /** Chunks that were loaded since the last tick and have to be compared with the factory. */
@@ -98,7 +97,7 @@ public final class FactoryLevel {
     /** Set while blocks are changed to follow the factory instead of the other way round. */
     private boolean quiet;
 
-    // News for clients, by chunk of the controller block.
+    // News for clients, by chunk.
     private final Map<Long, List<Node>> added = new LinkedHashMap<>();
     private final Map<Long, LongList> gone = new LinkedHashMap<>();
     private final Map<Long, List<Inserter>> turned = new LinkedHashMap<>();
@@ -194,8 +193,7 @@ public final class FactoryLevel {
     // ---- Blocks to factory ----
 
     private static long chunk(Node n) {
-        long c = n.cell(0, 0, 0);
-        return ChunkPos.asLong(Pos.x(c) >> 4, Pos.z(c) >> 4);
+        return ChunkPos.asLong(Pos.x(n.pos) >> 4, Pos.z(n.pos) >> 4);
     }
 
     private void index(Node n) {
@@ -209,62 +207,33 @@ public final class FactoryLevel {
             level.destroyBlock(pos, true);
             return;
         }
-        Node n = factory.at(pos.asLong());
-        Proto p = block.proto;
-        BlockState part = Content.PART.get().defaultBlockState()
-                .setValue(PartBlock.LOW, p.kind() == Kind.SPLITTER || p.kind() == Kind.PUMP)
-                .setValue(PartBlock.THIN, p.kind() == Kind.POLE);
-        for (int up = 0; up < p.h(); up++) {
-            for (int back = 0; back < p.d(); back++) {
-                for (int right = 0; right < p.w(); right++) {
-                    BlockPos cell = BlockPos.of(n.cell(right, up, back));
-                    if (!cell.equals(pos)) level.setBlock(cell, part, Block.UPDATE_ALL);
-                }
-            }
-        }
     }
 
     private boolean create(MachineBlock block, BlockState s, BlockPos pos) {
         Dir dir = MachineBlock.dir(s);
-        long origin = block.origin(pos, dir);
-        if (!factory.fits(block.proto, origin, dir)) return false;
-        Node n = factory.place(block.proto.name(), origin, dir, s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT));
+        if (factory.at(pos.asLong()) != null) return false;
+        Node n = factory.place(block.proto.name(), pos.asLong(), dir, s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT));
         index(n);
         added.computeIfAbsent(chunk(n), k -> new ArrayList<>()).add(n);
         restyleAround(n);
         return true;
     }
 
-    /** The controller block at this place is gone. */
+    /** The machine block at this place is gone. */
     public void removed(BlockPos pos) {
         Node n = factory.at(pos.asLong());
-        if (quiet || n == null || !MachineBlock.controllerOf(n).equals(pos)) return;
-        discard(n);
-        for (int up = 0; up < n.proto.h(); up++) {
-            for (int back = 0; back < n.proto.d(); back++) {
-                for (int right = 0; right < n.proto.w(); right++) {
-                    BlockPos cell = BlockPos.of(n.cell(right, up, back));
-                    if (level.getBlockState(cell).is(Content.PART)) level.removeBlock(cell, false);
-                }
-            }
-        }
+        if (!quiet && n != null) discard(n);
     }
 
     private void discard(Node n) {
         restyleAround(n);
-        BlockPos at = MachineBlock.controllerOf(n);
+        BlockPos at = BlockPos.of(n.pos);
         factory.remove(n, (item, count) -> pop(at, item, count));
         Set<Node> there = byChunk.get(chunk(n));
         if (there != null) there.remove(n);
         List<Node> news = added.get(chunk(n));
         if (news != null) news.remove(n);
         gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
-    }
-
-    /** Breaks the machine that covers this place, unless it is already gone. */
-    public void breakWhole(BlockPos pos, boolean drop, Player player) {
-        Node n = factory.at(pos.asLong());
-        if (!quiet && n != null) level.destroyBlock(MachineBlock.controllerOf(n), drop, player);
     }
 
     private void pop(BlockPos pos, int item, int count) {
@@ -286,7 +255,7 @@ public final class FactoryLevel {
     public boolean completesUnderground(MachineBlock block, BlockPos pos, Dir dir) {
         for (int i = 1; i <= block.proto.reach() + 1; i++) {
             Node n = factory.at(Pos.step(pos.asLong(), dir, -i));
-            if (n instanceof BeltNode b && b.proto == block.proto && b.dir == dir) return !b.isExit() && b.belts[0].out() == null;
+            if (n instanceof BeltNode b && b.proto == block.proto && b.dir == dir) return !b.isExit() && b.belt.out() == null;
         }
         return false;
     }
@@ -319,18 +288,15 @@ public final class FactoryLevel {
         int made = 0, cleared = 0, lost = 0;
         quiet = true;
         try {
-            List<BlockPos> parts = new ArrayList<>();
             LevelChunkSection[] sections = chunk.getSections();
             for (int i = 0; i < sections.length; i++) {
-                if (!sections[i].maybeHas(s -> s.getBlock() instanceof MachineBlock || s.getBlock() instanceof PartBlock)) continue;
+                if (!sections[i].maybeHas(s -> s.getBlock() instanceof MachineBlock)) continue;
                 int y0 = level.getSectionYFromSectionIndex(i) << 4;
                 for (int k = 0; k < 4096; k++) {
                     int x = k & 15, y = k >> 8, z = k >> 4 & 15;
                     BlockState s = sections[i].getBlockState(x, y, z);
                     BlockPos pos = chunk.getPos().getBlockAt(x, y0 + y, z);
-                    if (s.getBlock() instanceof PartBlock) {
-                        parts.add(pos);
-                    } else if (s.getBlock() instanceof MachineBlock m && !shows(m, s, pos)) {
+                    if (s.getBlock() instanceof MachineBlock m && !shows(m, s, pos)) {
                         if (create(m, s, pos)) {
                             made++;
                         } else {
@@ -340,14 +306,8 @@ public final class FactoryLevel {
                     }
                 }
             }
-            for (BlockPos p : parts) {
-                if (factory.at(p.asLong()) == null) {
-                    level.removeBlock(p, false);
-                    cleared++;
-                }
-            }
             for (Node n : List.copyOf(byChunk.getOrDefault(chunk.getPos().toLong(), Set.of()))) {
-                BlockPos pos = MachineBlock.controllerOf(n);
+                BlockPos pos = BlockPos.of(n.pos);
                 BlockState s = level.getBlockState(pos);
                 if (s.getBlock() instanceof MachineBlock m && shows(m, s, pos)) continue;
                 discard(n);
@@ -364,25 +324,23 @@ public final class FactoryLevel {
 
     private boolean shows(MachineBlock m, BlockState s, BlockPos pos) {
         Node n = factory.at(pos.asLong());
-        return n != null && n.proto == m.proto && n.dir == MachineBlock.dir(s) && MachineBlock.controllerOf(n).equals(pos);
+        return n != null && n.proto == m.proto && n.dir == MachineBlock.dir(s) && n.pos == pos.asLong();
     }
 
     private void restyleAround(Node n) {
         if (!(n instanceof BeltNode || n instanceof FluidNode)) return;
-        for (int y = -1; y <= n.proto.h(); y++) {
-            for (int z = -1; z <= n.sizeZ(); z++) for (int x = -1; x <= n.sizeX(); x++) restyle.add(Pos.add(n.pos, x, y, z));
-        }
+        for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) restyle.add(Pos.add(n.pos, x, y, z));
     }
 
     private void restyle(long cell) {
         Node n = factory.at(cell);
-        if (n == null || n.pos != cell || n.proto.kind() != Kind.BELT && n.proto.kind() != Kind.PIPE) return;
+        if (n == null || n.proto.kind() != Kind.BELT && n.proto.kind() != Kind.PIPE) return;
         BlockPos pos = BlockPos.of(cell);
         if (!level.hasChunkAt(pos)) return;
         BlockState s = level.getBlockState(pos), now = s;
         if (!(s.getBlock() instanceof MachineBlock)) return;
         if (n instanceof BeltNode b) {
-            now = s.setValue(MachineBlock.SHAPE, shape(b.belts[0]));
+            now = s.setValue(MachineBlock.SHAPE, shape(b.belt));
         } else if (n instanceof FluidNode f) {
             factory.segments();
             for (Direction d : Direction.values()) {
@@ -405,7 +363,7 @@ public final class FactoryLevel {
         for (int i = (int) (factory.time() % 20); i < nodes.size(); i += 20) {
             Node n = nodes.get(i);
             if (!(n instanceof Machine) || !loaded.contains(chunk(n))) continue;
-            BlockPos pos = MachineBlock.controllerOf(n);
+            BlockPos pos = BlockPos.of(n.pos);
             BlockState s = level.getBlockState(pos);
             boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
             if (s.hasProperty(MachineBlock.ACTIVE) && s.getValue(MachineBlock.ACTIVE) != on) {
@@ -456,7 +414,7 @@ public final class FactoryLevel {
         if (nodes == null || nodes.isEmpty()) return;
         PacketDistributor.sendToPlayer(player, Packets.Nodes.of(factory, nodes, new LongArrayList()));
         factory.belts.lines();
-        for (Node n : nodes) if (n instanceof BeltNode b) for (Belt belt : b.belts) belt.line().touched = true;
+        for (Node n : nodes) if (n instanceof BeltNode b) b.belt.line().touched = true;
     }
 
     private void sync() {

@@ -13,6 +13,7 @@ public final class Catalog {
     public final Map<String, Proto> protos = new LinkedHashMap<>();
     public final Map<String, Recipe> recipes = new LinkedHashMap<>();
     private final Map<Integer, Integer> stackSizes = new HashMap<>();
+    private final Map<Integer, Integer> stands = new HashMap<>();
     private final Map<Integer, Long> fuels = new HashMap<>();
     private final Map<String, List<Recipe>> byCategory = new HashMap<>();
 
@@ -31,10 +32,21 @@ public final class Catalog {
         recipes.clear();
         byCategory.clear();
         fuels.clear();
+        stands.clear();
     }
 
     public List<Recipe> inCategory(String category) {
         return byCategory.getOrDefault(category, List.of());
+    }
+
+    /** Lets machines treat an item as another one, such as the tin plate of another mod as ours. */
+    public void standsFor(int item, int main) {
+        stands.put(item, main);
+    }
+
+    /** The item that recipes know this one as. */
+    public int main(int item) {
+        return stands.getOrDefault(item, item);
     }
 
     public void fuel(int item, long joules) {

@@ -17,7 +17,6 @@ public abstract class Node {
 
     public final long id;
     public final Proto proto;
-    /** The corner with the lowest x, y and z. */
     public final long pos;
     public final Dir dir;
     public Status status = Status.IDLE;
@@ -29,28 +28,6 @@ public abstract class Node {
         this.proto = proto;
         this.pos = pos;
         this.dir = dir;
-    }
-
-    public final int sizeX() {
-        return dir == Dir.EAST || dir == Dir.WEST ? proto.d() : proto.w();
-    }
-
-    public final int sizeZ() {
-        return dir == Dir.EAST || dir == Dir.WEST ? proto.w() : proto.d();
-    }
-
-    /**
-     * World position of a cell given relative to a machine that faces north:
-     * {@code lx} counts from left to right, {@code lz} from front to back.
-     */
-    public final long cell(int lx, int ly, int lz) {
-        int w = proto.w(), d = proto.d();
-        return switch (dir) {
-            case EAST -> Pos.add(pos, d - 1 - lz, ly, lx);
-            case SOUTH -> Pos.add(pos, w - 1 - lx, ly, d - 1 - lz);
-            case WEST -> Pos.add(pos, lz, ly, w - 1 - lx);
-            default -> Pos.add(pos, lx, ly, lz);
-        };
     }
 
     // ---- Items ----

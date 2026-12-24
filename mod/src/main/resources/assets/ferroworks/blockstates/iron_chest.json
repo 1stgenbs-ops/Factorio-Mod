@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/iron_chest"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/iron_chest",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/iron_chest",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/iron_chest",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 1
+    },
+    {
+      "tag": "c:wires/copper",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 1
+    }
+  ]
+}

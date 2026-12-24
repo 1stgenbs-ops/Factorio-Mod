@@ -91,7 +91,7 @@ public final class Crafter extends Machine {
 
     @Override
     public int accepts(int item) {
-        int n = acceptsIngredient(item);
+        int n = acceptsIngredient(f.catalog.main(item));
         return n == 0 && burner != null ? burner.accepts(f, item) : n;
     }
 
@@ -117,8 +117,10 @@ public final class Crafter extends Machine {
 
     @Override
     public void insert(int item, int n) {
+        int fuel = item;
+        item = f.catalog.main(item);
         if (acceptsIngredient(item) == 0) {
-            burner.insert(item, n);
+            burner.insert(fuel, n);
         } else {
             if (isFurnace() && (recipe == null || recipe.in()[0].item() != item)) use(smelting(item));
             for (int i = 0; i < in.length; i++) {
@@ -153,6 +155,7 @@ public final class Crafter extends Machine {
 
     /** Direct access for the machine screen. */
     public void setInput(int i, int item, int n) {
+        item = f.catalog.main(item);
         if (isFurnace() && n > 0 && (recipe == null || recipe.in()[0].item() != item)) {
             Recipe r = smelting(item);
             if (r == null) return;
@@ -169,6 +172,7 @@ public final class Crafter extends Machine {
 
     /** Whether a player may put this item in an input slot. */
     public boolean allows(int i, int item) {
+        item = f.catalog.main(item);
         if (isFurnace()) return smelting(item) != null && (recipe == null || recipe.in()[0].item() == item || isEmpty());
         return recipe != null && i < in.length && recipe.in()[i].item() == item;
     }

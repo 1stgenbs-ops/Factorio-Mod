@@ -12,7 +12,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /** Moves one item at a time from the block behind it to the block in front of it. */
-public final class Inserter extends Machine {
+public final class Inserter extends Machine implements Filtered {
     /** One full swing there and back. */
     public static final int CYCLE = 1 << 20;
     public static final int HALF = CYCLE / 2;
@@ -56,10 +56,12 @@ public final class Inserter extends Machine {
         return held;
     }
 
+    @Override
     public int filter() {
         return filter;
     }
 
+    @Override
     public void setFilter(int item) {
         filter = item;
         asleep = false;

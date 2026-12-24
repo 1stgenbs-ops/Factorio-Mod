@@ -22,6 +22,8 @@ final class TestCatalog {
         c.add(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4000));
         c.add(Proto.control("hall", "crafting"));
         c.add(Proto.frame("frame"));
+        c.add(Proto.port("input", false, 2250));
+        c.add(Proto.port("output", true, 2250));
         c.add(Proto.drill("burner_drill", 250, 1, 150_000, true, 12000));
         c.add(Proto.drill("electric_drill", 500, 2, 90_000, false, 10000));
         c.add(Proto.lab("lab", 1000, 60_000));

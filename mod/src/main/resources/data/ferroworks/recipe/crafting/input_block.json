@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:alloy_frame",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:inserter",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:input_block",
+      "count": 1
+    }
+  ]
+}

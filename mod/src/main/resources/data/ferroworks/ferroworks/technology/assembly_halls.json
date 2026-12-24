@@ -11,6 +11,8 @@
   "seconds": 30,
   "unlocks": [
     "ferroworks:alloy_frame",
+    "ferroworks:input_block",
+    "ferroworks:output_block",
     "ferroworks:assembly_hall"
   ]
 }

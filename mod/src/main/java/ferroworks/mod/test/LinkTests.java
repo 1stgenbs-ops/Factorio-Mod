@@ -3,10 +3,13 @@ package ferroworks.mod.test;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Port;
 import ferroworks.core.power.Coupler;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.blueprint.Blueprint;
+import ferroworks.mod.blueprint.BlueprintItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -21,6 +24,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -227,6 +231,45 @@ public final class LinkTests {
         h.assertTrue(water.getFluidInTank(0).getAmount() == 200 && water.drain(100, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "water stays in");
         h.assertTrue(steam.fill(new FluidStack(fluid("steam"), 100), IFluidHandler.FluidAction.EXECUTE) == 0, "steam only comes out");
         h.succeed();
+    }
+
+    /** The input and output block of a hall serve chests by themselves, and hoppers and pipes may use them too. */
+    @GameTest(template = ROOM, timeoutTicks = 300)
+    public static void hallTradesThroughItsPorts(GameTestHelper h) {
+        Crafter hall = (Crafter) put(h, "assembly_hall", 3, 3, 1, Direction.NORTH);
+        Node in = put(h, "input_block", 4, 2, 1, Direction.NORTH), out = put(h, "output_block", 2, 2, 1, Direction.NORTH);
+        BlockPos pos = h.absolutePos(new BlockPos(3, 3, 1));
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(ours("assembler"), 18));
+        p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
+        BlockState control = h.getLevel().getBlockState(pos);
+        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(control), Blueprint.planTarget(pos, control));
+        h.assertTrue(p.getInventory().countItem(ours("alloy_frame")) == 2, "the blueprint leaves the two blocks where they are");
+        h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
+        hall.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
+        h.setBlock(5, 2, 1, Blocks.BARREL);
+        container(h, 5, 2, 1).setItem(0, new ItemStack(ours("iron_plate"), 40));
+        container(h, 5, 2, 1).setItem(1, new ItemStack(Items.DIRT, 3));
+        h.setBlock(1, 2, 1, Blocks.BARREL);
+        IEnergyStorage e = energy(h, 3, 3, 1);
+        h.onEachTick(() -> e.receiveEnergy(100_000, false));
+        IItemHandler into = items(h, 4, 2, 1), from = items(h, 2, 2, 1);
+        h.runAfterDelay(2, () -> {
+            ItemStack plates = new ItemStack(ours("iron_plate"), 1);
+            h.assertTrue(ItemHandlerHelper.insertItemStacked(from, plates, true).getCount() == 1, "nothing goes in at the output block");
+            FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 2, 1)), new ItemStack(Items.DIRT));
+        });
+        h.runAfterDelay(80, () -> {
+            h.assertTrue(((Port) in).control() == hall && ((Port) out).control() == hall, "both belong to the hall");
+            h.assertTrue(container(h, 1, 2, 1).isEmpty(), "a filter for something else keeps the gears inside");
+            h.assertTrue(container(h, 5, 2, 1).countItem(Items.DIRT) == 3 && container(h, 5, 2, 1).countItem(ours("iron_plate")) == 0, "takes only plates");
+            for (int i = 0; i < into.getSlots(); i++) h.assertTrue(into.extractItem(i, 1, true).isEmpty(), "nothing comes out at the input block");
+            FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 2, 1)), new ItemStack(Items.DIRT));
+        });
+        h.runAfterDelay(120, () -> {
+            h.assertTrue(container(h, 1, 2, 1).countItem(ours("iron_gear")) == 20, "holds " + container(h, 1, 2, 1).countItem(ours("iron_gear")) + " gears");
+            h.succeed();
+        });
     }
 
     // ---- Power ----

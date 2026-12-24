@@ -19,6 +19,8 @@
     "ferroworks:assembler",
     "ferroworks:assembler_2",
     "ferroworks:alloy_frame",
+    "ferroworks:input_block",
+    "ferroworks:output_block",
     "ferroworks:assembly_hall",
     "ferroworks:offshore_pump",
     "ferroworks:pipe",

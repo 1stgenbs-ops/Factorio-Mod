@@ -26,7 +26,7 @@ MACHINES = {
     "fast_inserter": "Fast Inserter", "wooden_chest": "Wooden Storage Chest", "iron_chest": "Iron Storage Chest",
     "burner_drill": "Burner Drill", "electric_drill": "Electric Drill", "stone_furnace": "Stone Furnace",
     "steel_furnace": "Steel Furnace", "alloy_kiln": "Alloy Kiln", "assembler": "Assembler", "assembler_2": "Assembler Mk 2",
-    "alloy_frame": "Alloy Frame", "assembly_hall": "Assembly Hall Control",
+    "alloy_frame": "Alloy Frame", "input_block": "Input Block", "output_block": "Output Block", "assembly_hall": "Assembly Hall Control",
     "offshore_pump": "Offshore Pump", "pipe": "Pipe", "boiler": "Boiler", "steam_engine": "Steam Engine",
     "underground_pipe": "Underground Pipe", "storage_tank": "Storage Tank", "pumpjack": "Pumpjack", "oil_refinery": "Oil Refinery",
     "chemical_plant": "Chemical Plant", "electric_furnace": "Electric Furnace",
@@ -51,7 +51,7 @@ TECHNOLOGIES = {
     "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 100, 30, [], 20),
     "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 120, 30, ["medium_pole"], 0),
     "logistics_2": ("Logistics 2", ["green_science"], 1, 1, 200, 30, ["fast_transport_belt", "fast_underground_belt", "fast_splitter"], 0),
-    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 100, 30, ["alloy_frame", "assembly_hall"], 0),
+    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 100, 30, ["alloy_frame", "input_block", "output_block", "assembly_hall"], 0),
     "engines": ("Engines", ["green_science", "steel_processing"], 1, 1, 100, 15, ["engine_unit"], 0),
     "fluid_handling": ("Fluid Handling", ["automation_2", "engines"], 1, 1, 50, 15, ["underground_pipe", "storage_tank"], 0),
     "oil_gathering": ("Oil Gathering", ["fluid_handling"], 1, 1, 100, 30, ["pumpjack"], 0),
@@ -418,6 +418,22 @@ def machines():
     model("block/alloy_frame", {"all": "alloy_frame"}, [box((0, 0, 0), (16, 16, 16), "all")])
     variants("alloy_frame", {"": "alloy_frame"})
     item_model("alloy_frame", "alloy_frame")
+
+    # An arrow into a tray, and one out of it.
+    into = ["....##....", "....##....", "....##....", "..######..", "...####...", "....##....", ".t......t.", ".t......t.", ".tttttttt."]
+    away = ["....##....", "...####...", "..######..", "....##....", "....##....", "....##....", ".t......t.", ".t......t.", ".tttttttt."]
+    for name, glow, rows, seed in (("input_block", (92, 176, 236), into, 62), ("output_block", (244, 150, 52), away, 63)):
+        img = panel(METAL["bronze"], seed)
+        d = ImageDraw.Draw(img)
+        d.rectangle((2, 2, 13, 13), (30, 32, 38), shade(METAL["bronze"], 0.6))
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c != ".":
+                    img.putpixel((x + 3, y + 3), (glow if c == "#" else (168, 172, 180)) + (255,))
+        save(img, f"block/{name}")
+        model(f"block/{name}", {"all": name}, [box((0, 0, 0), (16, 16, 16), "all")])
+        variants(name, {"": name})
+        item_model(name, name)
 
     def drill(color, burner, lit):
         img = panel(color, 18)
@@ -921,6 +937,9 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
+        "port.alone": "Belongs in a corner of a finished assembly hall",
+        "help.input_block": "Takes the place of a frame. Brings in what the machine needs from belts and storage beside it",
+        "help.output_block": "Takes the place of a frame. Puts what the machine makes on belts and into storage beside it",
         "help.coupler": "Joins the electric network to the cables of other mods. Right-click to turn it round",
         "coupler.takes": "Takes power in from cables", "coupler.gives": "Gives spare power of the steam engines away",
         "coupler.no_pole": "It has to stand in the area of an electric pole",
@@ -1003,6 +1022,8 @@ def recipes():
         ("lab", 1, 2, {"circuit": 10, "iron_gear": 10, "transport_belt": 4}),
         ("red_science", 1, 5, {"copper_plate": 1, "iron_gear": 1}), ("green_science", 1, 6, {"inserter": 1, "transport_belt": 1}),
         ("alloy_frame", 1, 1, {"bronze_plate": 6, "iron_stick": 4}),
+        ("input_block", 1, 1, {"alloy_frame": 1, "inserter": 2, "circuit": 2}),
+        ("output_block", 1, 1, {"alloy_frame": 1, "inserter": 2, "circuit": 2}),
         ("assembly_hall", 1, 5, {"blueprint": 1, "circuit": 10, "iron_gear": 10, "bronze_plate": 10}),
         ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
         ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),

@@ -1,8 +1,10 @@
 package ferroworks.mod.blueprint;
 
 import ferroworks.core.Factory;
+import ferroworks.core.Proto.Kind;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.block.MachineBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -138,7 +140,10 @@ public class BlueprintItem extends Item {
             if (there == null || level.isOutsideBuildHeight(pos) || !player.mayInteract(level, pos)) {
                 blocked++;
             } else if (Blueprint.built(there, wanted)) {
-                e.settings().apply(f, f.at(pos.asLong()), player);
+                // A port in the place of a plain frame keeps its filter.
+                if (!(there.getBlock() instanceof MachineBlock m) || m.proto.kind() != Kind.PORT || there.is(wanted.getBlock())) {
+                    e.settings().apply(f, f.at(pos.asLong()), player);
+                }
             } else if (!there.canBeReplaced() || !wanted.canSurvive(level, pos) || !level.isUnobstructed(wanted, pos, CollisionContext.empty())) {
                 blocked++;
             } else {

@@ -3,6 +3,7 @@ package ferroworks.core;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Frame;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Port;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Larger machines that players build out of single blocks: a cube three blocks wide with frames on its eight
+ * Larger machines that players build out of single blocks: a cube three blocks wide with frames or ports on its eight
  * corners, the control block in the middle of its front, and ordinary machines everywhere else.
  */
 public final class Halls {
@@ -35,7 +36,7 @@ public final class Halls {
                 for (int x = -1; x <= 1; x++) {
                     Node n = f.at(Pos.add(centre, x, y, z));
                     boolean fits = switch (part(x, y, z, control.dir)) {
-                        case FRAME -> n instanceof Frame;
+                        case FRAME -> n instanceof Frame || n instanceof Port;
                         case CONTROL -> n == control;
                         case MACHINE -> n instanceof Crafter c && c.canJoin(control) && !taken.contains(c) && found.add(c);
                     };
@@ -64,6 +65,20 @@ public final class Halls {
             c.form(now.get(i));
             changed.addAll(now.get(i));
         }
+        for (Crafter c : controls) c.open(List.of());
+        // A port on the shared corner of two cubes belongs to the older one.
+        for (Crafter c : controls) if (!c.machines().isEmpty()) c.open(ports(f, c));
         return changed;
+    }
+
+    private static List<Port> ports(Factory f, Crafter control) {
+        long centre = Pos.step(control.pos, control.dir, -1);
+        List<Port> found = new ArrayList<>();
+        for (int y = -1; y <= 1; y += 2) {
+            for (int z = -1; z <= 1; z += 2) {
+                for (int x = -1; x <= 1; x += 2) if (f.at(Pos.add(centre, x, y, z)) instanceof Port p && p.control() == null) found.add(p);
+            }
+        }
+        return found;
     }
 }

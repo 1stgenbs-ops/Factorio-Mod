@@ -18,6 +18,7 @@ import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
+import ferroworks.core.node.Port;
 import ferroworks.core.node.Turret;
 import ferroworks.core.node.Wall;
 import ferroworks.core.power.Coupler;
@@ -109,6 +110,7 @@ public final class Factory {
     private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
     private final List<Coupler> couplers = new ArrayList<>();
+    private final List<Port> ports = new ArrayList<>();
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
     private final Set<Node> relink = new LinkedHashSet<>();
@@ -229,6 +231,7 @@ public final class Factory {
             case BOILER -> new Boiler(this, id, p, pos, dir);
             case ENGINE -> new Engine(this, id, p, pos, dir);
             case COUPLER -> new Coupler(id, p, pos, dir, exit);
+            case PORT -> new Port(this, id, p, pos, dir);
         };
     }
 
@@ -245,6 +248,10 @@ public final class Factory {
                 hallsDirty |= !controls.isEmpty();
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
+            case Port p -> {
+                ports.add(p);
+                hallsDirty |= !controls.isEmpty();
+            }
             case Drill d -> drills.add(d);
             case Lab l -> labs.add(l);
             case Turret t -> turrets.add(t);
@@ -257,13 +264,13 @@ public final class Factory {
             fluidNodes.add(n);
             loosenFluids();
         }
-        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall);
+        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port);
         touchAround(n);
     }
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, ports)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
     }
@@ -282,9 +289,16 @@ public final class Factory {
             case Crafter c -> {
                 crafters.remove(c);
                 hallsDirty |= !controls.isEmpty();
-                if (controls.remove(c)) c.dissolve().forEach(this::touchAround);
+                if (controls.remove(c)) {
+                    c.open(List.of());
+                    c.dissolve().forEach(this::touchAround);
+                }
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
+            case Port p -> {
+                ports.remove(p);
+                hallsDirty |= !controls.isEmpty();
+            }
             case Drill d -> drills.remove(d);
             case Lab l -> labs.remove(l);
             case Turret t -> turrets.remove(t);
@@ -297,7 +311,7 @@ public final class Factory {
             loosenFluids();
             fluidNodes.remove(n);
         }
-        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall);
+        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port);
         relink.remove(n);
         touchAround(n);
     }
@@ -364,6 +378,7 @@ public final class Factory {
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
         for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
+        for (int i = 0, n = ports.size(); i < n; i++) ports.get(i).tick(this);
         for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);
         belts.tick();
         pollution.tick(nodes, time);

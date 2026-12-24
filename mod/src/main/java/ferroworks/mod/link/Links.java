@@ -28,7 +28,7 @@ public final class Links {
             if (p.isFlat()) {
                 e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? new BeltLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
-            } else if (NodeMenu.hasSlots(p)) {
+            } else if (NodeMenu.hasSlots(p) || p.kind() == Proto.Kind.PORT) {
                 e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? new ItemLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
             }

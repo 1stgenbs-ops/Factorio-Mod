@@ -7,7 +7,7 @@ import ferroworks.core.Halls;
 import ferroworks.core.Recipe;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
-import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
 import ferroworks.mod.block.MachineBlock;
@@ -62,7 +62,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         static Settings of(Factory f, Node n) {
             return switch (n) {
                 case Crafter c when !c.isFurnace() && c.recipe() != null -> new Settings(c.recipe().name(), "", -1);
-                case Inserter i when i.filter() != 0 -> new Settings("", f.catalog.items.name(i.filter()), -1);
+                case Filtered i when i.filter() != 0 -> new Settings("", f.catalog.items.name(i.filter()), -1);
                 case Chest c when c.limit != c.item.length -> new Settings("", "", c.limit);
                 case null, default -> NONE;
             };
@@ -77,7 +77,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                         c.setRecipe(r, (item, count) -> Content.stacks(f.catalog, item, count, player.getInventory()::placeItemBackInInventory));
                     }
                 }
-                case Inserter i -> {
+                case Filtered i -> {
                     ResourceLocation id = ResourceLocation.tryParse(filter);
                     i.setFilter(filter.isEmpty() || id == null ? 0 : Content.id(f.catalog, BuiltInRegistries.ITEM.get(id)));
                 }

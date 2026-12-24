@@ -8,9 +8,10 @@ import java.util.List;
  * @param watts     power use, or power output for generators
  * @param drain     power use while idle
  * @param burner    true when the machine burns fuel instead of using electricity
- * @param speed     belts: units per tick. Crafters, drills and labs: thousandths. Inserters: cycle units per tick
+ * @param speed     belts: units per tick. Crafters, drills and labs: thousandths. Inserters: cycle units per tick.
+ *                  Ports: thousandths of an item per tick
  * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, or drill border
- * @param supply    pole supply area width, chest slots, or how many machines a control block needs
+ * @param supply    pole supply area width, chest slots, how many machines a control block needs, or 1 for output blocks
  * @param category  recipe category for crafters
  * @param pollution per minute, in thousandths
  * @param health    what enemies have to take away before it breaks
@@ -33,7 +34,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public enum Kind {
         BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
-        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER
+        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER, PORT
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -98,6 +99,15 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public static Proto frame(String name) {
         return new Proto(name, Kind.FRAME, 0, 0, false, 0, 0, 0, "", 0);
+    }
+
+    /**
+     * An input or output block of a larger machine.
+     *
+     * @param speed thousandths of an item per tick
+     */
+    public static Proto port(String name, boolean gives, int speed) {
+        return new Proto(name, Kind.PORT, 0, 0, false, speed, 0, gives ? 1 : 0, "", 0);
     }
 
     /**

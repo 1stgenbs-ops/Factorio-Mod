@@ -3,6 +3,7 @@ package ferroworks.mod.link;
 import ferroworks.core.Factory;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Port;
 import ferroworks.mod.Content;
 import ferroworks.mod.menu.NodeContainer;
 import ferroworks.mod.menu.NodeMenu;
@@ -18,6 +19,8 @@ final class ItemLink implements IItemHandler {
     private final Factory f;
     private final long pos;
     private Node node;
+    /** Set when this is the input or output block of a larger machine, whose slots are then shown. */
+    private Port port;
     private NodeContainer slots;
 
     ItemLink(Factory f, long pos) {
@@ -28,6 +31,8 @@ final class ItemLink implements IItemHandler {
     /** The slots of the machine that is here at the moment, or null. */
     private NodeContainer slots() {
         Node n = f.masterAt(pos);
+        port = n instanceof Port p ? p : null;
+        if (port != null) n = port.control();
         if (n != node) {
             node = n;
             slots = n == null || !NodeMenu.hasSlots(n.proto) ? null : new NodeContainer(f, n);
@@ -59,6 +64,7 @@ final class ItemLink implements IItemHandler {
     public ItemStack insertItem(int slot, ItemStack s, boolean simulate) {
         if (s.isEmpty() || !isItemValid(slot, s)) return s;
         int item = Content.id(f.catalog, s.getItem()), n;
+        if (port != null && port.accepts(item) == 0) return s;
         if (node instanceof Chest c) {
             if (slot >= c.limit || c.count[slot] > 0 && c.item[slot] != item) return s;
             n = Math.min(s.getCount(), f.catalog.stackSize(item) - c.count[slot]);
@@ -74,6 +80,7 @@ final class ItemLink implements IItemHandler {
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
         if (amount <= 0 || !has(slot) || !slots.isOutput(slot)) return ItemStack.EMPTY;
         ItemStack s = slots.getItem(slot);
+        if (port != null && !(port.gives() && port.passes(Content.id(f.catalog, s.getItem())))) return ItemStack.EMPTY;
         s.setCount(Math.min(s.getCount(), Math.min(amount, s.getMaxStackSize())));
         if (!simulate && !s.isEmpty()) slots.removeItem(slot, s.getCount());
         return s;

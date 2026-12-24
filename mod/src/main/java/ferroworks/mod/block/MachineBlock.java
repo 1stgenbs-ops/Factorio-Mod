@@ -105,14 +105,15 @@ public class MachineBlock extends Block {
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
-            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB, TURRET, WALL, TANK, PUMPJACK -> true;
+            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT -> true;
             case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
             default -> false;
         };
     }
 
-    /** True for a faster machine that does the same work, which a blueprint should leave alone. */
+    /** True for a block that does the work of the other one and more, which a blueprint should leave alone. */
     public boolean replaces(MachineBlock other) {
+        if (proto.kind() == Kind.PORT) return other.proto.kind() == Kind.FRAME;
         return proto.kind() == Kind.CRAFTER && other.proto.kind() == Kind.CRAFTER && looksAnyWay() && other.looksAnyWay()
                 && proto.category().equals(other.proto.category()) && proto.speed() > other.proto.speed();
     }
@@ -216,7 +217,7 @@ public class MachineBlock extends Block {
                                               InteractionHand hand, BlockHitResult hit) {
         // Holding a machine means building, not opening what is already there.
         if (stack.getItem() instanceof MachineItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        if (proto.kind() == Kind.INSERTER && !stack.isEmpty()) {
+        if ((proto.kind() == Kind.INSERTER || proto.kind() == Kind.PORT) && !stack.isEmpty()) {
             if (level instanceof ServerLevel server) FactoryLevel.get(server).setFilter(player, pos, stack);
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }

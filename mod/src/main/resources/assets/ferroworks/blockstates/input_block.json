@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/input_block"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/input_block",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/input_block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/input_block",
+      "y": 270
+    }
+  }
+}

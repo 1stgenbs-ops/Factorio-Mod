@@ -35,6 +35,7 @@ public final class Crafter extends Machine {
     private Crafter control;
     /** Control blocks: the machines that work for it. Empty while something is missing. */
     private List<Crafter> machines = List.of();
+    private List<Port> ports = List.of();
     /** First the ways in, then the ways out, see {@link Proto.Ports}. */
     private final Box[] boxes;
 
@@ -120,6 +121,13 @@ public final class Crafter extends Machine {
         watts = watts * 4 / 5;
         setPower(watts, watts / 30);
         changed();
+    }
+
+    /** Sets the ports of this machine. Those it had before are shut. */
+    public void open(List<Port> now) {
+        for (Port p : ports) p.join(null);
+        ports = now;
+        for (Port p : now) p.join(this);
     }
 
     /** Lets every machine work alone again and returns them. Those without a recipe go on with the common one. */

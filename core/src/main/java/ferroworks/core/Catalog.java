@@ -16,6 +16,8 @@ public final class Catalog {
     public int[] packs = {};
     private final Map<Integer, Integer> stackSizes = new HashMap<>();
     private final Map<Integer, Integer> stands = new HashMap<>();
+    /** Damage of one shot, by the item. */
+    private final Map<Integer, Integer> ammo = new HashMap<>();
     private final Map<Integer, Long> fuels = new HashMap<>();
     private final Map<String, List<Recipe>> byCategory = new HashMap<>();
 
@@ -58,6 +60,15 @@ public final class Catalog {
     /** Joules in one item, or 0 when it does not burn. */
     public long fuel(int item) {
         return fuels.getOrDefault(item, 0L);
+    }
+
+    public void ammo(int item, int damage) {
+        ammo.put(item, damage);
+    }
+
+    /** Damage of one shot with this item, or 0 when it is no ammunition. */
+    public int ammo(int item) {
+        return ammo.getOrDefault(item, 0);
     }
 
     public void stackSize(int item, int size) {

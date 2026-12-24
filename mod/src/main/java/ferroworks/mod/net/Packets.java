@@ -23,6 +23,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -55,11 +56,60 @@ public final class Packets {
             if (p.add) research.enqueue(p.tech);
             else research.dequeue(p.tech);
         });
+        r.playToClient(Aims.TYPE, Aims.CODEC, (p, c) -> ClientHooks.receiver.aims(p));
+        r.playToClient(Meter.TYPE, Meter.CODEC, (p, c) -> ClientHooks.receiver.meter(p));
         r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
     }
 
     private static int itemOut(Catalog c, int id) {
         return BuiltInRegistries.ITEM.getId(Content.item(c, id));
+    }
+
+    /** Turrets that have just fired. */
+    public record Aims(List<Info> aims) implements CustomPacketPayload {
+        /** @param entity the enemy, or 0 when it is a nest */
+        public record Info(long turret, int entity, Vec3 at) {}
+
+        public static final Type<Aims> TYPE = new Type<>(Ferroworks.id("aims"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Aims> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.aims.size());
+            for (Info i : p.aims) {
+                b.writeVarLong(i.turret);
+                b.writeVarInt(i.entity);
+                b.writeVec3(i.at);
+            }
+        }, b -> {
+            List<Info> aims = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) aims.add(new Info(b.readVarLong(), b.readVarInt(), b.readVec3()));
+            return new Aims(aims);
+        });
+
+        @Override
+        public Type<Aims> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * What a pollution meter shows: a square of cells around the player, row by row from the north west.
+     *
+     * @param air       units of pollution in each cell
+     * @param nests     nests in each cell that have been seen
+     * @param evolution in thousandths
+     */
+    public record Meter(int size, int[] air, int[] nests, int evolution) implements CustomPacketPayload {
+        public static final Type<Meter> TYPE = new Type<>(Ferroworks.id("meter"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Meter> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.size);
+            b.writeVarIntArray(p.air);
+            b.writeVarIntArray(p.nests);
+            b.writeVarInt(p.evolution);
+        }, b -> new Meter(b.readVarInt(), b.readVarIntArray(), b.readVarIntArray(), b.readVarInt()));
+
+        @Override
+        public Type<Meter> type() {
+            return TYPE;
+        }
     }
 
     /** Everything about the research of the world. */

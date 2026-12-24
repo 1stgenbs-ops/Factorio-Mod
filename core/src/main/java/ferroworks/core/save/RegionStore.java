@@ -38,7 +38,7 @@ import java.util.zip.CRC32;
  */
 public class RegionStore {
     private static final int MAGIC = 0x46455257;
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     private static final int SHIFT = 9;
     private static final String MANIFEST = "manifest.bin", FALLBACK = "manifest.old.bin";
 
@@ -166,6 +166,7 @@ public class RegionStore {
                 out.writeLong(n.pos);
                 out.writeByte(n.dir.ordinal());
                 out.writeBoolean(n instanceof BeltNode b && b.isExit());
+                out.writeInt(n.damage);
                 state.reset();
                 n.save(f, new DataOutputStream(state));
                 out.writeInt(state.size());
@@ -253,6 +254,7 @@ public class RegionStore {
             long id = in.readLong(), pos = in.readLong();
             Dir dir = Dir.ALL[in.readByte()];
             boolean exit = in.readBoolean();
+            int damage = version < 2 ? 0 : in.readInt();
             byte[] state = new byte[in.readInt()];
             in.readFully(state);
             Proto proto = f.catalog.protos.get(name);
@@ -262,6 +264,7 @@ public class RegionStore {
             }
             Node node = f.create(id, proto, pos, dir, exit);
             node.load(f, new DataInputStream(new ByteArrayInputStream(state)), version);
+            node.damage = damage;
             f.add(node);
         }
         for (int n = in.readInt(); n > 0; n--) {

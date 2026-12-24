@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:wall",
+      "count": 1
+    }
+  ]
+}

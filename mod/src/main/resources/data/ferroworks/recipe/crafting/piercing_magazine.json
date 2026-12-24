@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 6,
+  "ingredients": [
+    {
+      "item": "ferroworks:magazine",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:piercing_magazine",
+      "count": 2
+    }
+  ]
+}

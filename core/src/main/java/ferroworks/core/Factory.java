@@ -16,7 +16,10 @@ import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
+import ferroworks.core.node.Turret;
+import ferroworks.core.node.Wall;
 import ferroworks.core.power.PowerNet;
+import ferroworks.core.swarm.Pollution;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -49,6 +52,34 @@ public final class Factory {
 
     public Watcher watcher = i -> {};
 
+    /** What turrets shoot at. Ids are only valid while the game runs; 0 is nothing. */
+    public interface Foes {
+        /** The enemy a turret here should shoot at, or 0. */
+        int find(long pos, int range);
+
+        /** True while the enemy is alive, in range and in sight. */
+        boolean valid(int foe, long pos, int range);
+
+        void hit(int foe, int damage, Turret by);
+    }
+
+    public Foes foes = new Foes() {
+        @Override
+        public int find(long pos, int range) {
+            return 0;
+        }
+
+        @Override
+        public boolean valid(int foe, long pos, int range) {
+            return false;
+        }
+
+        @Override
+        public void hit(int foe, int damage, Turret by) {}
+    };
+
+    public final Pollution pollution = new Pollution();
+
     private final Map<Long, Node> cells = new HashMap<>();
     private final Map<Long, Node> byId = new HashMap<>();
     // Each list is in id order, which is also the order of placement.
@@ -60,6 +91,7 @@ public final class Factory {
     private final List<Inserter> inserters = new ArrayList<>();
     private final List<FluidNode> fluidNodes = new ArrayList<>();
     private final List<FluidNode> fluidTickers = new ArrayList<>();
+    private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
@@ -155,6 +187,8 @@ public final class Factory {
             case POLE -> new Pole(id, p, pos, dir);
             case LAB -> new Lab(this, id, p, pos, dir);
             case FRAME -> new Frame(id, p, pos, dir);
+            case WALL -> new Wall(id, p, pos, dir);
+            case TURRET -> new Turret(this, id, p, pos, dir);
             case PIPE -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
             case BOILER -> new Boiler(this, id, p, pos, dir);
@@ -177,6 +211,7 @@ public final class Factory {
             case Frame fr -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.add(d);
             case Lab l -> labs.add(l);
+            case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
             case FluidNode f -> {
                 fluidNodes.add(f);
@@ -185,13 +220,13 @@ public final class Factory {
             }
             default -> {}
         }
-        powerDirty |= !(n instanceof BeltNode || n instanceof Chest);
+        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall);
         touchAround(n);
     }
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, inserters, fluidNodes, fluidTickers, poles)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
     }
@@ -215,6 +250,7 @@ public final class Factory {
             case Frame fr -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.remove(d);
             case Lab l -> labs.remove(l);
+            case Turret t -> turrets.remove(t);
             case Pole p -> poles.remove(p);
             case FluidNode f -> {
                 loosenFluids();
@@ -223,9 +259,15 @@ public final class Factory {
             }
             default -> {}
         }
-        powerDirty |= !(n instanceof BeltNode || n instanceof Chest);
+        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall);
         relink.remove(n);
         touchAround(n);
+    }
+
+    /** Takes health away and returns true when nothing is left. The caller then removes the machine. */
+    public boolean hurt(Node n, int damage) {
+        n.damage += damage;
+        return n.damage >= n.proto.health();
     }
 
     private void loosenFluids() {
@@ -283,7 +325,9 @@ public final class Factory {
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
         for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
+        for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);
         belts.tick();
+        pollution.tick(nodes, time);
         time++;
     }
 }

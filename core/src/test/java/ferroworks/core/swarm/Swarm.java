@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /**
  * Many ground units that walk to one target. Each unit follows the shared {@link FlowField}, keeps some
- * distance from its neighbours and attacks what blocks its way. There is no path search per unit.
+ * distance from its neighbours and attacks what blocks its way. A stand-in for the real units, to test the map.
  */
 public final class Swarm {
     /** Position units per block. */

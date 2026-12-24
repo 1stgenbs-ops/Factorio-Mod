@@ -1,5 +1,7 @@
 {
   "values": [
-    "ferroworks:wooden_chest"
+    "ferroworks:wooden_chest",
+    "ferroworks:nest",
+    "ferroworks:nest_crust"
   ]
 }

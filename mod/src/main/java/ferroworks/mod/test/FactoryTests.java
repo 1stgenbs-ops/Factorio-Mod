@@ -7,6 +7,8 @@ import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
+import ferroworks.core.swarm.Cell;
+import ferroworks.core.swarm.Species;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
@@ -15,6 +17,7 @@ import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchData;
+import ferroworks.mod.swarm.Skitter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,6 +34,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -249,6 +253,62 @@ public final class FactoryTests {
                 h.assertTrue(factory(h).catalog.recipes.values().stream().anyMatch(x -> factory(h).catalog.items.name(x.out()[0].item()).equals(item)), "nothing makes " + item);
             }
         }
+        h.succeed();
+    }
+
+    /** A turret kills an enemy and then the nest next to it. */
+    @GameTest(template = ROOM, timeoutTicks = 400, batch = "turret")
+    public static void turretKillsEnemiesAndNests(GameTestHelper h) {
+        BlockPos nest = new BlockPos(8, 2, 4);
+        h.setBlock(nest, Content.NEST.get());
+        var hive = FactoryLevel.get(h.getLevel()).swarm.hive;
+        BlockPos at = h.absolutePos(nest);
+        h.assertTrue(hive.nestsIn(Cell.at(at.getX(), at.getZ())).stream().anyMatch(n -> n.x == at.getX() && n.z == at.getZ()), "the nest is known");
+        for (int x = 0; x < 9; x++) for (int z = 0; z < 6; z++) h.setBlock(x, 1, z, Blocks.STONE);
+        Skitter s = h.spawn(Content.SKITTERS.get(Species.SMALL).get(), new BlockPos(5, 2, 2));
+        Node turret = put(h, "gun_turret", 1, 2, 2, Direction.EAST);
+        give(h, turret, ours("magazine"), 10);
+        h.succeedWhen(() -> {
+            h.assertFalse(s.isAlive(), "the enemy still lives");
+            h.assertBlockNotPresent(Content.NEST.get(), nest);
+            h.assertTrue(hive.nestsIn(Cell.at(at.getX(), at.getZ())).stream().noneMatch(n -> n.x == at.getX() && n.z == at.getZ()), "the nest is forgotten");
+        });
+    }
+
+    /** A group breaks through a closed wall and destroys the furnace behind it. */
+    @GameTest(template = ROOM, timeoutTicks = 1200, batch = "attack", skyAccess = true)
+    public static void groupBreaksThroughAWall(GameTestHelper h) {
+        // Machines of other tests nearby would be attacked too.
+        for (Node n : List.copyOf(factory(h).nodes())) h.getLevel().removeBlock(BlockPos.of(n.pos), false);
+        for (int x = 0; x < 10; x++) for (int z = 0; z < 6; z++) h.setBlock(x, 1, z, Blocks.STONE);
+        for (int x = 1; x < 4; x++) for (int z = 1; z < 4; z++) put(h, x == 2 && z == 2 ? "stone_furnace" : "wall", x, 2, z, Direction.NORTH);
+        BlockPos furnace = h.absolutePos(new BlockPos(2, 2, 2)), from = h.absolutePos(new BlockPos(8, 2, 3));
+        // Attacks only come while a player is around. One without a connection is enough.
+        var player = FakePlayerFactory.getMinecraft(h.getLevel());
+        h.getLevel().players().add(player);
+        player.moveTo(furnace.getX(), furnace.getY() + 5, furnace.getZ());
+        var swarm = FactoryLevel.get(h.getLevel()).swarm;
+        long target = Cell.at(furnace.getX(), furnace.getZ());
+        for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.getLevel().setChunkForced(Cell.x(target) * 2 + x, Cell.z(target) * 2 + z, true);
+        var group = swarm.hive.muster(from.getX(), from.getZ(), target, Species.SMALL, 8);
+        int[] most = {0};
+        h.succeedWhen(() -> {
+            most[0] = Math.max(most[0], group.out[0]);
+            h.assertTrue(node(h, new BlockPos(2, 2, 2)) == null, "the furnace still stands, " + most[0] + " came");
+            h.assertTrue(most[0] == 8, "all of them came: " + most[0]);
+            swarm.hive.disband(group);
+            h.killAllEntitiesOfClass(Skitter.class);
+            h.getLevel().players().remove(player);
+        });
+    }
+
+    @GameTest(template = ROOM)
+    public static void repairKitRepairs(GameTestHelper h) {
+        Node wall = put(h, "wall", 2, 2, 2, Direction.NORTH);
+        FactoryLevel l = FactoryLevel.get(h.getLevel());
+        h.assertFalse(l.hurt(wall, 150), "still stands");
+        h.assertTrue(l.repair(h.absolutePos(new BlockPos(2, 2, 2)), 100) && wall.damage == 50, "repaired a part");
+        h.assertTrue(l.hurt(wall, 300) && node(h, new BlockPos(2, 2, 2)) == null, "destroyed");
         h.succeed();
     }
 

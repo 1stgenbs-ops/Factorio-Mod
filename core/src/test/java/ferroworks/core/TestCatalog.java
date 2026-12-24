@@ -25,6 +25,9 @@ final class TestCatalog {
         c.add(Proto.lab("lab", 1000, 60_000));
         c.packs = new int[]{c.items.id("red"), c.items.id("green")};
         c.add(Proto.pole("pole", 30, 5));
+        c.add(Proto.turret("turret", 2, 18));
+        c.add(Proto.wall("wall"));
+        c.ammo(c.items.id("magazine"), 5);
         c.add(Proto.fluid("pipe", Proto.Kind.PIPE, 0, false, 0));
         c.add(Proto.fluid("pump", Proto.Kind.PUMP, 0, false, 0));
         c.add(Proto.fluid("boiler", Proto.Kind.BOILER, 1_800_000, true, 30000));

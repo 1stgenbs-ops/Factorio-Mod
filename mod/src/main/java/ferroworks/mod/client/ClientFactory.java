@@ -6,16 +6,21 @@ import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Turret;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.Technology;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -28,9 +33,37 @@ final class ClientFactory implements ClientHooks.Receiver {
     private Factory factory;
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
     final Set<Inserter> inserters = new LinkedHashSet<>();
+    final Set<Turret> turrets = new LinkedHashSet<>();
 
     /** What the server last told about research. */
     final Research research = new Research();
+
+    /** What a turret on this client points at. */
+    static final class Aim {
+        int entity;
+        Vec3 at;
+        /** Client tick of the last shot. */
+        long shot;
+    }
+
+    final Map<Turret, Aim> aims = new LinkedHashMap<>();
+    long ticks;
+
+    @Override
+    public void aims(Packets.Aims p) {
+        for (Packets.Aims.Info i : p.aims()) {
+            if (!(factory().byId(i.turret()) instanceof Turret t)) continue;
+            Aim a = aims.computeIfAbsent(t, k -> new Aim());
+            a.entity = i.entity();
+            a.at = i.at();
+            a.shot = ticks;
+        }
+    }
+
+    @Override
+    public void meter(Packets.Meter p) {
+        Minecraft.getInstance().setScreen(new MeterScreen(p));
+    }
 
     @Override
     public void research(Packets.ResearchState p, RegistryAccess registries) {
@@ -47,6 +80,8 @@ final class ClientFactory implements ClientHooks.Receiver {
         factory = null;
         byChunk.clear();
         inserters.clear();
+        turrets.clear();
+        aims.clear();
     }
 
     private static long chunk(Node n) {
@@ -63,6 +98,7 @@ final class ClientFactory implements ClientHooks.Receiver {
             forget(f.at(n.pos));
             f.add(n);
             byChunk.computeIfAbsent(chunk(n), k -> new LinkedHashSet<>()).add(n);
+            if (n instanceof Turret t) turrets.add(t);
             if (n instanceof Inserter arm) {
                 arm.show(i.held(), i.phase());
                 inserters.add(arm);
@@ -76,6 +112,10 @@ final class ClientFactory implements ClientHooks.Receiver {
         Set<Node> there = byChunk.get(chunk(n));
         if (there != null) there.remove(n);
         if (n instanceof Inserter arm) inserters.remove(arm);
+        if (n instanceof Turret t) {
+            turrets.remove(t);
+            aims.remove(t);
+        }
     }
 
     void unload(ChunkPos pos) {
@@ -100,6 +140,7 @@ final class ClientFactory implements ClientHooks.Receiver {
     }
 
     void tick() {
+        ticks++;
         if (factory == null) return;
         factory.belts.tick();
         for (Inserter i : inserters) i.swing();

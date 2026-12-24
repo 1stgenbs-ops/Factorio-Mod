@@ -1,0 +1,24 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "GPG",
+    "GCG"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    }
+  },
+  "result": {
+    "id": "ferroworks:gun_turret",
+    "count": 1
+  }
+}

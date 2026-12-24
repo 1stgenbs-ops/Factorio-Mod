@@ -11,13 +11,22 @@ package ferroworks.core;
  * @param supply    pole supply area width, chest slots, or how many machines a control block needs
  * @param category  recipe category for crafters
  * @param pollution per minute, in thousandths
+ * @param health    what enemies have to take away before it breaks
  */
 public record Proto(String name, Kind kind, int watts, int drain, boolean burner,
-                    int speed, int reach, int supply, String category, int pollution) {
+                    int speed, int reach, int supply, String category, int pollution, int health) {
 
     public enum Kind {
         BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
-        PIPE, PUMP, BOILER, ENGINE
+        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL
+    }
+
+    private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
+        this(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, 200);
+    }
+
+    public Proto health(int health) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health);
     }
 
     public static Proto belt(String name, int speed) {
@@ -70,6 +79,23 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public static Proto frame(String name) {
         return new Proto(name, Kind.FRAME, 0, 0, false, 0, 0, 0, "", 0);
+    }
+
+    /**
+     * @param ticks between two shots
+     * @param range in blocks
+     */
+    public static Proto turret(String name, int ticks, int range) {
+        return new Proto(name, Kind.TURRET, 0, 0, false, ticks, range, 0, "", 0);
+    }
+
+    public static Proto wall(String name) {
+        return new Proto(name, Kind.WALL, 0, 0, false, 0, 0, 0, "", 0);
+    }
+
+    /** True for what enemies walk over. */
+    public boolean isFlat() {
+        return kind == Kind.BELT || kind == Kind.UNDERGROUND || kind == Kind.SPLITTER;
     }
 
     public boolean isControl() {

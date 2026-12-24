@@ -1,0 +1,271 @@
+package ferroworks.mod.swarm;
+
+import ferroworks.core.swarm.FlowField;
+import ferroworks.core.swarm.Hive;
+import ferroworks.core.swarm.Species;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.EnumSet;
+
+/**
+ * An enemy. It lives at a nest, or walks with a group to a factory. In a group it follows the shared direction
+ * map, so hundreds of them need no path of their own.
+ */
+public final class Skitter extends Monster {
+    /** Ticks without getting anywhere after which one leaves its group. */
+    private static final int LOST = 600;
+
+    public final Species species;
+    /** Where it belongs, or 0. At most one of them is set. */
+    private long nest, group;
+    /** Set together with one of them. */
+    private SwarmLevel swarm;
+    private int bite;
+
+    public Skitter(EntityType<? extends Skitter> type, Level level, Species species) {
+        super(type, level);
+        this.species = species;
+        xpReward = 1 + species.ordinal() * 4;
+    }
+
+    public static AttributeSupplier.Builder attributes(Species s) {
+        double speed = switch (s) {
+            case SMALL -> 0.35;
+            case MEDIUM, BIG -> 0.38;
+            case GIANT -> 0.42;
+        };
+        return createMonsterAttributes().add(Attributes.MAX_HEALTH, (double) s.health / Species.POINTS)
+                .add(Attributes.ATTACK_DAMAGE, (double) s.damage / Species.POINTS).add(Attributes.MOVEMENT_SPEED, speed)
+                .add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.FOLLOW_RANGE, 24)
+                .add(Attributes.KNOCKBACK_RESISTANCE, s.ordinal() * 0.3).add(Attributes.SAFE_FALL_DISTANCE, 6);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(1, new Bite());
+        goalSelector.addGoal(2, new March());
+        goalSelector.addGoal(5, new RandomStrollGoal(this, 0.6));
+        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this, Skitter.class).setAlertOthers());
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    void livesAt(SwarmLevel swarm, Hive.Nest n) {
+        this.swarm = swarm;
+        nest = n.id;
+        n.guards++;
+    }
+
+    void joins(SwarmLevel swarm, Hive.Group g) {
+        this.swarm = swarm;
+        group = g.id;
+    }
+
+    public boolean marches() {
+        return group != 0;
+    }
+
+    // ---- Coming and going ----
+
+    /** Nests and groups remember how many they have, so these are not saved with the chunk. */
+    @Override
+    public boolean shouldBeSaved() {
+        return nest == 0 && group == 0 && super.shouldBeSaved();
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return group == 0;
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        leave(getRemovalReason() == null || getRemovalReason().shouldDestroy());
+    }
+
+    private void leave(boolean died) {
+        if (nest != 0) {
+            Hive.Nest n = swarm.hive.nest(nest);
+            if (n != null) n.guards--;
+        }
+        if (group != 0) {
+            Hive.Group g = swarm.hive.group(group);
+            if (g != null) g.back(species, died);
+        }
+        nest = group = 0;
+    }
+
+    // ---- Fighting ----
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!source.is(DamageTypeTags.BYPASSES_ARMOR)) amount = (float) (species.afterArmour(amount * Species.POINTS) / Species.POINTS);
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        // Every bite counts, also when many of them attack at once.
+        target.invulnerableTime = 0;
+        return super.doHurtTarget(target);
+    }
+
+    @Override
+    public void aiStep() {
+        updateSwingTime();
+        if (bite > 0) bite--;
+        super.aiStep();
+    }
+
+    private void bite(BlockPos p) {
+        getLookControl().setLookAt(Vec3.atCenterOf(p));
+        if (bite > 0) return;
+        bite = species.attackTicks;
+        swing(InteractionHand.MAIN_HAND);
+        swarm.bite(p, species.damage);
+    }
+
+    private final class Bite extends MeleeAttackGoal {
+        Bite() {
+            super(Skitter.this, 1, false);
+        }
+
+        /** Players near the way are attacked, but nobody can hold up a group from the top of a pillar. */
+        private boolean worthIt() {
+            LivingEntity t = getTarget();
+            return group == 0 || t != null && Math.abs(t.getY() - getY()) < 2.5 && distanceToSqr(t) < 100;
+        }
+
+        @Override
+        public boolean canUse() {
+            return worthIt() && super.canUse();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return worthIt() && super.canContinueToUse();
+        }
+
+        @Override
+        protected void checkAndPerformAttack(LivingEntity target) {
+            if (bite > 0 || !isWithinMeleeAttackRange(target) || !getSensing().hasLineOfSight(target)) return;
+            bite = species.attackTicks;
+            swing(InteractionHand.MAIN_HAND);
+            doHurtTarget(target);
+        }
+    }
+
+    /** Follows the direction map to the factory and breaks what is in the way. */
+    private final class March extends Goal {
+        private int still;
+        private Vec3 last = Vec3.ZERO;
+
+        March() {
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            return group != 0;
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void start() {
+            getNavigation().stop();
+            still = 0;
+        }
+
+        @Override
+        public void tick() {
+            Hive.Group g = swarm.hive.group(group);
+            Ground ground = g == null ? null : swarm.ground(g.target);
+            if (ground == null || ground.ready() && ground.goals.length == 0) {
+                // The factory is gone. From now on it roams.
+                leave(true);
+                return;
+            }
+            if (!ground.ready()) return;
+            if (tickCount % 20 == 0) {
+                still = position().distanceToSqr(last) < 1 ? still + 20 : 0;
+                last = position();
+            }
+            int x = getBlockX(), z = getBlockZ(), d = ground.field.direction(x, z);
+            if (d >= 0) {
+                int tx = x + FlowField.DX[d], tz = z + FlowField.DZ[d];
+                BlockPos block = ground.obstacle(tx, tz) > 0 ? ground.obstacleAt(tx, tz) : null;
+                if (block == null && still >= 40) block = near(ground, x, z);
+                if (block != null) {
+                    still = Math.min(still, 40);
+                    bite(block);
+                } else {
+                    getMoveControl().setWantedPosition(tx + 0.5, getY(), tz + 0.5, 1);
+                }
+            } else if (still > LOST) {
+                leave(true);
+            } else if (Math.abs(x - ground.field.x0 - Ground.SIZE / 2) >= Ground.SIZE / 2 || Math.abs(z - ground.field.z0 - Ground.SIZE / 2) >= Ground.SIZE / 2) {
+                getMoveControl().setWantedPosition(ground.field.x0 + Ground.SIZE / 2.0, getY(), ground.field.z0 + Ground.SIZE / 2.0, 1);
+            } else if (still >= 40) {
+                BlockPos block = near(ground, x, z);
+                if (block != null) bite(block);
+            }
+        }
+
+        /** Something breakable next to it, for one that is stuck between things. */
+        private BlockPos near(Ground ground, int x, int z) {
+            for (int i = 0; i < 8; i++) {
+                int tx = x + FlowField.DX[i], tz = z + FlowField.DZ[i];
+                BlockPos p = ground.obstacle(tx, tz) > 0 ? ground.obstacleAt(tx, tz) : null;
+                if (p != null) return p;
+            }
+            return null;
+        }
+    }
+
+    // ---- Sounds ----
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return SoundEvents.SILVERFISH_AMBIENT;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.SILVERFISH_HURT;
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundEvents.SILVERFISH_DEATH;
+    }
+
+    @Override
+    public float getVoicePitch() {
+        return 0.9F - species.ordinal() * 0.15F + random.nextFloat() * 0.1F;
+    }
+}

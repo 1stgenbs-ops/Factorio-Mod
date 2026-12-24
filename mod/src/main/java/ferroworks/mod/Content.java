@@ -4,6 +4,7 @@ import ferroworks.core.Catalog;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.swarm.Species;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
@@ -11,12 +12,18 @@ import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchedRecipe;
+import ferroworks.mod.swarm.MeterItem;
+import ferroworks.mod.swarm.NestBlock;
+import ferroworks.mod.swarm.RepairItem;
+import ferroworks.mod.swarm.Skitter;
 import ferroworks.mod.worldgen.DepositFeature;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -33,14 +40,18 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -58,6 +69,8 @@ public final class Content {
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ferroworks.ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Ferroworks.ID);
 
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Ferroworks.ID);
+
     /** Machine blocks by the name of their type, in the order of the creative tab. */
     public static final Map<String, DeferredBlock<MachineBlock>> MACHINES = new LinkedHashMap<>();
     /** Deposit blocks and the item that each one gives. */
@@ -73,40 +86,64 @@ public final class Content {
     /** All science packs, in the order of the slots in a lab. New ones go at the end. */
     public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"));
 
+    /** Magazines and the damage of each shot, in points. */
+    public static final Map<DeferredItem<Item>, Integer> AMMO = new LinkedHashMap<>();
+
+    public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
+    public static final DeferredBlock<NestBlock> NEST = BLOCKS.register("nest", () -> new NestBlock(nestProperties().strength(15, 20).lightLevel(s -> 5)));
+    public static final DeferredBlock<Block> NEST_CRUST = BLOCKS.registerSimpleBlock("nest_crust", nestProperties().strength(1.5F, 6));
+
+    private static BlockBehaviour.Properties nestProperties() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.CRIMSON_NYLIUM).sound(SoundType.HONEY_BLOCK).noLootTable().pushReaction(PushReaction.BLOCK);
+    }
+
     static {
         TAB.add(BLUEPRINT);
+        TAB.add(ITEMS.register("pollution_meter", () -> new MeterItem(new Item.Properties().stacksTo(1))));
+        TAB.add(ITEMS.register("repair_kit", () -> new RepairItem(new Item.Properties().durability(30))));
         TAB.addAll(PACKS);
+        AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
+        AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
+        TAB.addAll(AMMO.keySet());
         TAB.add(RAW_TIN);
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
-        machine(Proto.belt("transport_belt", 24));
-        machine(Proto.belt("fast_transport_belt", 48));
-        machine(Proto.underground("underground_belt", 24, 4));
-        machine(Proto.underground("fast_underground_belt", 48, 6));
-        machine(Proto.splitter("splitter", 24));
-        machine(Proto.splitter("fast_splitter", 48));
-        machine(Proto.inserter("burner_inserter", swing(13), 1, 94_200, 0, true));
-        machine(Proto.inserter("inserter", swing(14), 1, 13_200, 400, false));
-        machine(Proto.inserter("long_inserter", swing(20), 2, 18_000, 400, false));
-        machine(Proto.inserter("fast_inserter", swing(40), 1, 46_200, 500, false));
-        machine(Proto.chest("wooden_chest", 16));
-        machine(Proto.chest("iron_chest", 32));
-        machine(Proto.drill("burner_drill", 250, 1, 150_000, true, 12_000));
-        machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000));
-        machine(Proto.furnace("stone_furnace", 1000, 90_000, true, 2_000));
-        machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000));
-        machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000));
-        machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000));
-        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000));
-        machine(Proto.frame("alloy_frame"));
-        machine(Proto.control("assembly_hall", "crafting"));
-        machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0));
-        machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0));
-        machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000));
-        machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0));
-        machine(Proto.lab("lab", 1000, 60_000));
+        machine(Proto.belt("transport_belt", 24).health(150));
+        machine(Proto.belt("fast_transport_belt", 48).health(160));
+        machine(Proto.underground("underground_belt", 24, 4).health(150));
+        machine(Proto.underground("fast_underground_belt", 48, 6).health(160));
+        machine(Proto.splitter("splitter", 24).health(170));
+        machine(Proto.splitter("fast_splitter", 48).health(180));
+        machine(Proto.inserter("burner_inserter", swing(13), 1, 94_200, 0, true).health(100));
+        machine(Proto.inserter("inserter", swing(14), 1, 13_200, 400, false).health(150));
+        machine(Proto.inserter("long_inserter", swing(20), 2, 18_000, 400, false).health(160));
+        machine(Proto.inserter("fast_inserter", swing(40), 1, 46_200, 500, false).health(150));
+        machine(Proto.chest("wooden_chest", 16).health(100));
+        machine(Proto.chest("iron_chest", 32).health(200));
+        machine(Proto.drill("burner_drill", 250, 1, 150_000, true, 12_000).health(150));
+        machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000).health(300));
+        machine(Proto.furnace("stone_furnace", 1000, 90_000, true, 2_000).health(200));
+        machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000).health(300));
+        machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000).health(200));
+        machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000).health(300));
+        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350));
+        machine(Proto.frame("alloy_frame").health(350));
+        machine(Proto.control("assembly_hall", "crafting").health(400));
+        machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0).health(150));
+        machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0).health(100));
+        machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000).health(200));
+        machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0).health(400));
+        machine(Proto.lab("lab", 1000, 60_000).health(150));
         // Wire reach is in quarter blocks.
-        machine(Proto.pole("small_pole", 30, 5));
-        machine(Proto.pole("medium_pole", 36, 7));
+        machine(Proto.pole("small_pole", 30, 5).health(100));
+        machine(Proto.pole("medium_pole", 36, 7).health(100));
+        machine(Proto.turret("gun_turret", 2, 18).health(400));
+        machine(Proto.wall("wall").health(350));
+        TAB.add(ITEMS.registerSimpleBlockItem(NEST));
+        TAB.add(ITEMS.registerSimpleBlockItem(NEST_CRUST));
+        skitter(Species.SMALL, 0.7F, 0.5F, 0xB98A4E);
+        skitter(Species.MEDIUM, 0.9F, 0.7F, 0xA8453A);
+        skitter(Species.BIG, 0.98F, 1, 0x4A6FA5);
+        skitter(Species.GIANT, 1.4F, 1.5F, 0x4F8A4B);
         deposit("iron_deposit", () -> Items.RAW_IRON, MapColor.COLOR_LIGHT_BLUE);
         deposit("copper_deposit", () -> Items.RAW_COPPER, MapColor.COLOR_ORANGE);
         deposit("coal_deposit", () -> Items.COAL, MapColor.COLOR_BLACK);
@@ -147,6 +184,14 @@ public final class Content {
         TAB.add(ITEMS.register(p.name(), () -> new MachineItem(b.get(), new Item.Properties())));
     }
 
+    private static void skitter(Species s, float width, float height, int color) {
+        String name = s.name().toLowerCase(Locale.ROOT) + "_skitter";
+        Supplier<EntityType<Skitter>> type = ENTITIES.register(name, () -> EntityType.Builder.<Skitter>of((t, l) -> new Skitter(t, l, s), MobCategory.MISC)
+                .sized(width, height).clientTrackingRange(8).build(name));
+        SKITTERS.put(s, type);
+        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0x2A1D1A, new Item.Properties())));
+    }
+
     private static void deposit(String name, Supplier<Item> gives, MapColor color) {
         DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives,
                 BlockBehaviour.Properties.of().mapColor(color).strength(2, 6).sound(SoundType.STONE).noLootTable()
@@ -156,7 +201,8 @@ public final class Content {
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, ENTITIES)) r.register(bus);
+        bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
     }
 
     /** A catalog with all machines and stack sizes but without recipes. */
@@ -164,6 +210,7 @@ public final class Content {
         Catalog c = new Catalog();
         for (DeferredBlock<MachineBlock> b : MACHINES.values()) c.add(b.get().proto);
         c.packs = PACKS.stream().mapToInt(p -> id(c, p.get())).toArray();
+        AMMO.forEach((item, damage) -> c.ammo(id(c, item.get()), damage));
         return c;
     }
 

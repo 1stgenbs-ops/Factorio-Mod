@@ -27,6 +27,8 @@
     "ferroworks:lab",
     "ferroworks:small_pole",
     "ferroworks:medium_pole",
+    "ferroworks:gun_turret",
+    "ferroworks:wall",
     "ferroworks:iron_deposit",
     "ferroworks:copper_deposit",
     "ferroworks:coal_deposit",

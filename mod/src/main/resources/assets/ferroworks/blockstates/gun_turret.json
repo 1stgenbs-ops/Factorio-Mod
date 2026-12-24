@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/gun_turret"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/gun_turret",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/gun_turret",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/gun_turret",
+      "y": 270
+    }
+  }
+}

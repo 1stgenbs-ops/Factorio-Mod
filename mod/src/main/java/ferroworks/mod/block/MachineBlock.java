@@ -45,7 +45,7 @@ public class MachineBlock extends Block {
 
     private static final VoxelShape BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
             INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), POLE = box(6, 0, 6, 10, 16, 10),
-            CHEST = box(1, 0, 1, 15, 14, 15);
+            CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), WALL = box(0, 0, 0, 16, 24, 16);
 
     /** How a belt looks. The names tell where the items come from, or which way it slopes. */
     public enum BeltShape implements StringRepresentable {
@@ -103,7 +103,7 @@ public class MachineBlock extends Block {
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
-            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB -> true;
+            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB, TURRET, WALL -> true;
             case CRAFTER -> !proto.isControl();
             default -> false;
         };
@@ -134,8 +134,15 @@ public class MachineBlock extends Block {
             case PIPE -> PIPE;
             case POLE -> POLE;
             case CHEST -> CHEST;
+            case TURRET -> TURRET;
             default -> Shapes.block();
         };
+    }
+
+    /** Like fences, walls are too high to jump over. */
+    @Override
+    protected VoxelShape getCollisionShape(BlockState s, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return proto.kind() == Kind.WALL ? WALL : super.getCollisionShape(s, level, pos, context);
     }
 
     @Override

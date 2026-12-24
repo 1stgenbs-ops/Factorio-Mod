@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:magazine",
+      "count": 1
+    }
+  ]
+}

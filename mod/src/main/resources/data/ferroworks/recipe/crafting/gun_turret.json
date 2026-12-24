@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:gun_turret",
+      "count": 1
+    }
+  ]
+}

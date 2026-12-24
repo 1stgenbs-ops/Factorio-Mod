@@ -10,11 +10,13 @@ import ferroworks.core.belt.Line;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
+import ferroworks.core.node.Turret;
 import ferroworks.mod.Ferroworks;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -24,6 +26,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -80,6 +83,7 @@ final class FactoryRenderer {
         for (Line line : f.belts.lines()) belt(line, view);
         TextureAtlasSprite metal = atlas("block/arm"), wire = atlas("block/wire");
         for (Inserter i : ClientFactory.INSTANCE.inserters) if (visible(i.pos, 2, ARM_RANGE, view)) arm(i, metal);
+        for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal);
         f.nets();
         for (Node n : f.nodes()) if (n instanceof Pole p) wires(p, wire, view);
         buffers.endBatch(type);
@@ -219,6 +223,36 @@ final class FactoryRenderer {
             vertex(x0 + px, y0 + py, z0 + pz, u1, v0, light, shade);
             vertex(x1 + px, y1 + py, z1 + pz, u1, v1, light, shade);
             vertex(x1 + ox, y1 + oy, z1 + oz, u0, v1, light, shade);
+        }
+    }
+
+    // ---- Turrets ----
+
+    /** Two barrels that point at the enemy, and a short flash of light while it fires. */
+    private void turret(Turret t, TextureAtlasSprite metal) {
+        ClientFactory.Aim a = ClientFactory.INSTANCE.aims.get(t);
+        float dx = t.dir.dx, dy = 0, dz = t.dir.dz, far = 0;
+        double x0 = Pos.x(t.pos) + 0.5, y0 = Pos.y(t.pos) + 0.72, z0 = Pos.z(t.pos) + 0.5;
+        if (a != null) {
+            Entity e = a.entity == 0 ? null : level.getEntity(a.entity);
+            Vec3 at = e == null ? a.at : e.getPosition(1 - rest).add(0, e.getBbHeight() / 2, 0);
+            Vec3 way = at.subtract(x0, y0, z0);
+            far = (float) way.length();
+            way = way.normalize();
+            dx = (float) way.x;
+            dy = (float) way.y;
+            dz = (float) way.z;
+        }
+        int light = light(t.pos);
+        float x = (float) (x0 - cx), y = (float) (y0 - cy), z = (float) (z0 - cz), flat = Math.max(1E-3F, Mth.sqrt(dx * dx + dz * dz));
+        beam(x - dx * 0.3F, y - dy * 0.3F, z - dz * 0.3F, x + dx * 0.3F, y + dy * 0.3F, z + dz * 0.3F, 0.2F, metal, light);
+        for (int side = -1; side <= 1; side += 2) {
+            float sx = x - dz / flat * 0.1F * side, sz = z + dx / flat * 0.1F * side;
+            beam(sx, y, sz, sx + dx * 0.85F, y + dy * 0.85F, sz + dz * 0.85F, 0.05F, metal, light);
+            long age = a == null ? 99 : ClientFactory.INSTANCE.ticks - a.shot;
+            if (age > 4 || (ClientFactory.INSTANCE.ticks + (side > 0 ? 1 : 0)) % 2 == 0) continue;
+            float from = 1 + (ClientFactory.INSTANCE.ticks * 3 + 1 - rest) % 4 / 4 * Math.max(0, far - 3), to = Math.min(far, from + 2);
+            beam(sx + dx * from, y + dy * from, sz + dz * from, sx + dx * to, y + dy * to, sz + dz * to, 0.02F, atlas("block/tracer"), LightTexture.FULL_BRIGHT);
         }
     }
 

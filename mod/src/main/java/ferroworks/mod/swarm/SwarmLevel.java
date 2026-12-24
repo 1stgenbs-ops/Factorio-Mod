@@ -1,0 +1,510 @@
+package ferroworks.mod.swarm;
+
+import ferroworks.core.Factory;
+import ferroworks.core.Pos;
+import ferroworks.core.node.Node;
+import ferroworks.core.node.Turret;
+import ferroworks.core.swarm.Cell;
+import ferroworks.core.swarm.Hive;
+import ferroworks.core.swarm.Species;
+import ferroworks.core.swarm.Terrain;
+import ferroworks.mod.Content;
+import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Ferroworks;
+import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.net.Packets;
+import ferroworks.mod.worldgen.DepositMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+/** Pollution, nests, enemies and what turrets shoot at, for one dimension. */
+public final class SwarmLevel implements Factory.Foes, Hive.World {
+    /** Blocks besides machines that enemies break when they are in the way. */
+    public static final TagKey<Block> BREAKS = TagKey.create(Registries.BLOCK, Ferroworks.id("enemies_break"));
+    /** Ground on which a nest may grow. */
+    private static final TagKey<Block> NEST_GROUND = TagKey.create(Registries.BLOCK, Ferroworks.id("nest_ground"));
+    public static final ResourceKey<DamageType> BULLET = ResourceKey.create(Registries.DAMAGE_TYPE, Ferroworks.id("bullet"));
+    /** Whether nests appear in new land, and whether they send groups to factories. */
+    public static final GameRules.Key<GameRules.BooleanValue> NESTS = GameRules.register("ferroworksNests", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true));
+    public static final GameRules.Key<GameRules.BooleanValue> ATTACKS = GameRules.register("ferroworksAttacks", GameRules.Category.MOBS, GameRules.BooleanValue.create(true));
+
+    /** Decided at once about squares of this many chunks. */
+    private static final int REGION = 8;
+    /** Blocks around the starting point without nests. */
+    private static final int SAFE = 250;
+    /** Nests do not appear this close to machines, in cells, or where players have spent this many ticks. */
+    private static final int KEEP_AWAY = 5, LIVED_IN = 12_000;
+    /** Enemies of groups that walk around at once. The others wait for their turn. */
+    private static final int MOST = 200, PER_SECOND = 12;
+    /** Blocks from the target at which a group turns into real enemies. */
+    private static final int APPEAR = 72;
+    private static final int GUARDS = 7, CROWD = 6, GUARD_RANGE = 64;
+    private static final int WATCH = 8;
+    private static final int ALARM = 1200;
+
+    public final Hive hive;
+    private final ServerLevel level;
+    private final FactoryLevel home;
+    private final Factory factory;
+    private final Map<Long, Ground> grounds = new HashMap<>();
+    /** Damage to blocks that are not machines. Forgotten when the game stops. */
+    private final Map<Long, Integer> bitten = new HashMap<>();
+    /** Set while nests are built to follow the records. */
+    private boolean quiet;
+    private long alarm = -ALARM;
+
+    // For turrets.
+    private List<LivingEntity> enemies = List.of();
+    private long enemiesAt = -1;
+    private final Map<Turret, Packets.Aims.Info> aims = new HashMap<>();
+
+    /** Makes the game rules known. They have to exist before any world is loaded. */
+    public static void init() {}
+
+    public SwarmLevel(ServerLevel level, FactoryLevel home, Factory factory) {
+        this.level = level;
+        this.home = home;
+        this.factory = factory;
+        hive = new Hive(factory.pollution, this);
+        factory.pollution.ground = this::absorbs;
+        factory.foes = this;
+        level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, (tag, registries) -> new Data().read(tag)), "ferroworks_swarm");
+        // Only now, because loading goes through the same calls.
+        factory.pollution.reached = c -> explore(Math.floorDiv(Cell.x(c) * 2, REGION), Math.floorDiv(Cell.z(c) * 2, REGION));
+    }
+
+    private final class Data extends SavedData {
+        Data read(CompoundTag tag) {
+            try {
+                hive.load(new DataInputStream(new ByteArrayInputStream(tag.getByteArray("data"))));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return this;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try {
+                hive.save(new DataOutputStream(bytes));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            tag.putByteArray("data", bytes.toByteArray());
+            return tag;
+        }
+
+        /** Something changes every second. */
+        @Override
+        public boolean isDirty() {
+            return true;
+        }
+    }
+
+    // ---- The land ----
+
+    private Holder<Biome> biome(int x, int z) {
+        return level.getUncachedNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(100), QuartPos.fromBlock(z));
+    }
+
+    /** Works for land that does not exist yet, because it only asks for biomes. */
+    private int absorbs(long cell) {
+        int sum = 0;
+        for (int i = 0; i < 4; i++) {
+            Holder<Biome> b = biome((Cell.x(cell) << Cell.SHIFT) + 8 + (i & 1) * 16, (Cell.z(cell) << Cell.SHIFT) + 8 + (i >> 1) * 16);
+            if (b.is(BiomeTags.IS_FOREST) || b.is(BiomeTags.IS_TAIGA) || b.is(BiomeTags.IS_JUNGLE)) sum += 12_000;
+            else if (b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_RIVER)) sum += 1_500;
+            else if (b.is(BiomeTags.HAS_DESERT_PYRAMID) || b.is(BiomeTags.IS_BADLANDS)) sum += 900;
+            else sum += 1_100;
+        }
+        return sum / 4;
+    }
+
+    @Override
+    public boolean land(long cell) {
+        return !biome(Cell.middle(Cell.x(cell)), Cell.middle(Cell.z(cell))).is(BiomeTags.IS_OCEAN);
+    }
+
+    /** Nothing is destroyed while nobody is around. */
+    @Override
+    public boolean watched(long cell) {
+        BlockPos middle = new BlockPos(Cell.middle(Cell.x(cell)), 0, Cell.middle(Cell.z(cell)));
+        return level.isPositionEntityTicking(middle) && level.players().stream()
+                .anyMatch(p -> !p.isSpectator() && Cell.distance(Cell.at(p.getBlockX(), p.getBlockZ()), cell) <= WATCH);
+    }
+
+    @Override
+    public boolean free(long cell) {
+        int x = Cell.middle(Cell.x(cell)), z = Cell.middle(Cell.z(cell));
+        return !nearStart(x, z) && factory.nodes().stream().noneMatch(n -> Cell.distance(Cell.at(n.pos), cell) <= KEEP_AWAY);
+    }
+
+    private boolean nearStart(int x, int z) {
+        BlockPos a = DepositMap.of(level).centre(), b = level.getSharedSpawnPos();
+        return Math.hypot(x - a.getX(), z - a.getZ()) < SAFE || Math.hypot(x - b.getX(), z - b.getZ()) < SAFE;
+    }
+
+    private boolean peaceful() {
+        return level.getDifficulty() == Difficulty.PEACEFUL;
+    }
+
+    /** Decides about the nests in one square, once. The further from the start, the more there are. */
+    private void explore(int rx, int rz) {
+        if (level.dimension() != Level.OVERWORLD || peaceful() || !level.getGameRules().getBoolean(NESTS)) return;
+        if (!hive.seen.add(Pos.of(rx, 0, rz))) return;
+        BlockPos start = DepositMap.of(level).centre();
+        int size = REGION * 16;
+        double far = Math.hypot(rx * size + size / 2.0 - start.getX(), rz * size + size / 2.0 - start.getZ());
+        Random r = new Random(DepositMap.hash(level.getSeed(), rx, rz, 77));
+        if (r.nextDouble() > Math.min(0.65, 0.2 + (far - SAFE) / 3000)) return;
+        int count = 2 + r.nextInt((int) Math.min(13, 1 + far / 250));
+        int cx = 2 + r.nextInt(REGION - 4), cz = 2 + r.nextInt(REGION - 4);
+        for (int i = 0; i < count; i++) {
+            // One per chunk at most, close to the middle of the group.
+            int chunkX = rx * REGION + Math.clamp(cx + r.nextInt(5) - 2, 0, REGION - 1), chunkZ = rz * REGION + Math.clamp(cz + r.nextInt(5) - 2, 0, REGION - 1);
+            int x = chunkX * 16 + 4 + r.nextInt(8), z = chunkZ * 16 + 4 + r.nextInt(8);
+            long cell = Cell.at(x, z);
+            if (nearStart(x, z) || !land(cell) || !free(cell)) continue;
+            if (hive.nestsIn(cell).stream().anyMatch(n -> n.x >> 4 == chunkX && n.z >> 4 == chunkZ)) continue;
+            hive.found(x, z);
+            build(level.getChunkSource().getChunkNow(chunkX, chunkZ));
+        }
+    }
+
+    /** Compares the nests in a freshly loaded chunk with the records. */
+    public void check(LevelChunk chunk) {
+        explore(Math.floorDiv(chunk.getPos().x, REGION), Math.floorDiv(chunk.getPos().z, REGION));
+        build(chunk);
+    }
+
+    private void build(LevelChunk chunk) {
+        if (chunk == null) return;
+        ChunkPos c = chunk.getPos();
+        for (Hive.Nest n : List.copyOf(hive.nestsIn(Cell.at(c.getMinBlockX(), c.getMinBlockZ())))) {
+            if (n.x >> 4 != c.x || n.z >> 4 != c.z) continue;
+            if (n.y == Hive.NO_HEIGHT) {
+                if (peaceful()) continue;
+                if (chunk.getInhabitedTime() > LIVED_IN || !raise(n)) hive.remove(n, false);
+            } else if (!level.getBlockState(new BlockPos(n.x, n.y, n.z)).is(Content.NEST)) {
+                hive.remove(n, false);
+            }
+        }
+    }
+
+    /** Builds the mound of a nest. Returns false when this is no place for one. */
+    private boolean raise(Hive.Nest n) {
+        int[] tops = new int[25];
+        int middle = ground(n.x, n.z);
+        for (int i = 0; i < 25; i++) {
+            tops[i] = ground(n.x + i % 5 - 2, n.z + i / 5 - 2);
+            if (tops[i] == Hive.NO_HEIGHT || Math.abs(tops[i] - middle) > 3) return false;
+        }
+        quiet = true;
+        try {
+            BlockState crust = Content.NEST_CRUST.get().defaultBlockState();
+            for (int i = 0; i < 25; i++) {
+                int dx = i % 5 - 2, dz = i / 5 - 2, away = Math.abs(dx) + Math.abs(dz);
+                if (away == 4) continue;
+                int height = away == 0 ? 1 : away <= 2 && (dx == 0 || dz == 0 || (dx + dz & 2) == 0) ? 1 : 0;
+                for (int y = tops[i]; y <= middle + height || y == tops[i]; y++) level.setBlockAndUpdate(new BlockPos(n.x + dx, y, n.z + dz), crust);
+            }
+            n.y = middle + 2;
+            level.setBlockAndUpdate(new BlockPos(n.x, n.y, n.z), Content.NEST.get().defaultBlockState());
+        } finally {
+            quiet = false;
+        }
+        return true;
+    }
+
+    /** Height of the natural ground, or NO_HEIGHT where something else is. */
+    private int ground(int x, int z) {
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
+        for (int i = 0; i < 24 && level.getBlockState(p).is(BlockTags.LOGS); i++) p.move(0, -1, 0);
+        return level.getBlockState(p).is(NEST_GROUND) ? p.getY() : Hive.NO_HEIGHT;
+    }
+
+    private Hive.Nest nestAt(BlockPos p) {
+        for (Hive.Nest n : hive.nestsIn(Cell.at(p.getX(), p.getZ()))) if (n.x == p.getX() && n.y == p.getY() && n.z == p.getZ()) return n;
+        return null;
+    }
+
+    void nestPlaced(BlockPos p) {
+        if (quiet || nestAt(p) != null) return;
+        hive.found(p.getX(), p.getZ()).y = p.getY();
+    }
+
+    void nestGone(BlockPos p) {
+        Hive.Nest n = nestAt(p);
+        if (!quiet && n != null) hive.remove(n, true);
+    }
+
+    // ---- Every tick ----
+
+    public void tick() {
+        long time = factory.time();
+        if (time % 20 == 0) second();
+        grounds.values().removeIf(g -> time - g.lastUsed > 200);
+        for (Ground g : grounds.values()) g.tick(time);
+        if (time % 3 == 0 && !aims.isEmpty()) {
+            Map<Long, List<Packets.Aims.Info>> byChunk = new HashMap<>();
+            aims.forEach((t, a) -> byChunk.computeIfAbsent(ChunkPos.asLong(BlockPos.of(t.pos)), k -> new ArrayList<>()).add(a));
+            byChunk.forEach((c, list) -> PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(c), new Packets.Aims(list)));
+            aims.clear();
+        }
+    }
+
+    private void second() {
+        boolean attacks = !peaceful() && level.getGameRules().getBoolean(ATTACKS);
+        hive.second(!level.players().isEmpty(), attacks);
+        if (peaceful() || level.players().isEmpty()) return;
+        for (Hive.Nest n : List.copyOf(hive.nests())) if (n.y != Hive.NO_HEIGHT) guard(n);
+        for (Hive.Group g : List.copyOf(hive.groups())) lead(g);
+    }
+
+    private void guard(Hive.Nest n) {
+        if (n.cooldown > 0) n.cooldown -= 20;
+        if (n.cooldown > 0 || n.guards >= GUARDS || !level.isPositionEntityTicking(new BlockPos(n.x, 0, n.z))) return;
+        Vec3 at = new Vec3(n.x + 0.5, n.y, n.z + 0.5);
+        if (level.getNearestPlayer(at.x, at.y, at.z, GUARD_RANGE, false) == null) return;
+        if (level.getEntitiesOfClass(Skitter.class, new net.minecraft.world.phys.AABB(at, at).inflate(8)).size() >= CROWD) return;
+        for (int i = 0; i < 8; i++) {
+            int x = n.x + level.random.nextInt(9) - 4, z = n.z + level.random.nextInt(9) - 4;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (Math.abs(y - n.y) > 4) continue;
+            Skitter s = spawn(Species.pick(hive.evolution(), level.random::nextLong), x, y, z);
+            if (s == null) continue;
+            s.livesAt(this, n);
+            level.addFreshEntity(s);
+            // From six seconds down to two and a half.
+            n.cooldown = (int) (120 - 70 * hive.evolution());
+            return;
+        }
+    }
+
+    /** Makes one that is not yet in the world, or returns null when it does not fit. */
+    private Skitter spawn(Species species, int x, int y, int z) {
+        Skitter s = Content.SKITTERS.get(species).get().create(level);
+        s.moveTo(x + 0.5, y, z + 0.5, level.random.nextFloat() * 360, 0);
+        return level.noCollision(s) ? s : null;
+    }
+
+    private void lead(Hive.Group g) {
+        if (java.util.Arrays.stream(g.waiting).sum() == 0 || !watched(g.target)) return;
+        double d = Math.hypot(g.x - Cell.middle(Cell.x(g.target)), g.z - Cell.middle(Cell.z(g.target)));
+        if (d > APPEAR || !level.isPositionEntityTicking(new BlockPos(g.x, 0, g.z))) {
+            hive.walk(g);
+            return;
+        }
+        Ground ground = ground(g.target);
+        if (!ground.ready()) return;
+        if (ground.goals.length == 0) {
+            hive.disband(g);
+            return;
+        }
+        int walking = hive.groups().stream().mapToInt(o -> java.util.Arrays.stream(o.out).sum()).sum();
+        boolean any = false;
+        for (int i = 0; i < PER_SECOND * 3 && walking < MOST; i++) {
+            int x = g.x + level.random.nextInt(13) - 6, z = g.z + level.random.nextInt(13) - 6;
+            if (!ground.field.reachable(x, z) || ground.floor(x, z) == Terrain.NO_GROUND || ground.obstacle(x, z) > 0) continue;
+            Species next = g.release();
+            if (next == null) return;
+            Skitter s = spawn(next, x, ground.floor(x, z) + 1, z);
+            if (s == null) {
+                g.back(next, false);
+                continue;
+            }
+            s.joins(this, g);
+            level.addFreshEntity(s);
+            any = true;
+            walking++;
+            if (i >= PER_SECOND) break;
+        }
+        // No room here, so they come out a little further on.
+        if (!any && walking < MOST) {
+            if (d > 24) hive.walk(g);
+            else hive.disband(g);
+        }
+    }
+
+    Ground ground(long target) {
+        Ground g = grounds.computeIfAbsent(target, t -> new Ground(level, factory, Cell.middle(Cell.x(t)), Cell.middle(Cell.z(t))));
+        g.lastUsed = factory.time();
+        return g;
+    }
+
+    // ---- Damage ----
+
+    /** An enemy bites into a machine or another block. */
+    void bite(BlockPos p, int damage) {
+        BlockState s = level.getBlockState(p);
+        Node n = factory.at(p.asLong());
+        boolean gone;
+        if (n != null) {
+            gone = home.hurt(n, damage);
+            alarm(p);
+        } else if (Ground.breakable(level, p, s)) {
+            int health = Ground.blockHealth(level, p, s), sum = bitten.merge(p.asLong(), damage, Integer::sum);
+            gone = sum >= health;
+            level.destroyBlockProgress(crack(p), p, gone ? -1 : sum * 10 / health);
+            if (gone) {
+                bitten.remove(p.asLong());
+                level.destroyBlock(p, true);
+            }
+        } else {
+            gone = true;
+        }
+        if (!gone) level.playSound(null, p, s.getSoundType(level, p, null).getHitSound(), SoundSource.HOSTILE, 0.7F, 0.8F);
+        if (gone) for (Ground g : grounds.values()) g.changed(p.getX(), p.getZ());
+    }
+
+    /** The number under which clients keep the cracks of a block. No player or animal has a negative one. */
+    public static int crack(BlockPos p) {
+        return p.hashCode() | Integer.MIN_VALUE;
+    }
+
+    private void alarm(BlockPos p) {
+        if (factory.time() - alarm < ALARM) return;
+        alarm = factory.time();
+        for (ServerPlayer player : level.players()) {
+            player.sendSystemMessage(Component.translatable("message.ferroworks.attack", p.getX(), p.getY(), p.getZ()));
+            player.playNotifySound(SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1, 0.7F);
+        }
+    }
+
+    // ---- Turrets ----
+
+    /** Turrets shoot over machines and walls, but not through anything else. */
+    private boolean sees(Vec3 from, Vec3 to) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()) {
+            @Override
+            public VoxelShape getBlockShape(BlockState s, BlockGetter l, BlockPos p) {
+                return s.getBlock() instanceof MachineBlock || s.is(Content.NEST) || s.is(Content.NEST_CRUST) ? Shapes.empty() : super.getBlockShape(s, l, p);
+            }
+        }).getType() == HitResult.Type.MISS;
+    }
+
+    private static Vec3 muzzle(long pos) {
+        return new Vec3(Pos.x(pos) + 0.5, Pos.y(pos) + 0.8, Pos.z(pos) + 0.5);
+    }
+
+    private static boolean hostile(Entity e) {
+        return e instanceof Enemy && !(e instanceof NeutralMob);
+    }
+
+    @Override
+    public int find(long pos, int range) {
+        long time = factory.time();
+        if (time - enemiesAt >= 5 || time < enemiesAt) {
+            enemiesAt = time;
+            enemies = new ArrayList<>();
+            for (Entity e : level.getAllEntities()) if (e instanceof LivingEntity l && l.isAlive() && hostile(e)) enemies.add(l);
+        }
+        Vec3 from = muzzle(pos);
+        double reach = range * range;
+        List<LivingEntity> near = new ArrayList<>();
+        for (LivingEntity e : enemies) if (e.isAlive() && e.distanceToSqr(from) <= reach) near.add(e);
+        near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(from)));
+        for (int i = 0; i < Math.min(6, near.size()); i++) if (sees(from, near.get(i).getBoundingBox().getCenter())) return near.get(i).getId();
+        long cell = Cell.at(pos);
+        for (int i = 0; i < 9; i++) {
+            for (Hive.Nest n : hive.nestsIn(Cell.of(Cell.x(cell) + i % 3 - 1, Cell.z(cell) + i / 3 - 1))) {
+                if (n.y != Hive.NO_HEIGHT && valid(-(int) n.id, pos, range)) return -(int) n.id;
+            }
+        }
+        return 0;
+    }
+
+    /** The place to aim at, or null when the enemy is dead or not loaded. */
+    private Vec3 place(int foe) {
+        if (foe > 0) return level.getEntity(foe) instanceof LivingEntity e && e.isAlive() ? e.getBoundingBox().getCenter() : null;
+        Hive.Nest n = hive.nest(-foe);
+        return n == null || !level.isLoaded(new BlockPos(n.x, n.y, n.z)) ? null : new Vec3(n.x + 0.5, n.y + 0.5, n.z + 0.5);
+    }
+
+    @Override
+    public boolean valid(int foe, long pos, int range) {
+        Vec3 from = muzzle(pos), to = place(foe);
+        return to != null && to.distanceToSqr(from) <= (range + 1) * (range + 1) && sees(from, to);
+    }
+
+    @Override
+    public void hit(int foe, int damage, Turret by) {
+        Vec3 to = place(foe);
+        if (to == null) {
+            by.lost();
+            return;
+        }
+        aims.put(by, new Packets.Aims.Info(by.id, Math.max(foe, 0), to));
+        if (by.rounds() % 2 == 0) {
+            level.playSound(null, BlockPos.of(by.pos), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.BLOCKS, 0.5F, 1.7F);
+        }
+        if (foe > 0) {
+            LivingEntity e = (LivingEntity) level.getEntity(foe);
+            e.invulnerableTime = 0;
+            Vec3 speed = e.getDeltaMovement();
+            e.hurt(new DamageSource(level.registryAccess().holderOrThrow(BULLET)), (float) damage / Species.POINTS);
+            e.setDeltaMovement(speed);
+            if (!e.isAlive()) by.lost();
+        } else {
+            Hive.Nest n = hive.nest(-foe);
+            n.health -= damage;
+            BlockPos p = new BlockPos(n.x, n.y, n.z);
+            level.destroyBlockProgress(crack(p), p, n.health <= 0 ? -1 : 9 - n.health * 9 / Hive.NEST_HEALTH);
+            if (n.health > 0) return;
+            level.destroyBlock(p, false);
+            by.lost();
+        }
+    }
+}

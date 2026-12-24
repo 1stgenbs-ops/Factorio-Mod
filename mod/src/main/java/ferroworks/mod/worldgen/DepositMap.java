@@ -44,6 +44,10 @@ public final class DepositMap {
         return ALL.computeIfAbsent(level, DepositMap::new);
     }
 
+    public BlockPos centre() {
+        return centre;
+    }
+
     /** One patch of each resource per square of this size. */
     private static final int REGION = 256;
     /** One for each of {@link Content#DEPOSITS}, in the same order. */
@@ -54,7 +58,7 @@ public final class DepositMap {
 
     private record Patch(int x, int z, int radius, int kind) {}
 
-    private static long hash(long seed, int a, int b, int c) {
+    public static long hash(long seed, int a, int b, int c) {
         long h = seed ^ a * 0x9E3779B97F4A7C15L ^ b * 0xC2B2AE3D27D4EB4FL ^ c * 0x165667B19E3779F9L;
         h = (h ^ h >>> 30) * 0xBF58476D1CE4E5B9L;
         h = (h ^ h >>> 27) * 0x94D049BB133111EBL;

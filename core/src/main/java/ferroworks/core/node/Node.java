@@ -13,13 +13,15 @@ import java.util.function.IntPredicate;
 
 /** One placed thing in the factory. The Minecraft block only shows it. */
 public abstract class Node {
-    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE, NO_RESEARCH }
+    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE, NO_RESEARCH, NO_AMMO }
 
     public final long id;
     public final Proto proto;
     public final long pos;
     public final Dir dir;
     public Status status = Status.IDLE;
+    /** Health taken away by enemies. */
+    public int damage;
     /** Inserters that sleep until this node changes. */
     private Inserter[] sleepers = new Inserter[0];
 

@@ -24,6 +24,7 @@ import ferroworks.mod.block.MachineBlock.BeltShape;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchData;
+import ferroworks.mod.swarm.SwarmLevel;
 import ferroworks.mod.worldgen.DepositMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -82,6 +83,7 @@ public final class FactoryLevel {
     private static final int LINE_REFRESH = 100;
 
     public final Factory factory;
+    public final SwarmLevel swarm;
     private final ServerLevel level;
     private final RegionStore store;
 
@@ -118,6 +120,7 @@ public final class FactoryLevel {
         store = new RegionStore(DimensionType.getStorageFolder(level.dimension(),
                 level.getServer().getWorldPath(LevelResource.ROOT)).resolve(Ferroworks.ID));
         load();
+        swarm = new SwarmLevel(level, this, factory);
     }
 
     public static FactoryLevel get(ServerLevel level) {
@@ -241,6 +244,29 @@ public final class FactoryLevel {
         List<Node> news = added.get(chunk(n));
         if (news != null) news.remove(n);
         gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
+    }
+
+    /** Damage by enemies. Returns true when the machine is destroyed. Only what was inside is left of it. */
+    public boolean hurt(Node n, int damage) {
+        BlockPos pos = BlockPos.of(n.pos);
+        boolean gone = factory.hurt(n, damage);
+        showDamage(n, gone);
+        if (gone) level.destroyBlock(pos, false);
+        return gone;
+    }
+
+    /** Returns false when there was nothing to repair. */
+    public boolean repair(BlockPos pos, int points) {
+        Node n = factory.at(pos.asLong());
+        if (n == null || n.damage == 0) return false;
+        n.damage = Math.max(0, n.damage - points);
+        showDamage(n, n.damage == 0);
+        return true;
+    }
+
+    private void showDamage(Node n, boolean none) {
+        BlockPos pos = BlockPos.of(n.pos);
+        level.destroyBlockProgress(SwarmLevel.crack(pos), pos, none ? -1 : n.damage * 10 / n.proto.health());
     }
 
     private void pop(BlockPos pos, int item, int count) {
@@ -384,13 +410,17 @@ public final class FactoryLevel {
                 unchecked.rem(c);
                 loaded.add(c);
                 check(chunk);
+                swarm.check(chunk);
                 LongList cells = emptied.remove(c);
                 if (cells != null) replaceEmptied(cells);
             }
             // Chunks that were unloaded again before their turn come back with a new event.
             unchecked.clear();
         }
-        if (level.tickRateManager().runsNormally()) factory.tick();
+        if (level.tickRateManager().runsNormally()) {
+            factory.tick();
+            swarm.tick();
+        }
         if (!emptiedNow.isEmpty()) {
             LongList here = new LongArrayList();
             for (long c : emptiedNow) {

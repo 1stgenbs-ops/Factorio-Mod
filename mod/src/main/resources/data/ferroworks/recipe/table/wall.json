@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "BBB",
+    "BB "
+  ],
+  "key": {
+    "B": {
+      "item": "ferroworks:stone_brick"
+    }
+  },
+  "result": {
+    "id": "ferroworks:wall",
+    "count": 1
+  }
+}

@@ -26,6 +26,10 @@ public final class ClientHooks {
 
         void arms(Packets.Arms p);
 
+        void aims(Packets.Aims p);
+
+        void meter(Packets.Meter p);
+
         void research(Packets.ResearchState p, RegistryAccess registries);
     }
 

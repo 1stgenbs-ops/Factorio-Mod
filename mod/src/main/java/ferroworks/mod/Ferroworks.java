@@ -5,6 +5,8 @@ import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchCommand;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.research.Technology;
+import ferroworks.mod.swarm.SwarmCommand;
+import ferroworks.mod.swarm.SwarmLevel;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -20,10 +22,14 @@ public final class Ferroworks {
 
     public Ferroworks(IEventBus bus) {
         Content.register(bus);
+        SwarmLevel.init();
         bus.addListener(Packets::register);
         bus.addListener((DataPackRegistryEvent.NewRegistry e) -> e.dataPackRegistry(Technology.REGISTRY, Technology.CODEC, Technology.CODEC));
         ResearchData.register(NeoForge.EVENT_BUS);
-        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> ResearchCommand.register(e.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
+            ResearchCommand.register(e.getDispatcher());
+            SwarmCommand.register(e.getDispatcher());
+        });
         FactoryLevel.register(NeoForge.EVENT_BUS);
     }
 

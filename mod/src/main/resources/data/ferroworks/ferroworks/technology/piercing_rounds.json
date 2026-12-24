@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:piercing_magazine",
+  "requires": [
+    "ferroworks:gun_turrets",
+    "ferroworks:green_science",
+    "ferroworks:steel_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 20,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:piercing_magazine"
+  ]
+}

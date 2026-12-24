@@ -7,8 +7,9 @@ import java.util.Arrays;
  * instead of being closed, so units choose between walking around and breaking through.
  */
 public final class FlowField {
-    static final int[] DX = {0, 1, 0, -1, 1, 1, -1, -1};
-    static final int[] DZ = {-1, 0, 1, 0, -1, 1, 1, -1};
+    /** Steps in the eight directions, the four straight ones first. */
+    public static final int[] DX = {0, 1, 0, -1, 1, 1, -1, -1};
+    public static final int[] DZ = {-1, 0, 1, 0, -1, 1, 1, -1};
     private static final int STRAIGHT = 10, DIAGONAL = 14, CLIMB = 10, PER_HIT = 4;
     private static final int MAX_CLIMB = 1, MAX_DROP = 3;
     private static final int UNREACHED = Integer.MAX_VALUE;

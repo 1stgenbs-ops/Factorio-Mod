@@ -30,6 +30,7 @@ MACHINES = {
     "offshore_pump": "Offshore Pump", "pipe": "Pipe", "boiler": "Boiler", "steam_engine": "Steam Engine",
     "lab": "Lab",
     "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole",
+    "gun_turret": "Gun Turret", "wall": "Reinforced Wall",
 }
 # name: title, requires, red packs, green packs, units, seconds, unlocks, percent of lab speed
 TECHNOLOGIES = {
@@ -37,9 +38,12 @@ TECHNOLOGIES = {
     "logistics": ("Logistics", [], 1, 0, 20, 15, ["underground_belt", "splitter"], 0),
     "electric_mining": ("Electric Mining", [], 1, 0, 25, 10, ["electric_drill"], 0),
     "steel_processing": ("Steel Processing", [], 1, 0, 50, 5, ["steel_plate"], 0),
+    "gun_turrets": ("Gun Turrets", [], 1, 0, 10, 10, ["gun_turret"], 0),
+    "walls": ("Reinforced Walls", [], 1, 0, 10, 10, ["wall"], 0),
     "fast_inserters": ("Fast Inserters", ["automation"], 1, 0, 30, 15, ["fast_inserter"], 0),
     "green_science": ("Green Science", ["automation", "logistics"], 1, 0, 75, 5, ["green_science"], 0),
     "automation_2": ("Automation 2", ["green_science", "steel_processing"], 1, 1, 40, 15, ["assembler_2"], 0),
+    "piercing_rounds": ("Piercing Rounds", ["gun_turrets", "green_science", "steel_processing"], 1, 1, 20, 15, ["piercing_magazine"], 0),
     "steel_furnaces": ("Steel Furnaces", ["green_science", "steel_processing"], 1, 1, 75, 30, ["steel_furnace"], 0),
     "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 100, 30, [], 20),
     "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 120, 30, ["medium_pole"], 0),
@@ -49,10 +53,14 @@ TECHNOLOGIES = {
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin"}
 ITEMS = {
+    "pollution_meter": "Pollution Meter", "repair_kit": "Repair Kit", "magazine": "Magazine", "piercing_magazine": "Piercing Magazine",
     "blueprint": "Blueprint", "red_science": "Red Science Pack", "green_science": "Green Science Pack", "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
     "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
     "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
 }
+# name: title, shell colour, spot colour
+SKITTERS = {"small": ((185, 138, 78), (120, 82, 44)), "medium": ((168, 69, 58), (98, 36, 34)),
+            "big": ((74, 111, 165), (38, 58, 98)), "giant": ((79, 138, 75), (38, 76, 42))}
 METAL = {"iron": (176, 182, 188), "copper": (208, 118, 74), "tin": (206, 214, 208), "bronze": (190, 138, 62),
          "steel": (112, 122, 136), "coal": (38, 38, 42), "stone": (196, 178, 140)}
 
@@ -469,6 +477,77 @@ def poles():
         item_model(name, name)
 
 
+def defence():
+    c = (120, 124, 112)
+    save(panel(c, 50), "block/gun_turret")
+    top = panel(shade(c, 0.85), 51)
+    ImageDraw.Draw(top).ellipse((3, 3, 12, 12), (70, 72, 70), (48, 48, 48))
+    save(top, "block/gun_turret_top")
+    save(noise(16, (255, 226, 120), 0.03, 52), "block/tracer")
+    base = [box((2, 0, 2), (14, 5, 14), {"up": "top", "*": "base"}), box((5, 5, 5), (11, 9, 11), {"up": "top", "*": "base"})]
+    # The barrels are drawn by the game, because they turn.
+    model("block/gun_turret", {"base": "gun_turret", "top": "gun_turret_top"}, base)
+    variants("gun_turret", {"": "gun_turret"})
+    model("block/gun_turret_item", {"base": "gun_turret", "top": "gun_turret_top", "arm": "arm"}, base + [
+        box((5, 9, 3), (11, 14, 12), "arm"), box((5.5, 11, -5), (7, 12.5, 3), "arm"), box((9, 11, -5), (10.5, 12.5, 3), "arm")])
+    item_model("gun_turret", "gun_turret_item")
+
+    img = bricks((150, 146, 140), 53)
+    d = ImageDraw.Draw(img)
+    for y in (0, 14):
+        d.rectangle((0, y, 15, y + 1), (98, 102, 108))
+    save(img, "block/wall")
+    model("block/wall", {"all": "wall"}, [box((0, 0, 0), (16, 16, 16), "all")])
+    variants("wall", {"": "wall"})
+    item_model("wall", "wall")
+
+
+def nests():
+    crust = noise(16, (104, 62, 58), 0.12, 54)
+    d, rng = ImageDraw.Draw(crust), random.Random(55)
+    for _ in range(6):
+        x, y = rng.randrange(1, 13), rng.randrange(1, 13)
+        d.ellipse((x, y, x + 3, y + 2), (134, 78, 66), (76, 42, 44))
+    save(crust, "block/nest_crust")
+    heart = noise(16, (92, 46, 60), 0.12, 56)
+    d = ImageDraw.Draw(heart)
+    d.ellipse((2, 2, 13, 13), (150, 52, 92), (60, 26, 40))
+    d.ellipse((5, 5, 10, 10), (240, 110, 170), (200, 74, 130))
+    d.point((6, 6), (255, 200, 226))
+    save(heart, "block/nest")
+    for name in ("nest", "nest_crust"):
+        write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}})
+        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
+        item_model(name, name)
+
+
+def skitters():
+    for i, (kind, (shell, spot)) in enumerate(SKITTERS.items()):
+        rng = random.Random(60 + i)
+        img = Image.new("RGBA", (64, 32))
+
+        def part(u, v, w, h, l, color, spots):
+            """Paints the faces of a box of w by h by l in the layout of entity textures."""
+            for x0, y0, x1, y1, light in ((u + l, v, u + l + w, v + l, 1.12), (u + l + w, v, u + l + 2 * w, v + l, 0.6),
+                                          (u, v + l, u + 2 * l + 2 * w, v + l + h, 0.85)):
+                for y in range(y0, y1):
+                    for x in range(x0, x1):
+                        img.putpixel((x, y), shade(color, light * rng.uniform(0.9, 1.08)) + (255,))
+            for _ in range(spots):
+                x, y = rng.randrange(u + l, u + l + w - 1), rng.randrange(v, v + l - 1)
+                ImageDraw.Draw(img).rectangle((x, y, x + 1, y + 1), spot)
+
+        part(0, 0, 9, 5, 11, shell, 7)
+        part(0, 16, 7, 2, 7, shade(shell, 1.12), 4)
+        part(40, 0, 6, 4, 4, shade(shell, 0.8), 0)
+        part(40, 8, 1, 1, 4, (226, 214, 184), 0)
+        part(28, 16, 8, 1, 1, shade(spot, 0.9), 0)
+        for x in (44, 48):  # eyes on the front of the head
+            ImageDraw.Draw(img).rectangle((x, 5, x + 1, 6), (255, 206, 70))
+        save(img, f"entity/{kind}_skitter")
+        write(ASSETS / f"models/item/{kind}_skitter_spawn_egg.json", {"parent": "minecraft:item/template_spawn_egg"})
+
+
 def deposits():
     for i, (kind, _) in enumerate(DEPOSITS.items()):
         img = noise(16, (124, 122, 118) if kind != "stone" else (150, 140, 120), 0.07, 30 + i)
@@ -561,6 +640,30 @@ def items():
     d.line([(8, 7), (11, 7)], (226, 236, 250))
     d.point((11, 10), (226, 236, 250))
     save(img, "item/blueprint")
+    for name, tip in (("magazine", (206, 160, 74)), ("piercing_magazine", (190, 70, 60))):
+        img, d = blank()
+        d.rectangle((4, 5, 11, 14), (86, 92, 88), (48, 52, 50))
+        d.line([(5, 6), (5, 13)], (124, 130, 126))
+        for x in (5, 7, 9):
+            d.line([(x, 2), (x, 5)], tip)
+            d.point((x, 2), shade(tip, 1.3))
+        d.rectangle((6, 9, 10, 11), tip)
+        save(img, f"item/{name}")
+    img, d = blank()
+    d.rectangle((2, 5, 13, 13), (176, 58, 50), (104, 32, 30))
+    d.rectangle((6, 3, 9, 5), None, (70, 70, 74))
+    d.rectangle((7, 7, 8, 11), (236, 236, 232))
+    d.rectangle((5, 9, 10, 9), (236, 236, 232))
+    save(img, "item/repair_kit")
+    img, d = blank()
+    d.rectangle((3, 1, 12, 14), (92, 98, 104), (52, 56, 60))
+    d.rectangle((5, 3, 10, 8), (30, 44, 36), (20, 26, 24))
+    d.rectangle((7, 5, 8, 6), (226, 90, 60))
+    d.point((6, 7), (150, 130, 60))
+    d.point((9, 4), (150, 130, 60))
+    for x in (5, 8):
+        d.rectangle((x, 11, x + 1, 12), (206, 176, 80))
+    save(img, "item/pollution_meter")
     for name in ITEMS:
         item_model(name)
 
@@ -574,6 +677,15 @@ def language():
         "needs_water": "The pump has to stand on water",
         "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
         "fluid": "%s: %s of %s", "limit": "Scroll: automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
+    t |= {f"block.{ID}.nest": "Skitter Nest", f"block.{ID}.nest_crust": "Nest Crust"}
+    for k in SKITTERS:
+        t[f"entity.{ID}.{k}_skitter"] = f"{k.title()} Skitter"
+        t[f"item.{ID}.{k}_skitter_spawn_egg"] = f"{k.title()} Skitter Spawn Egg"
+    t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
+    t |= {f"message.{ID}.attack": "Your factory is under attack at %s, %s, %s", f"message.{ID}.meter.air": "Pollution: %s",
+          f"message.{ID}.meter.nests": "Nests: %s", f"message.{ID}.meter.evolution": "Enemy evolution: %s%%",
+          "gamerule.ferroworksNests": "Skitter nests in new land", "gamerule.ferroworksAttacks": "Skitters attack factories that pollute their nests",
+          f"death.attack.{ID}.bullet": "%1$s was shot by a turret"}
     t["key.ferroworks.research"] = "Research"
     t |= {f"technology.{ID}.{k}": v[0] for k, v in TECHNOLOGIES.items()}
     t |= {f"message.{ID}.research.{k}": v for k, v in {
@@ -591,7 +703,7 @@ def language():
     t |= {f"status.{ID}.{k}": v for k, v in {
         "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
         "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_resources": "No ore left", "no_research": "Choose something to research", "incomplete": "Hold a blueprint to see what is missing"}.items()}
+        "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "incomplete": "Hold a blueprint to see what is missing"}.items()}
     write(ASSETS / "lang/en_us.json", t)
 
 
@@ -657,6 +769,9 @@ def recipes():
         ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),
         ("offshore_pump", 1, 0.5, {"iron_gear": 1, "pipe": 3, "bronze_plate": 2}),
         ("medium_pole", 1, 0.5, {"iron_stick": 4, "steel_plate": 2, "copper_plate": 2}),
+        ("magazine", 1, 1, {"iron_plate": 4}), ("piercing_magazine", 2, 6, {"magazine": 2, "steel_plate": 1, "copper_plate": 2}),
+        ("gun_turret", 1, 8, {"iron_gear": 10, "copper_plate": 10, "iron_plate": 20}), ("wall", 1, 0.5, {"stone_brick": 5}),
+        ("repair_kit", 1, 0.5, {"circuit": 2, "iron_gear": 1}),
     ]
     for out, n, seconds, parts in made:
         machine_recipe(out, "crafting", seconds, parts, out, n)
@@ -692,6 +807,11 @@ def recipes():
     table_recipe("steam_engine", 1, ["LGL", "GIG", "LGL"], L="bronze_plate", G=g, I="pipe")
     table_recipe("offshore_pump", 1, ["LIL", " G "], L="bronze_plate", I="pipe", G=g)
     table_recipe("lab", 1, ["CGC", "GBG", "CGC"], C=c, G=g, B="transport_belt")
+    table_recipe("magazine", 1, ["PP", "PP"], P=p)
+    table_recipe("gun_turret", 1, ["PCP", "GPG", "GCG"], P=p, G=g, C="copper_plate")
+    table_recipe("wall", 1, ["BBB", "BB "], B="stone_brick")
+    table_recipe("repair_kit", 1, ["CGC"], C=c, G=g)
+    table_recipe("pollution_meter", 1, [" S ", "PCP", " P "], S="iron_stick", P=p, C=c)
     table_recipe("red_science", 1, ["G", "P"], G=g, P="copper_plate")
     table_recipe("small_pole", 2, ["WSW", " S ", " S "], W=w, S="minecraft:stick")
     for out, n, one in (("iron_stick", 2, p), ("copper_cable", 2, "copper_plate")):
@@ -721,11 +841,24 @@ def tags_and_loot():
         write(path, {"values": values + [f"#c:{tag}"]})
     blocks = [name(m) for m in MACHINES if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS]
     write(DATA / "minecraft/tags/block/mineable/pickaxe.json", {"values": blocks})
-    write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest")]})
+    write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest"), name("nest"), name("nest_crust")]})
     for m in MACHINES:
         write(DATA / ID / f"loot_table/blocks/{m}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": name(m)}],
             "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+
+
+def enemies():
+    """What enemies break, where nests grow and what kills by turret."""
+    tags = DATA / ID / "tags/block"
+    write(tags / "enemies_break.json", {"values": [f"#minecraft:{t}" for t in (
+        "planks", "wooden_stairs", "wooden_slabs", "wooden_doors", "wooden_fences", "fence_gates", "wooden_trapdoors", "doors", "walls", "wool", "beds")]
+        + ["#c:glass_blocks", "#c:glass_panes", "#c:chests", "#c:player_workstations/crafting_tables", "#c:player_workstations/furnaces", "#c:barrels"]})
+    write(tags / "nest_ground.json", {"values": [f"#minecraft:{t}" for t in ("dirt", "sand", "terracotta", "base_stone_overworld", "snow")]
+                                      + ["minecraft:gravel", "minecraft:sandstone", "minecraft:red_sandstone"]})
+    write(DATA / ID / "damage_type/bullet.json", {"message_id": f"{ID}.bullet", "scaling": "never", "exhaustion": 0.1})
+    write(DATA / "minecraft/tags/damage_type/no_knockback.json", {"values": [name("bullet")]})
+    write(DATA / "minecraft/tags/entity_type/arthropod.json", {"values": [name(f"{k}_skitter") for k in SKITTERS]})
 
 
 def worldgen():
@@ -756,6 +889,6 @@ def test_room():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, pipes, poles, deposits, items, language, recipes, technologies, tags_and_loot, worldgen, test_room):
+    for step in (belts, inserters, chests, machines, pipes, poles, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, worldgen, test_room):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

@@ -43,6 +43,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case CHEST -> new Layout(p.supply(), 0, -1);
                 case CRAFTER -> new Layout(4, 1, p.burner() ? 5 : -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
+                case TURRET -> new Layout(1, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
                 default -> new Layout(0, 0, 0);
             };
@@ -61,7 +62,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     private final Node node;
 
     public static boolean hasMenu(Proto p) {
-        return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB
+        return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
                 || p.burner() && p.kind() != Kind.INSERTER;
     }
 
@@ -206,6 +207,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (!s.isComponentsPatchEmpty()) return false;
             if (slot == layout.fuel) return s.getBurnTime(null) > 0;
             if (proto.kind() == Kind.CHEST) return true;
+            if (proto.kind() == Kind.TURRET) return Content.AMMO.keySet().stream().anyMatch(s::is);
             if (proto.kind() == Kind.LAB) return s.is(Content.PACKS.get(slot));
             if (proto.kind() == Kind.CRAFTER) {
                 MachineRecipe r = recipe();

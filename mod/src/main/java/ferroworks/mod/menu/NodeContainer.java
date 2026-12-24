@@ -7,6 +7,7 @@ import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Turret;
 import ferroworks.mod.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
@@ -49,6 +50,7 @@ final class NodeContainer implements Container {
     @Override
     public ItemStack getItem(int slot) {
         if (node instanceof Chest c) return stack(c.item[slot], c.count[slot]);
+        if (node instanceof Turret t) return stack(t.item, t.count);
         if (node instanceof Lab l) return stack(f.catalog.packs[slot], l.count(slot));
         if (slot == layout.fuel()) return stack(burner().item, burner().count);
         Crafter c = (Crafter) node;
@@ -65,6 +67,8 @@ final class NodeContainer implements Container {
         int item = Content.id(f.catalog, s.getItem()), count = s.getCount();
         if (node instanceof Chest c) {
             c.set(slot, item, count);
+        } else if (node instanceof Turret t) {
+            t.set(item, count);
         } else if (node instanceof Lab l) {
             l.set(slot, count);
         } else if (slot == layout.fuel()) {
@@ -97,6 +101,7 @@ final class NodeContainer implements Container {
         if (!s.isComponentsPatchEmpty()) return false;
         int item = Content.id(f.catalog, s.getItem());
         if (node instanceof Chest) return true;
+        if (node instanceof Turret) return f.catalog.ammo(item) > 0;
         if (node instanceof Lab) return f.catalog.packs[slot] == item;
         if (slot == layout.fuel()) return f.catalog.fuel(item) > 0;
         return slot < layout.in() && ((Crafter) node).allows(slot, item);

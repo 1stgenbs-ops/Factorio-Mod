@@ -39,6 +39,8 @@ public final class Belts {
     private List<Line> order = new ArrayList<>();
     private boolean orderDirty;
     private final Spill spill;
+    /** Set on clients, which know only part of the belts and are told where lines end. */
+    private boolean replica;
 
     public Belts(Spill spill) {
         this.spill = spill;
@@ -156,7 +158,7 @@ public final class Belts {
     /** True when items pass from b to its output without leaving the line. */
     private static boolean joined(Belt b) {
         Belt t = b.out;
-        return t != null && t.ins.size() == 1 && t.speed == b.speed
+        return t != null && !b.cut && t.ins.size() == 1 && t.speed == b.speed
                 && b.kind != Belt.Kind.SPLIT && t.kind != Belt.Kind.SPLIT;
     }
 
@@ -263,8 +265,9 @@ public final class Belts {
             if (b.ins.size() != 1 || !joined(b.ins.get(0)) || b.ins.get(0) == front) break;
             b = b.ins.get(0);
         }
-        for (int i = 0; i < run.size(); i += MAX_TILES) {
-            Belt[] tiles = run.subList(i, Math.min(run.size(), i + MAX_TILES)).toArray(new Belt[0]);
+        int max = replica ? run.size() : MAX_TILES;
+        for (int i = 0; i < run.size(); i += max) {
+            Belt[] tiles = run.subList(i, Math.min(run.size(), i + max)).toArray(new Belt[0]);
             for (Belt t : tiles) {
                 if (loose.remove(t.id) == null) throw new IllegalStateException("belt line was not taken apart");
             }
@@ -352,6 +355,9 @@ public final class Belts {
     private boolean handOff(Belt from, int l, int item, int over) {
         Splitter s = from.splitter;
         if (s == null) return give(from, l, item, over);
+        // Which way a splitter sends an item cannot be told from the outside.
+        if (s.left.out != null) s.left.out.line.touched = true;
+        if (s.right.out != null) s.right.out.line.touched = true;
         boolean right = s.nextRight[l];
         if (s.outputPriority != 0) {
             boolean priorityRight = s.outputPriority > 0;
@@ -405,6 +411,46 @@ public final class Belts {
         return lane.size() == 0 ? 0 : Math.max(0, SPACING - (to.line.length - lane.tailDist()));
     }
 
+    // ---- Copies on clients ----
+
+    /** Shows a copy of one line of the server. Between copies the replica moves the items by itself. */
+    public void showLine(Belt front, int tiles, int[][] lanes) {
+        replica = true;
+        flush();
+        boolean same = front.line.front() == front && front.line.tiles.length == tiles;
+        if (!same) {
+            Belt b = front;
+            setCut(b, true);
+            for (int i = 1; ; i++) {
+                if (b.ins.size() != 1) break;
+                b = b.ins.get(0);
+                if (b == front) break;
+                setCut(b, i == tiles);
+                if (i == tiles) break;
+            }
+            flush();
+        }
+        if (front.line.front() != front) return;
+        for (int l = 0; l < 2; l++) {
+            int dist = 0, n = 0;
+            for (int i = 0; i < lanes[l].length; i += 2) {
+                dist += lanes[l][i + 1] + (i == 0 ? 0 : SPACING);
+                if (dist > front.line.length) break;
+                n = i + 2;
+            }
+            front.line.lanes[l].set(n == lanes[l].length ? lanes[l] : Arrays.copyOf(lanes[l], n));
+        }
+    }
+
+    private void setCut(Belt b, boolean cut) {
+        if (b.cut == cut) return;
+        // Both sides must be taken apart, before and after.
+        dissolveRun(b);
+        if (b.out != null) dissolveRun(b.out);
+        b.cut = cut;
+        touch(b);
+    }
+
     // ---- Access for inserters and drills ----
 
     /** Takes the first wanted item from the visible part of a belt, or returns 0. */
@@ -414,7 +460,10 @@ public final class Belts {
         for (int l = 0; l < 2; l++) {
             Lane lane = b.line.lanes[l];
             int i = lane.find(from, to, wanted);
-            if (i >= 0) return lane.remove(i);
+            if (i >= 0) {
+                b.line.touched = true;
+                return lane.remove(i);
+            }
         }
         return 0;
     }
@@ -423,7 +472,9 @@ public final class Belts {
     public boolean put(Belt b, int l, int item) {
         flush();
         int mid = b.visibleStart() + TILE / 2;
-        return b.line.lanes[l].insert(item, mid - TILE / 8, mid + TILE / 8, mid);
+        if (!b.line.lanes[l].insert(item, mid - TILE / 8, mid + TILE / 8, mid)) return false;
+        b.line.touched = true;
+        return true;
     }
 
     /** Lane on the far side of a belt for something that places items in direction {@code dir}. */

@@ -1,0 +1,25 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "ferroworks"
+version = "${mod_version}"
+displayName = "Ferroworks"
+description = '''
+Factory automation inspired by Factorio. Not affiliated with Wube Software or Mojang.
+'''
+
+[[dependencies.ferroworks]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ferroworks]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"

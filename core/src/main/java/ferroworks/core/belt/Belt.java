@@ -21,6 +21,8 @@ public final class Belt {
     public Splitter splitter;
 
     Belt out;
+    /** On a client: the server ends a line at this belt. */
+    boolean cut;
     final List<Belt> ins = new ArrayList<>(3);
     Line line;
     /** Distance from the end of this block to the end of its line. */

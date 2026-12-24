@@ -131,40 +131,6 @@ public final class Crafter extends Machine {
         changed();
     }
 
-    /** Most of an item a player may put in by hand: a full stack. */
-    public int acceptsByHand(int item) {
-        if (acceptsIngredient(item) > 0 || recipe != null) {
-            for (int i = 0; i < in.length; i++) {
-                if (recipe.in()[i].item() == item) return Math.max(0, f.catalog.stackSize(item) - in[i]);
-            }
-        }
-        if (acceptsIngredient(item) > 0) return f.catalog.stackSize(item);
-        if (burner != null && f.catalog.fuel(item) > 0 && (burner.count == 0 || burner.item == item)) {
-            return f.catalog.stackSize(item) - burner.count;
-        }
-        return 0;
-    }
-
-    /** Adds up to {@code n} items by hand and returns how many were taken. */
-    public int insertByHand(int item, int n) {
-        n = Math.min(n, acceptsByHand(item));
-        if (n <= 0) return 0;
-        if (isFurnace() && acceptsIngredient(item) > 0 && (recipe == null || recipe.in()[0].item() != item)) {
-            use(smelting(item));
-        }
-        boolean ingredient = false;
-        for (int i = 0; i < in.length; i++) {
-            if (recipe.in()[i].item() == item) {
-                in[i] += n;
-                ingredient = true;
-                break;
-            }
-        }
-        if (!ingredient) burner.insert(item, n);
-        changed();
-        return n;
-    }
-
     @Override
     public int offers(IntPredicate wanted) {
         for (int i = 0; i < out.length; i++) {
@@ -185,12 +151,26 @@ public final class Crafter extends Machine {
         return 0;
     }
 
-    /** Takes ingredients back out, for the machine screen. */
-    public int extractInput(int i, int max) {
-        int n = Math.min(max, in[i]);
-        in[i] -= n;
-        if (n > 0) changed();
-        return n;
+    /** Direct access for the machine screen. */
+    public void setInput(int i, int item, int n) {
+        if (isFurnace() && n > 0 && (recipe == null || recipe.in()[0].item() != item)) {
+            Recipe r = smelting(item);
+            if (r == null) return;
+            use(r);
+        }
+        if (i < in.length) in[i] = n;
+        changed();
+    }
+
+    public void setOutput(int i, int n) {
+        if (i < out.length) out[i] = n;
+        changed();
+    }
+
+    /** Whether a player may put this item in an input slot. */
+    public boolean allows(int i, int item) {
+        if (isFurnace()) return smelting(item) != null && (recipe == null || recipe.in()[0].item() == item || isEmpty());
+        return recipe != null && i < in.length && recipe.in()[i].item() == item;
     }
 
     private boolean outputFull() {

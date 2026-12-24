@@ -159,6 +159,26 @@ public final class Lane {
         }
     }
 
+    /** The whole lane as pairs of item and gap. */
+    public int[] copy() {
+        int[] r = new int[size * 2];
+        for (int i = 0; i < size; i++) {
+            r[2 * i] = item(i);
+            r[2 * i + 1] = gap(i);
+        }
+        return r;
+    }
+
+    /** Replaces the lane with what {@link #copy} returned. */
+    public void set(int[] itemsAndGaps) {
+        clear();
+        int dist = 0;
+        for (int i = 0; i < itemsAndGaps.length; i += 2) {
+            dist += itemsAndGaps[i + 1] + (i == 0 ? 0 : Belts.SPACING);
+            pushTail(itemsAndGaps[i], dist);
+        }
+    }
+
     /** Order-sensitive checksum, used to compare simulations. */
     public int hash() {
         int h = size;

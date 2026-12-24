@@ -1,0 +1,113 @@
+package ferroworks.mod.menu;
+
+import ferroworks.core.Factory;
+import ferroworks.core.node.Burner;
+import ferroworks.core.node.Chest;
+import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Machine;
+import ferroworks.core.node.Node;
+import ferroworks.mod.Content;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+/** Shows what a node holds as item stacks. The stacks are copies: changes only count when they are set back. */
+final class NodeContainer implements Container {
+    private final Factory f;
+    private final Node node;
+    private final NodeMenu.Layout layout;
+
+    NodeContainer(Factory f, Node node, NodeMenu.Layout layout) {
+        this.f = f;
+        this.node = node;
+        this.layout = layout;
+    }
+
+    private Burner burner() {
+        return ((Machine) node).burner;
+    }
+
+    @Override
+    public int getContainerSize() {
+        return layout.size();
+    }
+
+    @Override
+    public boolean isEmpty() {
+        for (int i = 0; i < getContainerSize(); i++) if (!getItem(i).isEmpty()) return false;
+        return true;
+    }
+
+    private ItemStack stack(int item, int count) {
+        return count <= 0 ? ItemStack.EMPTY : new ItemStack(Content.item(f.catalog, item), count);
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        if (node instanceof Chest c) return stack(c.item[slot], c.count[slot]);
+        if (slot == layout.fuel()) return stack(burner().item, burner().count);
+        Crafter c = (Crafter) node;
+        if (c.recipe() == null) return ItemStack.EMPTY;
+        if (slot < layout.in()) {
+            return slot < c.recipe().in().length ? stack(c.recipe().in()[slot].item(), c.inputCount(slot)) : ItemStack.EMPTY;
+        }
+        slot -= layout.in();
+        return slot < c.recipe().out().length ? stack(c.recipe().out()[slot].item(), c.outputCount(slot)) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public void setItem(int slot, ItemStack s) {
+        int item = Content.id(f.catalog, s.getItem()), count = s.getCount();
+        if (node instanceof Chest c) {
+            c.set(slot, item, count);
+        } else if (slot == layout.fuel()) {
+            burner().item = count == 0 ? 0 : item;
+            burner().count = count;
+            node.changed();
+        } else if (slot < layout.in()) {
+            ((Crafter) node).setInput(slot, item, count);
+        } else {
+            ((Crafter) node).setOutput(slot - layout.in(), count);
+        }
+    }
+
+    @Override
+    public ItemStack removeItem(int slot, int amount) {
+        ItemStack all = getItem(slot);
+        ItemStack taken = all.split(amount);
+        if (!taken.isEmpty()) setItem(slot, all);
+        return taken;
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        return removeItem(slot, Item.ABSOLUTE_MAX_STACK_SIZE);
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack s) {
+        // Items with their own data, such as names or damage, would lose it.
+        if (!s.isComponentsPatchEmpty()) return false;
+        int item = Content.id(f.catalog, s.getItem());
+        if (node instanceof Chest) return true;
+        if (slot == layout.fuel()) return f.catalog.fuel(item) > 0;
+        return slot < layout.in() && ((Crafter) node).allows(slot, item);
+    }
+
+    @Override
+    public void setChanged() {}
+
+    @Override
+    public boolean stillValid(Player player) {
+        return f.byId(node.id) == node && player.distanceToSqr(Vec3.atCenterOf(
+                BlockPos.of(node.cell(node.proto.w() / 2, 0, node.proto.d() / 2)))) < 100;
+    }
+
+    @Override
+    public void clearContent() {
+        for (int i = 0; i < getContainerSize(); i++) setItem(i, ItemStack.EMPTY);
+    }
+}

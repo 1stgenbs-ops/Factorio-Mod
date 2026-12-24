@@ -1,0 +1,158 @@
+package ferroworks.mod.net;
+
+import ferroworks.core.Catalog;
+import ferroworks.core.Dir;
+import ferroworks.core.Factory;
+import ferroworks.core.belt.Line;
+import ferroworks.core.node.BeltNode;
+import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Node;
+import ferroworks.mod.ClientHooks;
+import ferroworks.mod.Content;
+import ferroworks.mod.Ferroworks;
+import it.unimi.dsi.fastutil.longs.LongList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+/** What the server tells clients about the factory. Items are sent as registry numbers. */
+public final class Packets {
+    private Packets() {}
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar r = event.registrar("1");
+        r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
+        r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
+        r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
+    }
+
+    private static int itemOut(Catalog c, int id) {
+        return BuiltInRegistries.ITEM.getId(Content.item(c, id));
+    }
+
+    /** Machines that came into view or were built, and ids of machines that are gone. */
+    public record Nodes(List<Info> added, long[] gone) implements CustomPacketPayload {
+        public record Info(String proto, long id, long pos, Dir dir, boolean exit, int held, int phase) {}
+
+        public static final Type<Nodes> TYPE = new Type<>(Ferroworks.id("nodes"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Nodes> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.added.size());
+            for (Info i : p.added) {
+                b.writeUtf(i.proto);
+                b.writeVarLong(i.id);
+                b.writeLong(i.pos);
+                b.writeByte(i.dir.ordinal() | (i.exit ? 8 : 0));
+                b.writeVarInt(i.held);
+                b.writeVarInt(i.phase);
+            }
+            b.writeLongArray(p.gone);
+        }, b -> {
+            List<Info> added = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                String proto = b.readUtf();
+                long id = b.readVarLong(), pos = b.readLong();
+                int flags = b.readByte();
+                added.add(new Info(proto, id, pos, Dir.ALL[flags & 3], (flags & 8) != 0, b.readVarInt(), b.readVarInt()));
+            }
+            return new Nodes(added, b.readLongArray());
+        });
+
+        public static Nodes of(Factory f, Collection<Node> nodes, LongList gone) {
+            List<Info> list = new ArrayList<>(nodes.size());
+            for (Node n : nodes) {
+                Inserter i = n instanceof Inserter x ? x : null;
+                list.add(new Info(n.proto.name(), n.id, n.pos, n.dir, n instanceof BeltNode b && b.isExit(),
+                        i == null ? 0 : itemOut(f.catalog, i.held()), i == null ? 0 : i.phase()));
+            }
+            return new Nodes(list, gone.toLongArray());
+        }
+
+        @Override
+        public Type<Nodes> type() {
+            return TYPE;
+        }
+    }
+
+    /** Copies of belt lines. The client moves the items on its own until the next copy. */
+    public record Lines(List<Info> lines) implements CustomPacketPayload {
+        /** @param lanes per lane, pairs of item and gap */
+        public record Info(long front, int tiles, int[][] lanes) {}
+
+        public static final Type<Lines> TYPE = new Type<>(Ferroworks.id("lines"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Lines> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.lines.size());
+            for (Info i : p.lines) {
+                b.writeLong(i.front);
+                b.writeVarInt(i.tiles);
+                b.writeVarIntArray(i.lanes[0]);
+                b.writeVarIntArray(i.lanes[1]);
+            }
+        }, b -> {
+            List<Info> lines = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                lines.add(new Info(b.readLong(), b.readVarInt(), new int[][]{b.readVarIntArray(), b.readVarIntArray()}));
+            }
+            return new Lines(lines);
+        });
+
+        public static Lines of(Factory f, List<Line> lines) {
+            List<Info> list = new ArrayList<>(lines.size());
+            for (Line l : lines) {
+                int[][] lanes = {l.lanes[0].copy(), l.lanes[1].copy()};
+                for (int[] lane : lanes) {
+                    int last = 0, out = 0;
+                    for (int i = 0; i < lane.length; i += 2) {
+                        // Belts mostly carry long runs of one item.
+                        if (i == 0 || lane[i] != last) {
+                            last = lane[i];
+                            out = itemOut(f.catalog, last);
+                        }
+                        lane[i] = out;
+                    }
+                }
+                list.add(new Info(l.front().pos, l.tileCount(), lanes));
+            }
+            return new Lines(list);
+        }
+
+        @Override
+        public Type<Lines> type() {
+            return TYPE;
+        }
+    }
+
+    /** Inserters that have just picked something up or put it down. */
+    public record Arms(List<Info> arms) implements CustomPacketPayload {
+        public record Info(long id, int held, int phase) {}
+
+        public static final Type<Arms> TYPE = new Type<>(Ferroworks.id("arms"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Arms> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.arms.size());
+            for (Info i : p.arms) {
+                b.writeVarLong(i.id);
+                b.writeVarInt(i.held);
+                b.writeVarInt(i.phase);
+            }
+        }, b -> {
+            List<Info> arms = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) arms.add(new Info(b.readVarLong(), b.readVarInt(), b.readVarInt()));
+            return new Arms(arms);
+        });
+
+        public static Arms of(Factory f, List<Inserter> inserters) {
+            return new Arms(inserters.stream().map(i -> new Info(i.id, itemOut(f.catalog, i.held()), i.phase())).toList());
+        }
+
+        @Override
+        public Type<Arms> type() {
+            return TYPE;
+        }
+    }
+}

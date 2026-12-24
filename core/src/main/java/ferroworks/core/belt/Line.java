@@ -7,6 +7,8 @@ public final class Line {
     public final int speed;
     public final Lane[] lanes = {new Lane(), new Lane()};
     boolean visited;
+    /** Set when something other than plain movement changed the items. Viewers need a new copy then. */
+    public boolean touched = true;
 
     Line(Belt[] tiles) {
         this.tiles = tiles;

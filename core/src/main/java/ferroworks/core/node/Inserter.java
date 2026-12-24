@@ -124,6 +124,7 @@ public final class Inserter extends Machine {
             return false;
         }
         held = item;
+        f.watcher.inserterTurned(this);
         return true;
     }
 
@@ -131,11 +132,13 @@ public final class Inserter extends Machine {
         if (targetBelt != null) {
             if (f.belts.put(targetBelt, Belts.farLane(targetBelt, dir), held)) {
                 held = 0;
+                f.watcher.inserterTurned(this);
                 return true;
             }
         } else if (target != null && target.accepts(held) > 0) {
             target.insert(held, 1);
             held = 0;
+            f.watcher.inserterTurned(this);
             return true;
         }
         rest(Status.OUTPUT_FULL);

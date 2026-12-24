@@ -38,6 +38,14 @@ public final class Factory {
     /** Receives items that are pushed off a belt by an edit. */
     public Belts.Spill spill = (pos, item) -> {};
 
+    /** Told about things that only matter for drawing. */
+    public interface Watcher {
+        /** The inserter has just picked an item up or put it down. */
+        void inserterTurned(Inserter i);
+    }
+
+    public Watcher watcher = i -> {};
+
     private final Map<Long, Node> cells = new HashMap<>();
     private final Map<Long, Node> byId = new HashMap<>();
     // Each list is in id order, which is also the order of placement.

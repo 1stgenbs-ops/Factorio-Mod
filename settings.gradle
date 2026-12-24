@@ -9,3 +9,5 @@ rootProject.name = 'ferroworks'
 
 // The simulation: plain Java, no Minecraft classes. Builds and tests on its own.
 include 'core'
+// Everything that touches Minecraft and NeoForge.
+include 'mod'

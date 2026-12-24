@@ -8,6 +8,7 @@ import ferroworks.core.belt.Belts;
 import ferroworks.core.belt.Lane;
 import ferroworks.core.belt.Line;
 import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
@@ -46,6 +47,8 @@ final class FactoryRenderer {
 
     private static final double ITEM_RANGE = 64, ARM_RANGE = 48, WIRE_RANGE = 96;
     private static final float BELT_TOP = 3 / 16F + 0.01F, LANE = 0.22F, ITEM = 0.14F, SHOULDER = 0.45F, WIRE_HEIGHT = 0.95F;
+    /** Just above the hood of a splitter, and how far the arrows are from its middle. */
+    private static final float HOOD = 0.5F + 0.01F, MARK = 0.32F;
 
     private final Int2ObjectMap<TextureAtlasSprite> sprites = new Int2ObjectOpenHashMap<>();
     private BakedModel lastMissing;
@@ -86,6 +89,8 @@ final class FactoryRenderer {
         for (Line line : f.belts.lines()) belt(line, view);
         TextureAtlasSprite metal = atlas("block/arm"), wire = atlas("block/wire");
         for (Inserter i : ClientFactory.INSTANCE.inserters) if (visible(i.pos, 2, ARM_RANGE, view)) arm(i, metal);
+        TextureAtlasSprite in = atlas("block/splitter_in"), away = atlas("block/splitter_out");
+        for (BeltNode b : ClientFactory.INSTANCE.splitters) if (visible(b.pos, 1.5, ARM_RANGE, view)) splitter(b, in, away);
         for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal);
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
         f.nets();
@@ -181,6 +186,29 @@ final class FactoryRenderer {
     private void vertex(float x, float y, float z, float u, float v, int light, float shade) {
         int c = (int) (255 * shade);
         out.addVertex(x, y, z, 0xFF000000 | c << 16 | c << 8 | c, u, v, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
+    }
+
+    /** On the hood of half a splitter: its filter in the middle, and arrows for the output and the input that go first. */
+    private void splitter(BeltNode b, TextureAtlasSprite in, TextureAtlasSprite away) {
+        int first = b.belt.first();
+        if (b.filter() == 0 && first == 0) return;
+        int light = light(Pos.add(b.pos, 0, 1, 0));
+        float x = (float) (Pos.x(b.pos) - cx) + 0.5F, z = (float) (Pos.z(b.pos) - cz) + 0.5F, dx = b.dir.dx, dz = b.dir.dz;
+        ay = (float) (Pos.y(b.pos) - cy) + HOOD;
+        ax = x;
+        az = z;
+        if (b.filter() != 0) item(sprite(b.filter()), light);
+        if ((first & Belt.FIRST_OUT) != 0) arrow(x + dz * MARK, z - dx * MARK, dx, dz, away, light);
+        if ((first & Belt.FIRST_IN) != 0) arrow(x - dz * MARK, z + dx * MARK, dx, dz, in, light);
+    }
+
+    /** A picture lying flat whose top points in the direction (dx, dz). */
+    private void arrow(float x, float z, float dx, float dz, TextureAtlasSprite s, int light) {
+        float u0 = s.getU0(), u1 = s.getU1(), v0 = s.getV0(), v1 = s.getV1(), fx = dx * ITEM, fz = dz * ITEM;
+        vertex(x + fx + fz, ay, z + fz - fx, u0, v0, light, 1);
+        vertex(x - fx + fz, ay, z - fz - fx, u0, v1, light, 1);
+        vertex(x - fx - fz, ay, z - fz + fx, u1, v1, light, 1);
+        vertex(x + fx - fz, ay, z + fz + fx, u1, v0, light, 1);
     }
 
     // ---- Inserters ----

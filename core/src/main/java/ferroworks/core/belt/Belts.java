@@ -364,12 +364,17 @@ public final class Belts {
 
     public void tick() {
         flush();
+        now++;
         for (int i = 0, n = order.size(); i < n; i++) {
             Line line = order.get(i);
             move(line, 0);
             move(line, 1);
+            line.moved = now;
         }
     }
+
+    /** Counts ticks, only to tell which lines have had their turn in this one. */
+    private long now;
 
     private void move(Line line, int l) {
         Lane lane = line.lanes[l];
@@ -379,25 +384,40 @@ public final class Belts {
             if (!handOff(line.front(), l, lane.item(0), speed - lane.gap(0))) break;
             lane.popFront();
         }
-        lane.advance(speed, limit(line.front(), l));
+        lane.advance(speed, lane.size() == 0 ? 0 : limit(line.front(), l, lane.item(0)));
     }
 
     private boolean handOff(Belt from, int l, int item, int over) {
         Splitter s = from.splitter;
-        if (s == null) return give(from, l, item, over);
+        if (s == null) return give(from, l, item, over, false);
+        Belt only = s.only(item), first = only != null ? only : s.nextOut(l), second = only != null ? null : s.other(first);
+        Belt to = give(first, l, item, over, true) && !letsPass(s, from, l, first) ? first
+                : second != null && give(second, l, item, over, true) && !letsPass(s, from, l, second) ? second : null;
+        if (to == null) return false;
         // Which way a splitter sends an item cannot be told from the outside.
         if (s.left.out != null) s.left.out.line.touched = true;
         if (s.right.out != null) s.right.out.line.touched = true;
-        boolean right = s.nextRight(l);
-        if (give(right ? s.right : s.left, l, item, over)) {
-            s.flip(l);
-            return true;
-        }
-        return give(right ? s.left : s.right, l, item, over);
+        give(to, l, item, over, false);
+        s.passed(l, from, to);
+        return true;
     }
 
-    /** Passes an item to whatever {@code from} leads to. */
-    private static boolean give(Belt from, int l, int item, int over) {
+    /** True when an item at the end of the other input goes first and takes the only room there is. */
+    private boolean letsPass(Splitter s, Belt from, int l, Belt to) {
+        Belt rival = s.other(from);
+        Lane lane = rival.line.lanes[l];
+        if (s.nextIn(l) != rival || rival.line.moved == now || lane.size() == 0 || lane.gap(0) > rival.speed) return false;
+        int item = lane.item(0), over = rival.speed - lane.gap(0);
+        Belt only = s.only(item), other = s.other(to);
+        return only != other && give(to, l, item, over, true) && (only == to || !give(other, l, item, over, true));
+    }
+
+    /**
+     * Passes an item to whatever {@code from} leads to.
+     *
+     * @param dry only tells whether there is room
+     */
+    private static boolean give(Belt from, int l, int item, int over, boolean dry) {
         Belt to = from.out;
         if (to == null) return false;
         if (isSideLoad(from, to)) {
@@ -406,13 +426,13 @@ public final class Belts {
             int near = fromRight ? 1 : 0;
             boolean downstream = fromRight ? l == 1 : l == 0;
             int want = to.start + (downstream ? TILE / 2 - SPACING / 2 : TILE / 2 + SPACING / 2);
-            return to.line.lanes[near].insert(item, want - over, want, want - over);
+            return to.line.lanes[near].insert(item, want - over, want, want - over, dry);
         }
         Lane lane = to.line.lanes[l];
         int at = over;
         if (lane.size() > 0) at = Math.min(at, to.line.length - lane.tailDist() - SPACING);
         if (at < 0) return false;
-        lane.pushTail(item, to.line.length - at);
+        if (!dry) lane.pushTail(item, to.line.length - at);
         return true;
     }
 
@@ -421,10 +441,11 @@ public final class Belts {
     }
 
     /** How far before the end of its line the first item has to stop. */
-    private static int limit(Belt end, int l) {
+    private static int limit(Belt end, int l, int item) {
         Splitter s = end.splitter;
-        if (s != null) return Math.min(limitTo(s.left, l), limitTo(s.right, l));
-        return limitTo(end, l);
+        if (s == null) return limitTo(end, l);
+        Belt only = s.only(item);
+        return only != null ? limitTo(only, l) : Math.min(limitTo(s.left, l), limitTo(s.right, l));
     }
 
     private static int limitTo(Belt from, int l) {

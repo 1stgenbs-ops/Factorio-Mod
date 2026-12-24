@@ -8,6 +8,7 @@ import ferroworks.core.fluid.Engine;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Segment;
+import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
@@ -43,6 +44,7 @@ public final class Readout {
             case Pole p when p.net != null -> power(p);
             case Coupler c -> coupler(c);
             case Port p when p.control() == null -> text("port.alone");
+            case BeltNode b -> b.isSplitter() ? splitter(f, b) : null;
             case Filtered i -> {
                 Status s = n instanceof Port p ? p.control().status : n.status;
                 yield i.filter() == 0 ? status(s) : text("filter", item(f, i.filter()), status(s));
@@ -66,6 +68,7 @@ public final class Readout {
                 lines.add(coupler(c));
                 if (c.net != null) lines.add(text("moves", c.moved * 20 / 1000));
             }
+            case BeltNode b when b.isSplitter() -> lines.add(b.belt.paired() ? order(b) : splitter(f, b));
             case Frame p -> lines.add(colored(Status.INCOMPLETE));
             case Port p -> lines.add(p.control() == null ? text("port.alone").withStyle(ChatFormatting.GOLD) : colored(p.control().status));
             case Engine e -> lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
@@ -81,7 +84,7 @@ public final class Readout {
             case Machine m -> lines.add(colored(m.status));
             default -> {}
         }
-        if (n instanceof Filtered i && i.filter() != 0) lines.add(text("only", item(f, i.filter())));
+        if (n instanceof Filtered i && i.filter() != 0) lines.add(text(n instanceof BeltNode ? "splitter.only" : "only", item(f, i.filter())));
         if (n instanceof Crafter c && c.recipe() != null) lines.add(text("makes_item", c.recipe().out().length > 0 ? item(f, c.recipe().out()[0].item())
                 : MachineRecipe.Fluid.title(f.catalog.fluids.name(c.recipe().fluidOut()[0].item()))));
         if (n instanceof Lab) {
@@ -100,6 +103,15 @@ public final class Readout {
             lines.add(text("health", Math.max(0, block.proto.health() - block.damage) * 100 / block.proto.health()).withStyle(ChatFormatting.RED));
         }
         return lines;
+    }
+
+    private static Component splitter(Factory f, BeltNode b) {
+        if (!b.belt.paired()) return text("splitter.alone").withStyle(ChatFormatting.GOLD);
+        return b.filter() == 0 ? order(b) : text("splitter.both", text("splitter.only", item(f, b.filter())), order(b));
+    }
+
+    private static Component order(BeltNode b) {
+        return text("splitter." + b.belt.first());
     }
 
     /** What is left in a cell of ore or an oil seep. */

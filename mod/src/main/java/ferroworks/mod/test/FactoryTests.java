@@ -2,7 +2,10 @@ package ferroworks.mod.test;
 
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
+import ferroworks.core.Pos;
 import ferroworks.core.Research;
+import ferroworks.core.belt.Belt;
+import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
@@ -399,6 +402,35 @@ public final class FactoryTests {
     }
 
     private FactoryTests() {}
+
+    /** Clicks set a splitter, and a blueprint copies what was set. */
+    @GameTest(template = ROOM)
+    public static void splitterKeepsItsSettings(GameTestHelper h) {
+        BeltNode a = (BeltNode) put(h, "splitter", 1, 2, 1, Direction.SOUTH), b = (BeltNode) put(h, "splitter", 2, 2, 1, Direction.SOUTH);
+        FactoryLevel f = FactoryLevel.get(h.getLevel());
+        Player p = h.makeMockPlayer(GameType.CREATIVE);
+        f.setFilter(p, BlockPos.of(a.pos), new ItemStack(Items.COAL));
+        f.setFilter(p, BlockPos.of(b.pos), new ItemStack(Items.DIRT));
+        h.assertTrue(a.filter() == 0 && b.filter() == id(h, Items.DIRT), "only one half has a filter");
+        // Machines count when they are in the other hand.
+        p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ours("inserter")));
+        f.use(p, BlockPos.of(b.pos));
+        h.assertTrue(b.filter() == id(h, ours("inserter")) && b.belt.first() == 0, "the item of the other hand is the filter");
+        p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        f.use(p, BlockPos.of(b.pos));
+        for (int i = 0; i < 6; i++) f.use(p, BlockPos.of(a.pos));
+        h.assertTrue(b.belt.first() == Belt.FIRST_OUT && a.belt.first() == Belt.FIRST_IN, "an empty hand goes through the four ways");
+        Blueprint copy = Blueprint.copy(h.getLevel(), factory(h), BlockPos.of(a.pos), BlockPos.of(b.pos));
+        BlueprintItem.paste(h.getLevel(), p, copy, BlockPos.of(a.pos).above(2));
+        List<BeltNode> made = factory(h).nodes().stream().filter(n -> n instanceof BeltNode s && Pos.y(n.pos) == Pos.y(a.pos) + 2 && s.isSplitter()
+                && Math.abs(Pos.x(n.pos) - Pos.x(a.pos)) < 6 && Math.abs(Pos.z(n.pos) - Pos.z(a.pos)) < 6).map(n -> (BeltNode) n).toList();
+        h.assertTrue(made.size() == 2, "the copy has two halves, not " + made.size());
+        for (BeltNode n : made) {
+            BeltNode like = n.filter() != 0 ? b : a;
+            h.assertTrue(n.filter() == like.filter() && n.belt.first() == like.belt.first(), "the copy is set like the original");
+        }
+        h.succeed();
+    }
 
     /** The game rules for new land change how much ore, oil and how many patches there are. */
     @GameTest(template = ROOM)

@@ -10,7 +10,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /** A belt, one end of an underground belt, or a splitter. Items on it are handled by {@link ferroworks.core.belt.Belts}. */
-public final class BeltNode extends Node {
+public final class BeltNode extends Node implements Filtered {
     public final Belt belt;
 
     /** @param exit for undergrounds: true for the end where items come up */
@@ -28,9 +28,27 @@ public final class BeltNode extends Node {
         return belt.kind == Belt.Kind.EXIT;
     }
 
+    public boolean isSplitter() {
+        return belt.kind == Belt.Kind.SPLIT;
+    }
+
+    @Override
+    public int filter() {
+        return belt.filter();
+    }
+
+    @Override
+    public void setFilter(int item) {
+        if (isSplitter()) belt.setFilter(item);
+    }
+
     @Override
     public void save(Factory f, DataOutput out) throws IOException {
         out.writeByte(belt.turn);
+        if (isSplitter()) {
+            out.writeByte(belt.first());
+            saveItem(f, out, belt.filter());
+        }
         for (int[] lane : f.belts.tileItems(belt)) {
             out.writeShort(lane.length / 2);
             for (int i = 0; i < lane.length; i += 2) {
@@ -43,6 +61,10 @@ public final class BeltNode extends Node {
     @Override
     public void load(Factory f, DataInput in, int version) throws IOException {
         belt.turn = in.readByte();
+        if (isSplitter() && version >= 4) {
+            belt.setFirst(in.readByte());
+            belt.setFilter(loadItem(f, in));
+        }
         int[][] items = new int[2][];
         for (int l = 0; l < 2; l++) {
             items[l] = new int[in.readUnsignedShort() * 2];

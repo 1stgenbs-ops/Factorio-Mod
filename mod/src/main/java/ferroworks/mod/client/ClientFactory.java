@@ -5,6 +5,7 @@ import ferroworks.core.Pos;
 import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Turret;
@@ -34,6 +35,7 @@ final class ClientFactory implements ClientHooks.Receiver {
     private Factory factory;
     private final Long2ObjectMap<Set<Node>> byChunk = new Long2ObjectOpenHashMap<>();
     final Set<Inserter> inserters = new LinkedHashSet<>();
+    final Set<BeltNode> splitters = new LinkedHashSet<>();
     final Set<Turret> turrets = new LinkedHashSet<>();
     final Set<Pumpjack> pumpjacks = new LinkedHashSet<>();
 
@@ -82,6 +84,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         factory = null;
         byChunk.clear();
         inserters.clear();
+        splitters.clear();
         turrets.clear();
         pumpjacks.clear();
         aims.clear();
@@ -107,7 +110,16 @@ final class ClientFactory implements ClientHooks.Receiver {
                 arm.show(i.held(), i.phase());
                 inserters.add(arm);
             }
+            if (n instanceof BeltNode b && b.isSplitter()) {
+                set(b, i.held(), i.phase());
+                splitters.add(b);
+            }
         }
+    }
+
+    private static void set(BeltNode splitter, int filter, int first) {
+        splitter.setFilter(filter);
+        splitter.belt.setFirst(first);
     }
 
     private void forget(Node n) {
@@ -116,6 +128,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         Set<Node> there = byChunk.get(chunk(n));
         if (there != null) there.remove(n);
         if (n instanceof Inserter arm) inserters.remove(arm);
+        if (n instanceof BeltNode b) splitters.remove(b);
         if (n instanceof Pumpjack j) pumpjacks.remove(j);
         if (n instanceof Turret t) {
             turrets.remove(t);
@@ -140,7 +153,9 @@ final class ClientFactory implements ClientHooks.Receiver {
     @Override
     public void arms(Packets.Arms p) {
         for (Packets.Arms.Info i : p.arms()) {
-            if (factory().byId(i.id()) instanceof Inserter arm) arm.show(i.held(), i.phase());
+            Node n = factory().byId(i.id());
+            if (n instanceof Inserter arm) arm.show(i.held(), i.phase());
+            if (n instanceof BeltNode b) set(b, i.held(), i.phase());
         }
     }
 

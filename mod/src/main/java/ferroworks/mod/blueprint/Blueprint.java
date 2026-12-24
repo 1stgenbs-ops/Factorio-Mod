@@ -6,6 +6,8 @@ import ferroworks.core.Factory;
 import ferroworks.core.Halls;
 import ferroworks.core.Proto;
 import ferroworks.core.Recipe;
+import ferroworks.core.belt.Belt;
+import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Filtered;
@@ -52,21 +54,24 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     public static final int MAX_SIDE = 32, MAX_BLOCKS = 4096;
 
     /** What the player has set on a machine. Never what is inside it. */
-    public record Settings(String recipe, String filter, int limit) {
-        static final Settings NONE = new Settings("", "", -1);
+    /** @param first what a splitter does first, as in {@link Belt#first} */
+    public record Settings(String recipe, String filter, int limit, int first) {
+        static final Settings NONE = new Settings("", "", -1, 0);
         static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.optionalFieldOf("recipe", "").forGetter(Settings::recipe),
                 Codec.STRING.optionalFieldOf("filter", "").forGetter(Settings::filter),
-                Codec.INT.optionalFieldOf("limit", -1).forGetter(Settings::limit)).apply(i, Settings::new));
+                Codec.INT.optionalFieldOf("limit", -1).forGetter(Settings::limit),
+                Codec.INT.optionalFieldOf("first", 0).forGetter(Settings::first)).apply(i, Settings::new));
         static final StreamCodec<RegistryFriendlyByteBuf, Settings> STREAM = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Settings::recipe, ByteBufCodecs.STRING_UTF8, Settings::filter,
-                ByteBufCodecs.VAR_INT, Settings::limit, Settings::new);
+                ByteBufCodecs.VAR_INT, Settings::limit, ByteBufCodecs.VAR_INT, Settings::first, Settings::new);
 
         static Settings of(Factory f, Node n) {
             return switch (n) {
-                case Crafter c when !c.isFurnace() && c.recipe() != null -> new Settings(c.recipe().name(), "", -1);
-                case Filtered i when i.filter() != 0 -> new Settings("", f.catalog.items.name(i.filter()), -1);
-                case Chest c when c.limit != c.item.length -> new Settings("", "", c.limit);
+                case Crafter c when !c.isFurnace() && c.recipe() != null -> new Settings(c.recipe().name(), "", -1, 0);
+                case BeltNode b when b.filter() != 0 || b.belt.first() != 0 -> new Settings("", b.filter() == 0 ? "" : f.catalog.items.name(b.filter()), -1, b.belt.first());
+                case Filtered i when i.filter() != 0 -> new Settings("", f.catalog.items.name(i.filter()), -1, 0);
+                case Chest c when c.limit != c.item.length -> new Settings("", "", c.limit, 0);
                 case null, default -> NONE;
             };
         }
@@ -83,6 +88,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 case Filtered i -> {
                     ResourceLocation id = ResourceLocation.tryParse(filter);
                     i.setFilter(filter.isEmpty() || id == null ? 0 : Content.id(f.catalog, BuiltInRegistries.ITEM.get(id)));
+                    if (n instanceof BeltNode b) b.belt.setFirst(first);
                 }
                 case Chest c -> {
                     c.limit = limit < 0 ? c.item.length : Math.min(limit, c.item.length);

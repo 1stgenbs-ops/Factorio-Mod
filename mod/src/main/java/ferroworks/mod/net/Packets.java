@@ -38,7 +38,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("2");
+        PayloadRegistrar r = event.registrar("3");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -62,7 +62,7 @@ public final class Packets {
     }
 
     private static int itemOut(Catalog c, int id) {
-        return BuiltInRegistries.ITEM.getId(Content.item(c, id));
+        return id == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(c, id));
     }
 
     /** Turrets that have just fired. */
@@ -155,6 +155,10 @@ public final class Packets {
 
     /** Machines that came into view or were built, and ids of machines that are gone. */
     public record Nodes(List<Info> added, long[] gone) implements CustomPacketPayload {
+        /**
+         * @param held  what an inserter holds, or the filter of a splitter
+         * @param phase where the arm of an inserter is, or what a splitter does first
+         */
         public record Info(String proto, long id, long pos, Dir dir, boolean exit, int held, int phase) {}
 
         public static final Type<Nodes> TYPE = new Type<>(Ferroworks.id("nodes"));
@@ -183,9 +187,8 @@ public final class Packets {
         public static Nodes of(Factory f, Collection<Node> nodes, LongList gone) {
             List<Info> list = new ArrayList<>(nodes.size());
             for (Node n : nodes) {
-                Inserter i = n instanceof Inserter x ? x : null;
-                list.add(new Info(n.proto.name(), n.id, n.pos, n.dir, n instanceof BeltNode b && b.isExit(),
-                        i == null ? 0 : itemOut(f.catalog, i.held()), i == null ? 0 : i.phase()));
+                Arms.Info i = Arms.of(f, n);
+                list.add(new Info(n.proto.name(), n.id, n.pos, n.dir, n instanceof BeltNode b && b.isExit(), i.held, i.phase));
             }
             return new Nodes(list, gone.toLongArray());
         }
@@ -244,7 +247,7 @@ public final class Packets {
         }
     }
 
-    /** Inserters that have just picked something up or put it down. */
+    /** Inserters that have just picked something up or put it down, and splitters that a player has set. */
     public record Arms(List<Info> arms) implements CustomPacketPayload {
         public record Info(long id, int held, int phase) {}
 
@@ -262,8 +265,16 @@ public final class Packets {
             return new Arms(arms);
         });
 
-        public static Arms of(Factory f, List<Inserter> inserters) {
-            return new Arms(inserters.stream().map(i -> new Info(i.id, itemOut(f.catalog, i.held()), i.phase())).toList());
+        public static Arms of(Factory f, List<Node> nodes) {
+            return new Arms(nodes.stream().map(n -> of(f, n)).toList());
+        }
+
+        static Info of(Factory f, Node n) {
+            return switch (n) {
+                case Inserter i -> new Info(i.id, itemOut(f.catalog, i.held()), i.phase());
+                case BeltNode b -> new Info(b.id, itemOut(f.catalog, b.filter()), b.belt.first());
+                default -> new Info(n.id, 0, 0);
+            };
         }
 
         @Override

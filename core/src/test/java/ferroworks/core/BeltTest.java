@@ -217,6 +217,107 @@ class BeltTest {
         assertTrue(late > 200, "only " + late);
     }
 
+    /** Two belts into a splitter at x = 4 and two out of it, in rows 0 (left) and 1 (right). */
+    Belt[] cross(boolean out0, boolean out1) {
+        row("belt", 0, 3, 0);
+        row("belt", 0, 3, 1);
+        f.place("splitter", p(4, 0), Dir.EAST);
+        f.place("splitter", p(4, 1), Dir.EAST);
+        if (out0) row("belt", 5, 8, 0);
+        if (out1) row("belt", 5, 8, 1);
+        return new Belt[]{f.belts.at(p(4, 0)), f.belts.at(p(4, 1))};
+    }
+
+    /** Feeds one item per input, or 0 for none, and counts iron and copper at the end of each output. */
+    int[][] flow(int ticks, int in0, int in1) {
+        int[][] n = new int[2][2];
+        for (int t = 0; t < ticks; t++) {
+            if (in0 != 0) feed(p(0, 0), in0);
+            if (in1 != 0) feed(p(0, 1), in1);
+            f.tick();
+            for (int z = 0; z < 2; z++) {
+                Belt b = f.belts.at(p(8, z));
+                if (b == null) continue;
+                while (f.belts.take(b, i -> i == iron) != 0) n[z][0]++;
+                while (f.belts.take(b, i -> i == copper) != 0) n[z][1]++;
+            }
+        }
+        checkSpacing();
+        return n;
+    }
+
+    @Test
+    void filterSortsItems() {
+        Belt[] s = cross(true, true);
+        s[1].setFilter(copper);
+        int[][] n = flow(1500, iron, copper);
+        assertTrue(n[0][0] > 400 && n[1][1] > 400, n[0][0] + " iron and " + n[1][1] + " copper");
+        assertEquals(0, n[0][1] + n[1][0]);
+        // On the other half instead. Only one of them has a filter.
+        s[0].setFilter(copper);
+        assertEquals(0, s[1].filter());
+        flow(200, iron, copper);
+        n = flow(1500, iron, copper);
+        assertTrue(n[1][0] > 400 && n[0][1] > 400, n[1][0] + " iron and " + n[0][1] + " copper");
+        assertEquals(0, n[0][0] + n[1][1]);
+    }
+
+    @Test
+    void filterHoldsItemsBackWhenTheirSideIsFull() {
+        Belt[] s = cross(true, false);
+        s[1].setFilter(copper);
+        flow(300, copper, iron);
+        // The copper has nowhere to go. The iron from the other side still passes.
+        int[][] n = flow(1000, copper, iron);
+        assertEquals(0, n[0][1]);
+        assertTrue(n[0][0] > 300, "only " + n[0][0]);
+    }
+
+    @Test
+    void bothInputsGetTheSameShareOfOneOutput() {
+        cross(true, false);
+        flow(300, iron, copper);
+        int[][] n = flow(3000, iron, copper);
+        int full = 3000 * 24 / Belts.SPACING * 2;
+        assertTrue(n[0][0] + n[0][1] > full * 0.98, "only " + (n[0][0] + n[0][1]) + " of " + full);
+        assertTrue(Math.abs(n[0][0] - n[0][1]) <= 4, n[0][0] + " and " + n[0][1]);
+    }
+
+    @Test
+    void outputPriorityFillsOneSideFirst() {
+        Belt[] s = cross(true, true);
+        s[1].setFirst(Belt.FIRST_OUT);
+        flow(300, iron, 0);
+        int[][] n = flow(1000, iron, 0);
+        assertEquals(0, n[0][0]);
+        assertTrue(n[1][0] > 700, "only " + n[1][0]);
+        // Two full belts are more than one side can take, so the rest goes to the other.
+        n = flow(1000, iron, iron);
+        assertTrue(n[1][0] > 700 && n[0][0] > 600, n[1][0] + " and " + n[0][0]);
+        // The same on both sides is the same as none.
+        s[0].setFirst(Belt.FIRST_OUT);
+        flow(300, iron, 0);
+        n = flow(1000, iron, 0);
+        assertTrue(Math.abs(n[0][0] - n[1][0]) <= 4, n[0][0] + " and " + n[1][0]);
+    }
+
+    @Test
+    void inputPriorityEmptiesOneSideFirst() {
+        Belt[] s = cross(true, false);
+        for (int z = 0; z < 2; z++) {
+            s[z].setFirst(Belt.FIRST_IN);
+            s[1 - z].setFirst(0);
+            flow(300, iron, copper);
+            int[][] n = flow(1000, iron, copper);
+            assertTrue(n[0][z] > 700, "only " + n[0][z]);
+            assertTrue(n[0][1 - z] <= 4, n[0][1 - z] + " from the other side");
+            // Without items on the preferred side, the other one is used.
+            flow(300, z == 0 ? 0 : iron, z == 0 ? copper : 0);
+            n = flow(1000, z == 0 ? 0 : iron, z == 0 ? copper : 0);
+            assertTrue(n[0][1 - z] > 700, "only " + n[0][1 - z]);
+        }
+    }
+
     @Test
     void beltsClimbAndDescend() {
         f.place("belt", Pos.of(0, 64, 0), Dir.EAST);
@@ -278,6 +379,8 @@ class BeltTest {
                     }
                     default -> {
                         Belt b = f.belts.at(pos);
+                        if (b != null && r.nextInt(8) == 0) b.setFilter(r.nextInt(4));
+                        if (b != null && r.nextInt(8) == 0) b.setFirst(r.nextInt(4));
                         if (b != null && r.nextInt(4) == 0 && f.belts.take(b, i -> true) != 0) out[0]++;
                     }
                 }

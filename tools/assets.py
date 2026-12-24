@@ -419,6 +419,17 @@ def machines():
     variants("alloy_frame", {"": "alloy_frame"})
     item_model("alloy_frame", "alloy_frame")
 
+    # The same colours stand for the input and output of a splitter that go first.
+    for name, c, rows in (("splitter_in", (92, 176, 236), ["########", "...##...", "..####..", ".######.", "...##...", "...##...", "...##...", "...##..."]),
+                          ("splitter_out", (244, 150, 52), ["...##...", "..####..", ".######.", "...##...", "...##...", "...##...", "...##...", "########"])):
+        img = Image.new("RGBA", (16, 16))
+        for y, row in enumerate(rows):
+            for x, p in enumerate(row):
+                for i in range(4):
+                    if p == "#":
+                        img.putpixel((2 * x + i % 2, 2 * y + i // 2), c + (255,))
+        save(img, f"block/{name}")
+
     # An arrow into a tray, and one out of it.
     into = ["....##....", "....##....", "....##....", "..######..", "...####...", "....##....", ".t......t.", ".t......t.", ".tttttttt."]
     away = ["....##....", "...####...", "..######..", "....##....", "....##....", "....##....", ".t......t.", ".t......t.", ".tttttttt."]
@@ -967,6 +978,10 @@ def language():
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
         "port.alone": "Belongs in a corner of a finished assembly hall",
+        "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
+        "splitter.alone": "Needs a second splitter block beside it", "splitter.only": "Only %s leaves here", "splitter.both": "%s. %s",
+        "splitter.0": "Both sides take turns", "splitter.1": "Fills this side first", "splitter.2": "Empties this side first",
+        "splitter.3": "Fills and empties this side first",
         "help.input_block": "Takes the place of a frame. Inserters put here what the machine needs",
         "help.output_block": "Takes the place of a frame. Inserters take from here what the machine makes",
         "help.assembly_hall": "Click it with an empty blueprint to see and add what is missing. Inserters only reach it through input and output blocks",

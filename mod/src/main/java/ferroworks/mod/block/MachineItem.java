@@ -69,6 +69,7 @@ public class MachineItem extends BlockItem {
             case PUMPJACK -> "pumpjack";
             case TUNNEL -> "tunnel";
             case COUPLER -> "coupler";
+            case SPLITTER -> "splitter";
             case PORT -> machine.proto.name();
             case CRAFTER -> machine.proto.isControl() || machine.proto.ports().size() > 0 ? machine.proto.name() : null;
             default -> null;

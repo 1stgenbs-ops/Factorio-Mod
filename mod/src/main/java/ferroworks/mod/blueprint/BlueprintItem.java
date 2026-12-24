@@ -143,6 +143,7 @@ public class BlueprintItem extends Item {
                 // A port in the place of a plain frame keeps its filter.
                 if (!(there.getBlock() instanceof MachineBlock m) || m.proto.kind() != Kind.PORT || there.is(wanted.getBlock())) {
                     e.settings().apply(f, f.at(pos.asLong()), player);
+                    FactoryLevel.get(level).show(f.at(pos.asLong()));
                 }
             } else if (!there.canBeReplaced() || !wanted.canSurvive(level, pos) || !level.isUnobstructed(wanted, pos, CollisionContext.empty())) {
                 blocked++;
@@ -153,6 +154,7 @@ public class BlueprintItem extends Item {
                 } else if (build(level, player, pos, wanted)) {
                     if (!player.isCreative()) take(player, cost);
                     e.settings().apply(f, f.at(pos.asLong()), player);
+                    FactoryLevel.get(level).show(f.at(pos.asLong()));
                     placed++;
                 } else {
                     blocked++;

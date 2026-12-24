@@ -19,8 +19,13 @@ public final class Belt {
     public final int gap;
     /** Set while this is one half of a working splitter. A splitter block on its own is a plain belt. */
     Splitter splitter;
-    /** For the left half of a splitter: a bit per lane, set when the right output is next. */
+    /** For the left half of a splitter: a bit per lane, set when the right output is next, and then the same for the inputs. */
     public int turn;
+    /** For half of a splitter: the only item that leaves here. All others take the other half. 0 for no filter. */
+    int filter;
+    /** For half of a splitter: whether its output is filled first and its input is emptied first. */
+    int first;
+    public static final int FIRST_OUT = 1, FIRST_IN = 2;
 
     Belt out;
     /** On a client: the server ends a line at this belt. */
@@ -39,6 +44,29 @@ public final class Belt {
         this.kind = kind;
         this.speed = speed;
         this.gap = gap;
+    }
+
+    /** True for half of a working splitter. */
+    public boolean paired() {
+        return splitter != null;
+    }
+
+    public int filter() {
+        return filter;
+    }
+
+    /** Only one half of a splitter has a filter, so this clears the other one. */
+    public void setFilter(int item) {
+        filter = item;
+        if (item != 0 && splitter != null) splitter.other(this).filter = 0;
+    }
+
+    public int first() {
+        return first;
+    }
+
+    public void setFirst(int flags) {
+        first = flags & (FIRST_OUT | FIRST_IN);
     }
 
     public Belt out() {

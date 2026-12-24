@@ -1,5 +1,6 @@
 package ferroworks.core;
 
+import ferroworks.core.belt.Belt;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
@@ -39,6 +40,8 @@ class SaveTest {
             for (int x = 0; x < 12; x++) f.place("belt", FactoryTest.p(x0 + x + 1, 23 ), Dir.EAST);
         }
         for (int z = 23; z < 25; z++) f.place("splitter", FactoryTest.p(13, z), Dir.EAST);
+        f.belts.at(FactoryTest.p(13, 23)).setFirst(Belt.FIRST_OUT | Belt.FIRST_IN);
+        f.belts.at(FactoryTest.p(13, 24)).setFilter(coal);
         for (int x = 14; x < 30; x++) f.place("belt", FactoryTest.p(x, 23), Dir.EAST);
         f.place("burner_inserter", FactoryTest.p(20, 24), Dir.SOUTH);
         ((Inserter) f.at(FactoryTest.p(20, 24))).insert(coal, 4);

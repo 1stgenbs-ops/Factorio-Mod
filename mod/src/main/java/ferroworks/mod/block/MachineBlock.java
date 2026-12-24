@@ -212,12 +212,16 @@ public class MachineBlock extends Block {
         };
     }
 
+    public static boolean takesFilter(Proto p) {
+        return p.kind() == Kind.INSERTER || p.kind() == Kind.PORT || p.kind() == Kind.SPLITTER;
+    }
+
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState s, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         // Holding a machine means building, not opening what is already there.
         if (stack.getItem() instanceof MachineItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        if ((proto.kind() == Kind.INSERTER || proto.kind() == Kind.PORT) && !stack.isEmpty()) {
+        if (takesFilter(proto) && !stack.isEmpty()) {
             if (level instanceof ServerLevel server) FactoryLevel.get(server).setFilter(player, pos, stack);
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }

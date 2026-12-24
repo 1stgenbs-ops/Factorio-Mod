@@ -21,6 +21,7 @@ import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
+import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.link.Plumbing;
 import ferroworks.mod.link.Stranger;
 import ferroworks.mod.link.Wiring;
@@ -107,7 +108,7 @@ public final class FactoryLevel {
     // News for clients, by chunk.
     private final Map<Long, List<Node>> added = new LinkedHashMap<>();
     private final Map<Long, LongList> gone = new LinkedHashMap<>();
-    private final Map<Long, List<Inserter>> turned = new LinkedHashMap<>();
+    private final Map<Long, List<Node>> turned = new LinkedHashMap<>();
 
     private FactoryLevel(ServerLevel level) {
         this.level = level;
@@ -532,18 +533,39 @@ public final class FactoryLevel {
             level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(MachineBlock.EXIT, c.gives()));
             level.invalidateCapabilities(pos);
         }
+        // Machines in the hand are for building, so the other hand holds those that make a filter.
+        if (MachineBlock.takesFilter(n.proto) && player.getOffhandItem().getItem() instanceof MachineItem) {
+            setFilter(player, pos, player.getOffhandItem());
+            return InteractionResult.CONSUME;
+        }
+        if (n instanceof BeltNode b && b.isSplitter() && b.belt.paired()) {
+            b.belt.setFirst(b.belt.first() + 1);
+            show(b);
+        }
         Component info = Readout.line(factory, n);
         if (info == null) return InteractionResult.PASS;
         player.displayClientMessage(info, true);
         return InteractionResult.CONSUME;
     }
 
-    /** Clicking an inserter, input or output block with an item makes it move only that item; clicking with the same item again clears it. */
+    /** Tells the players around about new settings of a splitter. They can have changed the block beside it, too. */
+    public void show(Node n) {
+        if (!(n instanceof BeltNode b) || !b.isSplitter()) return;
+        for (long pos : new long[]{n.pos, Pos.step(n.pos, n.dir.left()), Pos.step(n.pos, n.dir.right())}) {
+            if (factory.at(pos) instanceof BeltNode s && s.isSplitter()) turned.computeIfAbsent(chunk(s), k -> new ArrayList<>()).add(s);
+        }
+    }
+
+    /**
+     * Clicking an inserter, input or output block with an item makes it move only that item; clicking with the same
+     * item again clears it. On half of a splitter only that item leaves there, and all others leave on the other half.
+     */
     public void setFilter(Player player, BlockPos pos, ItemStack stack) {
         Node n = factory.at(pos.asLong());
         if (!(n instanceof Filtered i)) return;
         int item = Content.id(factory.catalog, stack.getItem());
         i.setFilter(i.filter() == item ? 0 : item);
+        show(n);
         player.displayClientMessage(Readout.line(factory, n), true);
     }
 }

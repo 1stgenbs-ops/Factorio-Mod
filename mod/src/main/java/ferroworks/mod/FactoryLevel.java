@@ -260,7 +260,7 @@ public final class FactoryLevel {
     private Stack lookForDeposit(long pos) {
         BlockPos p = BlockPos.of(pos);
         if (!level.hasChunkAt(p) || !(level.getBlockState(p).getBlock() instanceof DepositBlock d)) return null;
-        return new Stack(Content.id(factory.catalog, d.gives.get()), DepositMap.amount(level.getSeed(), p));
+        return new Stack(Content.id(factory.catalog, d.gives.get()), DepositMap.of(level).amount(p));
     }
 
     private void queueEmptied(long pos) {
@@ -442,7 +442,7 @@ public final class FactoryLevel {
     // ---- Players ----
 
     public InteractionResult use(Player player, BlockPos pos) {
-        Node n = factory.at(pos.asLong());
+        Node n = factory.masterAt(pos.asLong());
         if (n == null) return InteractionResult.PASS;
         if (NodeMenu.hasMenu(n.proto)) {
             player.openMenu(new SimpleMenuProvider((id, inv, p) -> new NodeMenu(id, inv, factory, n),

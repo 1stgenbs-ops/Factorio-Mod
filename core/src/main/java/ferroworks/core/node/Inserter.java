@@ -68,8 +68,8 @@ public final class Inserter extends Machine {
         long from = Pos.step(pos, dir, -proto.reach()), to = Pos.step(pos, dir, proto.reach());
         sourceBelt = f.belts.at(from);
         targetBelt = f.belts.at(to);
-        source = sourceBelt == null ? f.at(from) : null;
-        target = targetBelt == null ? f.at(to) : null;
+        source = sourceBelt == null ? f.masterAt(from) : null;
+        target = targetBelt == null ? f.masterAt(to) : null;
         asleep = false;
     }
 

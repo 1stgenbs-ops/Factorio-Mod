@@ -3,6 +3,7 @@ package ferroworks.mod.blueprint;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import ferroworks.core.Factory;
+import ferroworks.core.Halls;
 import ferroworks.core.Recipe;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
@@ -11,6 +12,7 @@ import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
 import ferroworks.mod.block.MachineBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -21,6 +23,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
@@ -120,7 +123,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             BlockStateProperties.INVERTED, MachineBlock.EXIT);
 
     /** The state to build in a copy, or null for what cannot be copied, such as air, fluids, doors and beds. */
-    private static BlockState plan(BlockState s) {
+    private static BlockState asBuilt(BlockState s) {
         if (s.isAir() || s.getBlock().asItem() == Items.AIR || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 || s.hasProperty(BlockStateProperties.BED_PART)) return null;
         BlockState r = s.getBlock().defaultBlockState();
@@ -132,7 +135,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         return to.setValue(p, from.getValue(p));
     }
 
-    static boolean fits(BlockPos a, BlockPos b) {
+    public static boolean fits(BlockPos a, BlockPos b) {
         return Math.abs(a.getX() - b.getX()) < MAX_SIDE && Math.abs(a.getY() - b.getY()) < MAX_SIDE && Math.abs(a.getZ() - b.getZ()) < MAX_SIDE;
     }
 
@@ -146,7 +149,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 for (int x = min.getX(); x <= max.getX(); x++) {
                     BlockPos pos = new BlockPos(x, y, z);
                     if (!level.isLoaded(pos)) continue;
-                    BlockState s = plan(level.getBlockState(pos));
+                    BlockState s = asBuilt(level.getBlockState(pos));
                     if (s == null) continue;
                     if (blocks.size() == MAX_BLOCKS) return null;
                     blocks.add(new Entry(pos.subtract(min), s, Settings.of(f, f.at(pos.asLong()))));
@@ -154,6 +157,41 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             }
         }
         return new Blueprint(Optional.empty(), max.subtract(min).offset(1, 1, 1), List.copyOf(blocks), 0);
+    }
+
+    // ---- Larger machines ----
+
+    /** The blocks around a control block, as something to paste at {@link #planTarget}. */
+    public static Blueprint plan(BlockState control) {
+        Direction front = control.getValue(MachineBlock.FACING);
+        List<Entry> blocks = new ArrayList<>(27);
+        for (int y = -1; y <= 1; y++) {
+            for (int z = -1; z <= 1; z++) {
+                for (int x = -1; x <= 1; x++) {
+                    BlockState s = switch (Halls.part(x, y, z, MachineBlock.dir(control))) {
+                        case CONTROL -> control.getBlock().defaultBlockState();
+                        case FRAME -> Content.MACHINES.get("alloy_frame").get().defaultBlockState();
+                        case MACHINE -> Content.MACHINES.get("assembler").get().defaultBlockState();
+                    };
+                    blocks.add(new Entry(new BlockPos(x + 1, y + 1, z + 1), s.setValue(MachineBlock.FACING, front), Settings.NONE));
+                }
+            }
+        }
+        return new Blueprint(Optional.empty(), new BlockPos(3, 3, 3), blocks, 0);
+    }
+
+    public static BlockPos planTarget(BlockPos control, BlockState s) {
+        return control.relative(s.getValue(MachineBlock.FACING).getOpposite()).below();
+    }
+
+    /** True when a click with an empty blueprint should add the missing blocks around this control block. */
+    public static boolean needsPlan(BlockGetter level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof MachineBlock m) || !m.proto.isControl()) return false;
+        Blueprint b = plan(s);
+        BlockPos origin = b.origin(planTarget(pos, s));
+        for (Entry e : b.blocks) if (!built(level.getBlockState(origin.offset(e.offset)), e.state)) return true;
+        return false;
     }
 
     // ---- Pasting ----
@@ -192,6 +230,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
 
     /** True when this block is already there, so that a second click only adds what was missing. */
     public static boolean built(BlockState there, BlockState wanted) {
-        return wanted.equals(plan(there));
+        BlockState s = asBuilt(there);
+        // Which way a machine without a direction of work looks makes no difference.
+        if (s != null && s.is(wanted.getBlock()) && s.getBlock() instanceof MachineBlock m && m.looksAnyWay()) return true;
+        return wanted.equals(s);
     }
 }

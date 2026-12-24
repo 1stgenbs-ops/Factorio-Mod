@@ -3,24 +3,54 @@ package ferroworks.mod.worldgen;
 import ferroworks.mod.Content;
 import ferroworks.mod.block.DepositBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.neoforged.neoforge.registries.DeferredBlock;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Where ore deposits lie and how rich they are. Everything follows from the world seed and the position, so
  * chunks can be generated in any order and the amount in a cell never has to be stored before it is mined.
  */
 public final class DepositMap {
-    private DepositMap() {}
+    private static final Map<ServerLevel, DepositMap> ALL = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private final long seed;
+    /** Where the game starts looking for a spawn point. Known from the seed before any chunk exists. */
+    private final BlockPos centre;
+    /** The guaranteed patches around the centre, one of each kind. */
+    private final List<Patch> starts = new ArrayList<>();
+
+    private DepositMap(ServerLevel level) {
+        seed = level.getSeed();
+        Climate.Sampler climate = level.getChunkSource().randomState().sampler();
+        centre = climate.findSpawnPosition();
+        BiomeSource biomes = level.getChunkSource().getGenerator().getBiomeSource();
+        for (int kind = 0; kind < KINDS; kind++) starts.add(start(kind, biomes, climate));
+    }
+
+    /** The map of a dimension. Chunks are generated on several threads, and all of them get the same one. */
+    public static DepositMap of(ServerLevel level) {
+        return ALL.computeIfAbsent(level, DepositMap::new);
+    }
 
     /** One patch of each resource per square of this size. */
     private static final int REGION = 256;
     /** One for each of {@link Content#DEPOSITS}, in the same order. */
     private static final int KINDS = 5, TIN = 4;
     private static final int MIN_RADIUS = 9, MAX_RADIUS = 22;
-    /** Patches in the starting area lie this far from the origin. */
-    private static final int START_DISTANCE = 72;
+    /** Patches in the starting area lie this far from the centre, or a little further when there is water. */
+    private static final int START_DISTANCE = 72, START_TRIES = 40;
 
     private record Patch(int x, int z, int radius, int kind) {}
 
@@ -31,7 +61,7 @@ public final class DepositMap {
         return h ^ h >>> 31;
     }
 
-    private static Patch patch(long seed, int rx, int rz, int kind) {
+    private Patch patch(int rx, int rz, int kind) {
         long h = hash(seed, rx, rz, kind);
         int radius = MIN_RADIUS + (int) (h >>> 48) % (MAX_RADIUS - MIN_RADIUS + 1);
         if (kind == TIN) radius = Math.max(MIN_RADIUS, radius * 2 / 3);
@@ -39,14 +69,37 @@ public final class DepositMap {
         return new Patch(x, z, radius, kind);
     }
 
-    /** The guaranteed patches around the origin, evenly spread. */
-    private static Patch start(long seed, int kind) {
+    /** The guaranteed patch of one kind: evenly spread around the centre, on land and apart from the others. */
+    private Patch start(int kind, BiomeSource biomes, Climate.Sampler climate) {
         double angle = (hash(seed, 0, 0, 99) & 0xFFFF) / 65536.0 * Math.PI * 2 + kind * Math.PI * 2 / KINDS;
-        return new Patch((int) (Math.cos(angle) * START_DISTANCE), (int) (Math.sin(angle) * START_DISTANCE), kind == TIN ? 9 : 13, kind);
+        int radius = kind == TIN ? 9 : 13;
+        Patch first = null;
+        for (int i = 0; i < START_TRIES; i++) {
+            // To the left and right in turn, and slowly outwards.
+            double a = angle + (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 0.35, d = START_DISTANCE + i * 4;
+            Patch p = new Patch(centre.getX() + (int) (Math.cos(a) * d), centre.getZ() + (int) (Math.sin(a) * d), radius, kind);
+            if (first == null) first = p;
+            if (onLand(p, biomes, climate) && starts.stream().noneMatch(o -> overlap(o, p))) return p;
+        }
+        return first;
+    }
+
+    private static boolean overlap(Patch a, Patch b) {
+        return Math.hypot(a.x - b.x, a.z - b.z) < a.radius + b.radius + 8;
+    }
+
+    private static boolean onLand(Patch p, BiomeSource biomes, Climate.Sampler climate) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                Holder<Biome> b = biomes.getNoiseBiome(QuartPos.fromBlock(p.x + dx * p.radius), QuartPos.fromBlock(64), QuartPos.fromBlock(p.z + dz * p.radius), climate);
+                if (b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_RIVER)) return false;
+            }
+        }
+        return true;
     }
 
     /** From 0 at the ragged edge to 1 in the middle, or negative outside. */
-    private static double depth(long seed, Patch p, int x, int z) {
+    private double depth(Patch p, int x, int z) {
         double dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz;
         if (d2 > (p.radius + 4.0) * (p.radius + 4.0)) return -1;
         double angle = Math.atan2(dz, dx);
@@ -59,13 +112,13 @@ public final class DepositMap {
 
     private record Hit(int kind, double depth) {}
 
-    private static Hit find(long seed, int x, int z) {
+    private Hit find(int x, int z) {
         Hit best = null;
         int rx = Math.floorDiv(x, REGION), rz = Math.floorDiv(z, REGION);
         for (int kind = 0; kind < KINDS; kind++) {
-            double d = depth(seed, start(seed, kind), x, z);
+            double d = depth(starts.get(kind), x, z);
             for (int i = -1; i <= 1; i++) {
-                for (int j = -1; j <= 1; j++) d = Math.max(d, depth(seed, patch(seed, rx + i, rz + j, kind), x, z));
+                for (int j = -1; j <= 1; j++) d = Math.max(d, depth(patch(rx + i, rz + j, kind), x, z));
             }
             if (d >= 0 && (best == null || d > best.depth)) best = new Hit(kind, d);
         }
@@ -73,12 +126,12 @@ public final class DepositMap {
     }
 
     /** True when some patch may reach into this chunk. Cheap, because most chunks have none. */
-    static boolean near(long seed, int chunkX, int chunkZ) {
+    boolean near(int chunkX, int chunkZ) {
         int x = chunkX * 16 + 8, z = chunkZ * 16 + 8, reach = MAX_RADIUS + 4 + 12;
         int rx = Math.floorDiv(x, REGION), rz = Math.floorDiv(z, REGION);
         for (int kind = 0; kind < KINDS; kind++) {
-            if (close(start(seed, kind), x, z, reach)) return true;
-            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (close(patch(seed, rx + i, rz + j, kind), x, z, reach)) return true;
+            if (close(starts.get(kind), x, z, reach)) return true;
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (close(patch(rx + i, rz + j, kind), x, z, reach)) return true;
         }
         return false;
     }
@@ -88,16 +141,16 @@ public final class DepositMap {
     }
 
     /** The deposit block for a column, or null. */
-    static DepositBlock block(long seed, int x, int z) {
-        Hit h = find(seed, x, z);
+    DepositBlock block(int x, int z) {
+        Hit h = find(x, z);
         return h == null ? null : List.copyOf(Content.DEPOSITS.keySet()).stream().map(DeferredBlock::get).toList().get(h.kind);
     }
 
-    /** Items in one deposit block. Grows towards the middle of a patch and with the distance from the origin. */
-    public static int amount(long seed, BlockPos p) {
-        Hit h = find(seed, p.getX(), p.getZ());
+    /** Items in one deposit block. Grows towards the middle of a patch and with the distance from the centre. */
+    public int amount(BlockPos p) {
+        Hit h = find(p.getX(), p.getZ());
         double depth = h == null ? 0 : h.depth;
-        double distance = Math.sqrt((double) p.getX() * p.getX() + (double) p.getZ() * p.getZ());
+        double distance = Math.hypot(p.getX() - centre.getX(), p.getZ() - centre.getZ());
         double richness = 100 * (1 + 3 * depth) * Math.min(20, 1 + distance / 500);
         return Math.max(20, (int) richness);
     }

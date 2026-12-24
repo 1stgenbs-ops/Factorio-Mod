@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/bronze",
+      "count": 6
+    },
+    {
+      "tag": "c:rods/iron",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:alloy_frame",
+      "count": 1
+    }
+  ]
+}

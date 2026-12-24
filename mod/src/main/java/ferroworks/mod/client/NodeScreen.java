@@ -85,7 +85,7 @@ final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     }
 
     private static void well(GuiGraphics g, int x, int y) {
-        g.fill(x, y, x + 18, y + 18, LIGHT);
+        g.fill(x, y, x + 18, y + 18, 0xFFE0E0E0);
         g.fill(x, y, x + 17, y + 17, 0xFF373737);
         g.fill(x + 1, y + 1, x + 17, y + 17, SLOT);
     }

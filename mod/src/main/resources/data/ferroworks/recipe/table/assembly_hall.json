@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LCL",
+    "GBG",
+    "LCL"
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/bronze"
+    },
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "B": {
+      "item": "ferroworks:blueprint"
+    }
+  },
+  "result": {
+    "id": "ferroworks:assembly_hall",
+    "count": 1
+  }
+}

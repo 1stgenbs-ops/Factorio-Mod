@@ -10,9 +10,13 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.IntPredicate;
 
-/** Assemblers, which need a chosen recipe, and furnaces, which pick one from what they are given. */
+/**
+ * Assemblers, which need a chosen recipe, and furnaces, which pick one from what they are given. Also the control
+ * block of a larger machine, which works with the strength of all machines in it, see {@link ferroworks.core.Halls}.
+ */
 public final class Crafter extends Machine {
     private final Factory f;
     private Recipe recipe;
@@ -20,11 +24,68 @@ public final class Crafter extends Machine {
     /** Out of {@link #needed}; the ingredients of the running craft are already used up. */
     private long progress;
     private boolean running;
+    /** Thousandths. */
+    private int speed;
+    /** The control block this machine works for, or null. Meanwhile its own recipe and items wait inside it. */
+    private Crafter control;
+    /** Control blocks: the machines that work for it. Empty while something is missing. */
+    private List<Crafter> machines = List.of();
 
     public Crafter(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
         this.f = f;
+        speed = proto.speed();
     }
+
+    // ---- Larger machines ----
+
+    @Override
+    public Node master() {
+        return control == null ? this : control;
+    }
+
+    public List<Crafter> machines() {
+        return machines;
+    }
+
+    public int speed() {
+        return speed;
+    }
+
+    public boolean canJoin(Crafter c) {
+        return !proto.isControl() && burner == null && proto.kind() == c.proto.kind() && proto.category().equals(c.proto.category());
+    }
+
+    /** Lets these machines work as one: a fifth faster together than alone, for a fifth less power. */
+    public void form(List<Crafter> with) {
+        machines = with;
+        long watts = 0;
+        speed = 0;
+        for (Crafter m : with) {
+            m.control = this;
+            m.changed();
+            watts += m.proto.watts();
+            speed += m.proto.speed();
+        }
+        speed = speed * 6 / 5;
+        watts = watts * 4 / 5;
+        setPower(watts, watts / 30);
+        changed();
+    }
+
+    /** Lets every machine work alone again and returns them. Those without a recipe go on with the common one. */
+    public List<Crafter> dissolve() {
+        List<Crafter> were = machines;
+        for (Crafter m : were) {
+            m.control = null;
+            if (m.recipe == null && recipe != null) m.use(recipe);
+            m.changed();
+        }
+        form(List.of());
+        return were;
+    }
+
+    // ---- Recipe ----
 
     public boolean isFurnace() {
         return proto.kind() == Proto.Kind.FURNACE;
@@ -111,8 +172,11 @@ public final class Crafter extends Machine {
 
     /** Enough for the next two crafts, or more when crafts are so quick that inserters could not keep up. */
     private int limit(Recipe r, int i) {
-        int perSecond = (int) Math.min(20, proto.speed() / Math.max(1, r.timeMs()));
-        return r.in()[i].count() * (2 + perSecond);
+        return r.in()[i].count() * (2 + craftsPerSecond(r));
+    }
+
+    private int craftsPerSecond(Recipe r) {
+        return Math.min(20, speed / Math.max(1, r.timeMs()));
     }
 
     @Override
@@ -180,7 +244,7 @@ public final class Crafter extends Machine {
     private boolean outputFull() {
         for (int i = 0; i < out.length; i++) {
             Stack s = recipe.out()[i];
-            int max = isFurnace() ? f.catalog.stackSize(s.item()) : s.count() * 2;
+            int max = isFurnace() ? f.catalog.stackSize(s.item()) : s.count() * Math.max(2, craftsPerSecond(recipe));
             if (out[i] + s.count() > Math.max(max, s.count())) return true;
         }
         return false;
@@ -196,6 +260,14 @@ public final class Crafter extends Machine {
 
     @Override
     public void tick(Factory f) {
+        if (control != null) {
+            rest(control.status);
+            return;
+        }
+        if (proto.isControl() && machines.isEmpty()) {
+            rest(Status.INCOMPLETE);
+            return;
+        }
         if (recipe == null) {
             rest(Status.NO_RECIPE);
             return;
@@ -215,7 +287,7 @@ public final class Crafter extends Machine {
                 return;
             }
         }
-        progress += (long) work(f) * proto.speed() * 50;
+        progress += (long) work(f) * speed * 50;
         long needed = needed();
         while (progress >= needed) {
             progress -= needed;

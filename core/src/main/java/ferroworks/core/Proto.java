@@ -8,7 +8,7 @@ package ferroworks.core;
  * @param burner    true when the machine burns fuel instead of using electricity
  * @param speed     belts: units per tick. Crafters and drills: thousandths. Inserters: cycle units per tick
  * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, or drill border
- * @param supply    pole supply area width, or chest slots
+ * @param supply    pole supply area width, chest slots, or how many machines a control block needs
  * @param category  recipe category for crafters
  * @param pollution per minute, in thousandths
  */
@@ -16,7 +16,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
                     int speed, int reach, int supply, String category, int pollution) {
 
     public enum Kind {
-        BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, POLE,
+        BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, POLE, FRAME,
         PIPE, PUMP, BOILER, ENGINE
     }
 
@@ -57,6 +57,19 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public static Proto pole(String name, int reachQuarters, int supply) {
         return new Proto(name, Kind.POLE, 0, 0, false, 0, reachQuarters, supply, "", 0);
+    }
+
+    /** The control block of a larger machine, see {@link Halls}. Its speed and power come from the machines around it. */
+    public static Proto control(String name, String category) {
+        return new Proto(name, Kind.CRAFTER, 0, 0, false, 0, 0, Halls.MACHINES, category, 0);
+    }
+
+    public static Proto frame(String name) {
+        return new Proto(name, Kind.FRAME, 0, 0, false, 0, 0, 0, "", 0);
+    }
+
+    public boolean isControl() {
+        return kind == Kind.CRAFTER && supply > 0;
     }
 
     /** The openings of pipes, pumps, boilers and engines are in {@link ferroworks.core.fluid.FluidNode}. */

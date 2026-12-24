@@ -37,15 +37,19 @@ final class BlueprintPreview {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         ItemStack stack = held(mc.player);
-        if (stack.isEmpty() || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() == HitResult.Type.MISS) return;
+        if (stack.isEmpty()) return;
+        BlockHitResult hit = BlueprintItem.aim(mc.player, e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        if (hit.getType() == HitResult.Type.MISS) return;
         Blueprint b = BlueprintItem.get(stack);
         Vec3 cam = e.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        if (b.blocks().isEmpty()) {
+        if (b.equals(Blueprint.EMPTY) && Blueprint.needsPlan(mc.level, hit.getBlockPos())) {
+            BlockState control = mc.level.getBlockState(hit.getBlockPos());
+            Blueprint plan = Blueprint.plan(control);
+            copy(mc.level, buffers, cam, plan, plan.origin(Blueprint.planTarget(hit.getBlockPos(), control)));
+        } else if (b.blocks().isEmpty()) {
             BlockPos a = b.corner().orElse(hit.getBlockPos()), c = hit.getBlockPos();
-            boolean fits = c.closerThan(a, 64) && Math.max(Math.abs(a.getX() - c.getX()),
-                    Math.max(Math.abs(a.getY() - c.getY()), Math.abs(a.getZ() - c.getZ()))) < Blueprint.MAX_SIDE;
-            outline(buffers, cam, BlockPos.min(a, c), BlockPos.max(a, c).offset(1, 1, 1), fits);
+            outline(buffers, cam, BlockPos.min(a, c), BlockPos.max(a, c).offset(1, 1, 1), Blueprint.fits(a, c));
         } else {
             copy(mc.level, buffers, cam, b, b.origin(BlueprintItem.target(mc.level, hit.getBlockPos(), hit.getDirection())));
         }

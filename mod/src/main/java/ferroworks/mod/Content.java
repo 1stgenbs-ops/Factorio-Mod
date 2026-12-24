@@ -91,6 +91,8 @@ public final class Content {
         machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000));
         machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000));
         machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000));
+        machine(Proto.frame("alloy_frame"));
+        machine(Proto.control("assembly_hall", "crafting"));
         machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0));
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0));
         machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000));

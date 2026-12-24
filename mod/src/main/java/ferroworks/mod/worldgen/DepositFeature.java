@@ -23,14 +23,14 @@ public class DepositFeature extends Feature<NoneFeatureConfiguration> {
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> c) {
         WorldGenLevel level = c.level();
-        long seed = level.getSeed();
+        DepositMap map = DepositMap.of(level.getLevel());
         int cx = c.origin().getX() >> 4, cz = c.origin().getZ() >> 4;
-        if (!DepositMap.near(seed, cx, cz)) return false;
+        if (!map.near(cx, cz)) return false;
         boolean any = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 256; i++) {
             int x = cx * 16 + (i & 15), z = cz * 16 + (i >> 4);
-            Block deposit = DepositMap.block(seed, x, z);
+            Block deposit = map.block(x, z);
             if (deposit == null) continue;
             int top = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1;
             for (int d = 0; d < DEPTH; d++) {

@@ -100,6 +100,15 @@ public class MachineBlock extends Block {
         }
     }
 
+    /** True when the machine works the same whichever way it faces. */
+    public boolean looksAnyWay() {
+        return switch (proto.kind()) {
+            case CHEST, FURNACE, FRAME, POLE, PIPE -> true;
+            case CRAFTER -> !proto.isControl();
+            default -> false;
+        };
+    }
+
     // ---- Geometry ----
 
     public static Dir dir(BlockState s) {
@@ -142,7 +151,13 @@ public class MachineBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext c) {
-        BlockState s = defaultBlockState().setValue(FACING, c.getHorizontalDirection());
+        Direction ahead = c.getHorizontalDirection();
+        // Machines with a front turn it to the player; belts, arms and drills work away from them.
+        boolean front = switch (proto.kind()) {
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE -> true;
+            default -> false;
+        };
+        BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);
         if (proto.kind() == Kind.UNDERGROUND && c.getLevel() instanceof ServerLevel level) {
             s = s.setValue(EXIT, FactoryLevel.get(level).completesUnderground(this, c.getClickedPos(), dir(s)));
         }

@@ -83,8 +83,9 @@ public final class PowerNet {
                 for (int z = -half; z <= half; z++) {
                     for (int x = -half; x <= half; x++) {
                         Node n = f.at(Pos.add(p.pos, x, y, z));
+                        if (n != null) n = n.master();
                         if (n instanceof Engine e && e.net == null) e.net = p.net;
-                        else if (n instanceof Machine m && m.burner == null && m.net == null && m.proto.watts() > 0) m.net = p.net;
+                        else if (n instanceof Machine m && m.needsElectricity() && m.net == null) m.net = p.net;
                     }
                 }
             }

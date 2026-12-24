@@ -89,7 +89,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             top = 18 + rows * 18 + 14;
             for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 8 + i % 9 * 18, 18 + i / 9 * 18));
         } else {
-            top = proto.kind() == Kind.CRAFTER ? 122 : 84;
+            // Below the slots of a crafter is a grid with nine recipes in a row.
+            top = proto.kind() == Kind.CRAFTER ? 60 + (recipes.size() + 8) / 9 * 18 : 84;
             for (int i = 0; i < layout.in; i++) {
                 addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44, proto.kind() == Kind.CRAFTER ? 20 : 22));
             }

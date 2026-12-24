@@ -39,7 +39,7 @@ public final class Drill extends Machine {
 
     @Override
     public void link(Factory f) {
-        target = f.at(outputPos());
+        target = f.masterAt(outputPos());
         belt = f.belts.at(outputPos());
     }
 

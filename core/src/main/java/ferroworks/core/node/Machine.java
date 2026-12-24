@@ -20,14 +20,22 @@ public abstract class Machine extends Node {
     public PowerNet net;
     /** Joules wanted from the network in the next tick. */
     public long demand;
-    private final long perTick, drainPerTick;
+    private long perTick, drainPerTick;
 
     protected Machine(long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
         burner = proto.burner() ? new Burner() : null;
-        perTick = proto.watts() / 20;
-        drainPerTick = proto.drain() / 20;
+        setPower(proto.watts(), proto.drain());
         demand = drainPerTick;
+    }
+
+    protected final void setPower(long watts, long drain) {
+        perTick = watts / 20;
+        drainPerTick = drain / 20;
+    }
+
+    public final boolean needsElectricity() {
+        return burner == null && perTick > 0;
     }
 
     /** Uses one tick of energy and returns how much of full speed it buys, from 0 to {@link #FULL}. */

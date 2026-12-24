@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 5,
+  "ingredients": [
+    {
+      "item": "ferroworks:blueprint",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 10
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/bronze",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:assembly_hall",
+      "count": 1
+    }
+  ]
+}

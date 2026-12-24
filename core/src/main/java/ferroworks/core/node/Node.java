@@ -13,7 +13,7 @@ import java.util.function.IntPredicate;
 
 /** One placed thing in the factory. The Minecraft block only shows it. */
 public abstract class Node {
-    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES }
+    public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE }
 
     public final long id;
     public final Proto proto;
@@ -28,6 +28,11 @@ public abstract class Node {
         this.proto = proto;
         this.pos = pos;
         this.dir = dir;
+    }
+
+    /** Who handles items for this block: itself, or the larger machine that it is a part of. */
+    public Node master() {
+        return this;
     }
 
     // ---- Items ----

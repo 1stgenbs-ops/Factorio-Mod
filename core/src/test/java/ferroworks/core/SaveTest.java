@@ -87,6 +87,25 @@ class SaveTest {
     }
 
     @Test
+    void loadedHallContinuesExactlyLikeTheOriginal() throws IOException {
+        Factory a = new Factory(TestCatalog.create());
+        Crafter hall = FactoryTest.hall(a);
+        hall.insert(a.catalog.items.id("iron_plate"), hall.accepts(a.catalog.items.id("iron_plate")));
+        run(a, 5);
+        new RegionStore(dir).save(a);
+        Factory b = new Factory(TestCatalog.create());
+        new RegionStore(dir).load(b);
+        Crafter copy = (Crafter) b.at(hall.pos);
+        for (int t = 0; t < 60; t++) {
+            run(a, 1);
+            run(b, 1);
+            assertEquals(hall.progress(), copy.progress(), "tick " + t);
+            assertEquals(hall.outputCount(0), copy.outputCount(0), "tick " + t);
+        }
+        assertTrue(hall.outputCount(0) > 0);
+    }
+
+    @Test
     void sampleReallyWorks() {
         Factory f = sample();
         run(f, 2000);

@@ -26,6 +26,7 @@ MACHINES = {
     "fast_inserter": "Fast Inserter", "wooden_chest": "Wooden Storage Chest", "iron_chest": "Iron Storage Chest",
     "burner_drill": "Burner Drill", "electric_drill": "Electric Drill", "stone_furnace": "Stone Furnace",
     "steel_furnace": "Steel Furnace", "alloy_kiln": "Alloy Kiln", "assembler": "Assembler",
+    "alloy_frame": "Alloy Frame", "assembly_hall": "Assembly Hall Control",
     "offshore_pump": "Offshore Pump", "pipe": "Pipe", "boiler": "Boiler", "steam_engine": "Steam Engine",
     "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole",
 }
@@ -332,6 +333,26 @@ def machines():
     ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a, 0.5), shade(a, 1.2))
     cube("assembler", panel(a, 14), top, gear_face(a, False, 16), gear_face(a, True, 16))
 
+    def screen(lit):
+        img = gear_face(a, lit, 31)
+        d = ImageDraw.Draw(img)
+        d.rectangle((2, 4, 13, 12), (26, 34, 40), METAL["bronze"])
+        glow = (110, 220, 150) if lit else (70, 96, 100)
+        for y, x1 in ((6, 10), (8, 7), (10, 9)):
+            d.line([(4, y), (x1, y)], glow)
+        return lamp(img, 12, 2, lit)
+
+    cube("assembly_hall", panel(a, 32), panel(a, 33), screen(False), screen(True))
+    img = panel(METAL["bronze"], 34)
+    d = ImageDraw.Draw(img)
+    d.rectangle((3, 3, 12, 12), shade(METAL["bronze"], 0.55), shade(METAL["bronze"], 0.8))
+    d.line([(4, 4), (11, 11)], METAL["bronze"], 2)
+    d.line([(11, 4), (4, 11)], METAL["bronze"], 2)
+    save(img, "block/alloy_frame")
+    model("block/alloy_frame", {"all": "alloy_frame"}, [box((0, 0, 0), (16, 16, 16), "all")])
+    variants("alloy_frame", {"": "alloy_frame"})
+    item_model("alloy_frame", "alloy_frame")
+
     def drill(color, burner, lit):
         img = panel(color, 18)
         d = ImageDraw.Draw(img)
@@ -413,7 +434,7 @@ def poles():
 def deposits():
     for i, (kind, _) in enumerate(DEPOSITS.items()):
         img = noise(16, (124, 122, 118) if kind != "stone" else (150, 140, 120), 0.07, 30 + i)
-        rng, d, c = random.Random(40 + i), ImageDraw.Draw(img), METAL[kind] if kind != "iron" else (120, 150, 178)
+        rng, d, c = random.Random(40 + i), ImageDraw.Draw(img), METAL[kind] if kind != "iron" else (172, 152, 146)
         for _ in range(9):
             x, y = rng.randrange(0, 14), rng.randrange(0, 14)
             d.rectangle((x, y, x + 2, y + 1), shade(c, 0.85))
@@ -518,7 +539,7 @@ def language():
     t |= {f"status.{ID}.{k}": v for k, v in {
         "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
         "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_resources": "No ore left"}.items()}
+        "no_resources": "No ore left", "incomplete": "Hold a blueprint to see what is missing"}.items()}
     write(ASSETS / "lang/en_us.json", t)
 
 
@@ -575,6 +596,8 @@ def recipes():
         ("electric_drill", 1, 2, {"circuit": 3, "iron_gear": 5, "iron_plate": 10}),
         ("steel_furnace", 1, 3, {"steel_plate": 6, "stone_brick": 10}), ("alloy_kiln", 1, 2, {"stone_furnace": 1, "stone_brick": 5, "iron_gear": 3}),
         ("assembler", 1, 0.5, {"circuit": 3, "iron_gear": 5, "iron_plate": 9}),
+        ("alloy_frame", 1, 1, {"bronze_plate": 6, "iron_stick": 4}),
+        ("assembly_hall", 1, 5, {"blueprint": 1, "circuit": 10, "iron_gear": 10, "bronze_plate": 10}),
         ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
         ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),
         ("offshore_pump", 1, 0.5, {"iron_gear": 1, "pipe": 3, "bronze_plate": 2}),
@@ -608,6 +631,8 @@ def recipes():
     table_recipe("electric_drill", 1, ["PCP", "GCG", "PGP"], P=p, G=g, C=c)
     table_recipe("alloy_kiln", 1, ["BGB", "GFG", "BBB"], B="stone_brick", G=g, F="stone_furnace")
     table_recipe("assembler", 1, ["PCP", "GCG", "PCP"], P=p, G=g, C=c)
+    table_recipe("alloy_frame", 1, ["LSL", "S S", "LSL"], L="bronze_plate", S="iron_stick")
+    table_recipe("assembly_hall", 1, ["LCL", "GBG", "LCL"], L="bronze_plate", C=c, G=g, B="blueprint")
     table_recipe("boiler", 1, ["LIL", "IFI"], L="bronze_plate", I="pipe", F="stone_furnace")
     table_recipe("steam_engine", 1, ["LGL", "GIG", "LGL"], L="bronze_plate", G=g, I="pipe")
     table_recipe("offshore_pump", 1, ["LIL", " G "], L="bronze_plate", I="pipe", G=g)

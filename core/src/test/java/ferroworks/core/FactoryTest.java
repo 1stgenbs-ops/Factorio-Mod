@@ -59,6 +59,78 @@ class FactoryTest {
         assertTrue(e.output > 0);
     }
 
+    /** A cube of eighteen assemblers around the control block at (3, 65, 1), next to a pole with two engines. */
+    static Crafter hall(Factory f) {
+        powerPlant(f, 0, 0);
+        powerPlant(f, 0, 3);
+        f.place("pole", p(1, 1), Dir.NORTH);
+        Crafter control = null;
+        for (int y = -1; y <= 1; y++) {
+            for (int z = -1; z <= 1; z++) {
+                for (int x = -1; x <= 1; x++) {
+                    long pos = Pos.of(4 + x, 65 + y, 1 + z);
+                    switch (Halls.part(x, y, z, Dir.WEST)) {
+                        case FRAME -> f.place("frame", pos, Dir.NORTH);
+                        case CONTROL -> control = (Crafter) f.place("hall", pos, Dir.WEST);
+                        case MACHINE -> f.place("assembler", pos, Dir.NORTH);
+                    }
+                }
+            }
+        }
+        control.setRecipe(f.catalog.recipes.get("gear"), (i, n) -> {});
+        return control;
+    }
+
+    int work(Crafter c, int ticks) {
+        int made = 0;
+        for (int t = 0; t < ticks; t++) {
+            if (c.accepts(plate) > 0) c.insert(plate, c.accepts(plate));
+            f.tick();
+            made += c.extract(gear, 100);
+        }
+        return made;
+    }
+
+    @Test
+    void eighteenAssemblersInAHallWorkAsOne() {
+        Crafter hall = hall(f);
+        run(1);
+        assertEquals(Halls.MACHINES, hall.machines().size());
+        // 18 x 0.5 x 1.2 = 10.8 crafting speed is 21.6 gears a second, for 18 x 75 kW x 0.8 and the idle share.
+        assertEquals(216, work(hall, 200), 3);
+        assertEquals((1_080_000 + 36_000) / 20, hall.net.demand);
+        // Any block of the hall gives the same storage to an inserter.
+        Node chest = f.place("chest", Pos.of(7, 64, 1), Dir.NORTH);
+        f.place("pole", Pos.of(6, 64, 3), Dir.NORTH);
+        f.place("inserter", Pos.of(6, 64, 1), Dir.EAST);
+        for (int t = 0; t < 100; t++) {
+            if (hall.accepts(plate) > 0) hall.insert(plate, hall.accepts(plate));
+            f.tick();
+        }
+        assertTrue(count(chest, gear) >= 3);
+    }
+
+    @Test
+    void hallWithoutOneBlockFallsBackToSingleMachines() {
+        Crafter hall = hall(f);
+        work(hall, 50);
+        long part = Pos.of(4, 66, 1);
+        f.remove(f.at(part), (i, n) -> {});
+        run(5);
+        assertEquals(Node.Status.INCOMPLETE, hall.status);
+        Crafter single = (Crafter) f.at(Pos.of(3, 64, 1));
+        assertTrue(single.master() == single && single.recipe() == hall.recipe(), "goes on with the same recipe");
+        assertTrue(work(single, 60) > 0);
+        f.place("assembler", part, Dir.NORTH);
+        run(1);
+        assertEquals(hall, single.master());
+        assertTrue(work(hall, 60) > 30);
+        // Without its control block, and without a frame, nothing keeps pointing at the old hall.
+        f.remove(hall, (i, n) -> {});
+        run(1);
+        assertEquals(single, single.master());
+    }
+
     @Test
     void overloadedNetworkSlowsEveryoneDown() {
         powerPlant(f, 0, 0);

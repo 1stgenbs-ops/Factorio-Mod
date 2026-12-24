@@ -11,6 +11,7 @@ import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
+import ferroworks.core.node.Frame;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
@@ -51,6 +52,7 @@ public final class Factory {
     private final List<Node> nodes = new ArrayList<>();
     private final List<Drill> drills = new ArrayList<>();
     private final List<Crafter> crafters = new ArrayList<>();
+    private final List<Crafter> controls = new ArrayList<>();
     private final List<Inserter> inserters = new ArrayList<>();
     private final List<FluidNode> fluidNodes = new ArrayList<>();
     private final List<FluidNode> fluidTickers = new ArrayList<>();
@@ -58,7 +60,7 @@ public final class Factory {
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
     private final Set<Node> relink = new LinkedHashSet<>();
-    private boolean powerDirty, fluidDirty;
+    private boolean powerDirty, fluidDirty, hallsDirty;
     private long nextId = 1;
     private long time;
 
@@ -85,6 +87,12 @@ public final class Factory {
     /** The node in a cell, or null. */
     public Node at(long pos) {
         return cells.get(pos);
+    }
+
+    /** The node that handles items for a cell, or null. */
+    public Node masterAt(long pos) {
+        Node n = cells.get(pos);
+        return n == null ? null : n.master();
     }
 
     public Node byId(long id) {
@@ -130,6 +138,7 @@ public final class Factory {
             case CRAFTER, FURNACE -> new Crafter(this, id, p, pos, dir);
             case DRILL -> new Drill(this, id, p, pos, dir);
             case POLE -> new Pole(id, p, pos, dir);
+            case FRAME -> new Frame(id, p, pos, dir);
             case PIPE -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
             case BOILER -> new Boiler(this, id, p, pos, dir);
@@ -144,7 +153,12 @@ public final class Factory {
         switch (n) {
             case BeltNode b -> belts.add(b.belt);
             case Inserter i -> inserters.add(i);
-            case Crafter c -> crafters.add(c);
+            case Crafter c -> {
+                crafters.add(c);
+                if (c.proto.isControl()) controls.add(c);
+                hallsDirty |= !controls.isEmpty();
+            }
+            case Frame fr -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.add(d);
             case Pole p -> poles.add(p);
             case FluidNode f -> {
@@ -160,7 +174,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, inserters, fluidNodes, fluidTickers, poles)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, inserters, fluidNodes, fluidTickers, poles)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
     }
@@ -176,7 +190,12 @@ public final class Factory {
                 for (int item : belts.remove(b.pos)) sink.accept(item, 1);
             }
             case Inserter i -> inserters.remove(i);
-            case Crafter c -> crafters.remove(c);
+            case Crafter c -> {
+                crafters.remove(c);
+                hallsDirty |= !controls.isEmpty();
+                if (controls.remove(c)) c.dissolve().forEach(this::touchAround);
+            }
+            case Frame fr -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.remove(d);
             case Pole p -> poles.remove(p);
             case FluidNode f -> {
@@ -209,6 +228,12 @@ public final class Factory {
     }
 
     private void flush() {
+        if (hallsDirty) {
+            hallsDirty = false;
+            List<Crafter> changed = Halls.update(this, controls);
+            changed.forEach(this::touchAround);
+            powerDirty |= !changed.isEmpty();
+        }
         if (!relink.isEmpty()) {
             for (Node n : relink) n.link(this);
             relink.clear();

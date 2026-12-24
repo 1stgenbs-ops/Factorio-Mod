@@ -18,6 +18,8 @@
   "block.ferroworks.steel_furnace": "Steel Furnace",
   "block.ferroworks.alloy_kiln": "Alloy Kiln",
   "block.ferroworks.assembler": "Assembler",
+  "block.ferroworks.alloy_frame": "Alloy Frame",
+  "block.ferroworks.assembly_hall": "Assembly Hall Control",
   "block.ferroworks.offshore_pump": "Offshore Pump",
   "block.ferroworks.pipe": "Pipe",
   "block.ferroworks.boiler": "Boiler",
@@ -71,5 +73,6 @@
   "status.ferroworks.no_recipe": "Choose a recipe",
   "status.ferroworks.no_input": "Waiting for ingredients",
   "status.ferroworks.output_full": "Output is full",
-  "status.ferroworks.no_resources": "No ore left"
+  "status.ferroworks.no_resources": "No ore left",
+  "status.ferroworks.incomplete": "Hold a blueprint to see what is missing"
 }

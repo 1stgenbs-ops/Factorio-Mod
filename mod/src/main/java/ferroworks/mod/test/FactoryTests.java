@@ -165,6 +165,30 @@ public final class FactoryTests {
         h.succeed();
     }
 
+    /** An empty blueprint on a control block adds what is missing, and the finished cube works as one machine. */
+    @GameTest(template = ROOM, timeoutTicks = 200)
+    public static void blueprintCompletesAnAssemblyHall(GameTestHelper h) {
+        Crafter hall = (Crafter) put(h, "assembly_hall", 3, 3, 1, Direction.NORTH);
+        put(h, "assembler", 3, 2, 1, Direction.EAST);
+        BlockPos pos = h.absolutePos(new BlockPos(3, 3, 1));
+        h.assertTrue(Blueprint.needsPlan(h.getLevel(), pos), "something is missing");
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(ours("assembler"), 20));
+        p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
+        BlockState control = h.getLevel().getBlockState(pos);
+        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(control), Blueprint.planTarget(pos, control));
+        h.assertTrue(p.getInventory().countItem(ours("assembler")) == 3 && p.getInventory().countItem(ours("alloy_frame")) == 0, "pays for 17 assemblers and 8 frames");
+        h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(hall.machines().size() == 18 && hall.speed() == 10800, "works as one, speed " + hall.speed());
+            h.getLevel().destroyBlock(h.absolutePos(new BlockPos(2, 2, 1)), false);
+        });
+        h.runAfterDelay(5, () -> {
+            h.assertTrue(hall.machines().isEmpty(), "a missing frame stops the hall");
+            h.succeed();
+        });
+    }
+
     @GameTest(template = ROOM)
     public static void allRecipesAreLoaded(GameTestHelper h) {
         var recipes = factory(h).catalog.recipes;

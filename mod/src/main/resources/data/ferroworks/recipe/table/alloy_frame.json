@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LSL",
+    "S S",
+    "LSL"
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/bronze"
+    },
+    "S": {
+      "tag": "c:rods/iron"
+    }
+  },
+  "result": {
+    "id": "ferroworks:alloy_frame",
+    "count": 1
+  }
+}

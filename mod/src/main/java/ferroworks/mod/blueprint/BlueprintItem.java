@@ -19,9 +19,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
@@ -33,6 +37,8 @@ import java.util.Optional;
 
 /** Right-click two corners to copy what is between them, then right-click to build copies. */
 public class BlueprintItem extends Item {
+    private static final double RANGE = 40;
+
     public BlueprintItem(Properties properties) {
         super(properties);
     }
@@ -60,12 +66,18 @@ public class BlueprintItem extends Item {
         Player player = c.getPlayer();
         if (player == null) return InteractionResult.PASS;
         if (!(c.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
+        if (player.isSecondaryUseActive()) clear(stack, player);
+        else click(level, player, stack, c.getClickedPos(), c.getClickedFace());
+        return InteractionResult.SUCCESS;
+    }
+
+    private static void click(ServerLevel level, Player player, ItemStack stack, BlockPos pos, Direction side) {
         Blueprint b = get(stack);
-        BlockPos pos = c.getClickedPos();
-        if (player.isSecondaryUseActive()) {
-            clear(stack, player);
-        } else if (!b.blocks().isEmpty()) {
-            paste(level, player, b, target(level, pos, c.getClickedFace()));
+        if (!b.blocks().isEmpty()) {
+            paste(level, player, b, target(level, pos, side));
+        } else if (b.corner().isEmpty() && Blueprint.needsPlan(level, pos)) {
+            BlockState control = level.getBlockState(pos);
+            paste(level, player, Blueprint.plan(control), Blueprint.planTarget(pos, control));
         } else if (b.corner().isEmpty()) {
             set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0));
             say(player, "corner");
@@ -84,14 +96,26 @@ public class BlueprintItem extends Item {
                 level.playSound(null, player.blockPosition(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 1, 1);
             }
         }
-        return InteractionResult.SUCCESS;
     }
 
+    /** The block the player looks at, also far away, because large copies need some distance. */
+    public static BlockHitResult aim(Player player, float partial) {
+        Vec3 eye = player.getEyePosition(partial);
+        return player.level().clip(new ClipContext(eye, eye.add(player.getViewVector(partial).scale(RANGE)),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+    }
+
+    /** Called when no block is within the normal reach. */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!player.isSecondaryUseActive()) return InteractionResultHolder.pass(stack);
-        if (!level.isClientSide) clear(stack, player);
+        BlockHitResult hit = aim(player, 1);
+        boolean clear = player.isSecondaryUseActive();
+        if (!clear && hit.getType() == HitResult.Type.MISS) return InteractionResultHolder.pass(stack);
+        if (level instanceof ServerLevel server) {
+            if (clear) clear(stack, player);
+            else click(server, player, stack, hit.getBlockPos(), hit.getDirection());
+        }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
@@ -103,6 +127,7 @@ public class BlueprintItem extends Item {
 
     /** Builds what fits and what the player has blocks for. Clicking again adds the rest. */
     public static void paste(ServerLevel level, Player player, Blueprint b, BlockPos at) {
+        if (!player.mayBuild()) return;
         Factory f = FactoryLevel.get(level).factory;
         BlockPos origin = b.origin(at);
         int placed = 0, blocked = 0;

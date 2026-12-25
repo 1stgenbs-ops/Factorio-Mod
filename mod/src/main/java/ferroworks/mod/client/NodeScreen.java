@@ -127,7 +127,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     }
 
     private int gaugeHeight() {
-        return isTank() ? 34 : menu.proto.shape() == Shape.TURBINE ? 34 : 18;
+        return isTank() ? 29 : menu.proto.shape() == Shape.TURBINE ? 34 : 18;
     }
 
     private int gaugeAt(double mouseX, double mouseY) {
@@ -171,7 +171,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     /** Where the number of one direction is. A button is on each side of it when the player can choose it. */
     private static int axisX(int axis) {
-        return 44 + axis * 44;
+        return 36 + axis * 46;
     }
 
     private static int number(Shape.Size s, int axis) {
@@ -245,7 +245,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         for (int axis = 0; axis < 3; axis++) {
             String n = String.valueOf(number(size, axis));
             g.drawString(font, n, axisX(axis) + 19 - font.width(n) / 2, y + 2, INK, false);
-            if (axis > 0) g.drawString(font, "×", axisX(axis) - 5, y + 2, INK, false);
+            if (axis > 0) g.drawString(font, "×", axisX(axis) - 7, y + 2, INK, false);
         }
         int units = menu.data.get(NodeMenu.UNITS);
         List<Component> lines = new ArrayList<>();
@@ -277,7 +277,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     }
 
     private boolean emptyAt(double mouseX, double mouseY) {
-        double x = mouseX - leftPos - 118, y = mouseY - topPos - 56;
+        double x = mouseX - leftPos - 118, y = mouseY - topPos - 51;
         return isTank() && x >= 0 && y >= 0 && x < 50 && y < 13;
     }
 
@@ -397,7 +397,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             int most = menu.proto.watts() / 1000 * menu.data.get(NodeMenu.UNITS);
             bar(g, x + 64, y + 33, 104, most == 0 ? 0 : (int) (menu.largeNumber() * 1000L / most), 0xFFFFC107);
         }
-        if (isTank()) button(g, x + 118, y + 56, 50, 13, emptyAt(mouseX, mouseY));
+        if (isTank()) button(g, x + 118, y + 51, 50, 13, emptyAt(mouseX, mouseY));
         Rect2i work = progressBar();
         if (work != null) bar(g, x + work.getX(), y + work.getY(), work.getWidth(), menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
@@ -457,11 +457,11 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         }
         if (isTank()) {
             Component pour = Component.translatable("message.ferroworks.pour");
-            g.drawString(font, pour, 143 - font.width(pour) / 2, 59, INK, false);
+            g.drawString(font, pour, 143 - font.width(pour) / 2, 54, INK, false);
             int fluid = menu.data.get(NodeMenu.FLUIDS);
             if (fluid > 0) {
-                g.drawString(font, MachineRecipe.Fluid.title(Content.FLUIDS.get(fluid - 1)), 8, 55, INK, false);
-                g.drawString(font, String.format(Locale.ROOT, "%,d", menu.largeNumber()), 8, 65, INK, false);
+                g.drawString(font, MachineRecipe.Fluid.title(Content.FLUIDS.get(fluid - 1)), 8, 50, INK, false);
+                g.drawString(font, String.format(Locale.ROOT, "%,d", menu.largeNumber()), 8, 60, INK, false);
             }
         }
         if (menu.proto.shape() != null) {

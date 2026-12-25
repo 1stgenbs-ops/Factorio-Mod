@@ -350,9 +350,17 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case SHAFT -> "turbine_shaft";
             case BLADE -> "turbine_blade";
             default -> {
-                boolean window = y > 0 && y < s.height() - 1 && (shape == Shape.TURBINE ? x == 0 || x == s.width() - 1
-                        : z == 0 || z == s.depth() - 1 ? Math.abs(2 * x - s.width() + 1) <= s.width() / 3 : Math.abs(2 * z - s.depth() + 1) <= s.depth() / 3);
-                if (shape == Shape.TURBINE && Math.abs(y - s.height() / 2) > s.height() / 2 - 2) window = false;
+                // Across the front and back, or along the sides.
+                boolean front = z == 0 || z == s.depth() - 1;
+                int at = front ? x : z, length = front ? s.width() : s.depth(), margin = length < 7 ? 1 : 2;
+                boolean middle = 2 * at == length - 1 || 2 * at == length || 2 * at == length - 2;
+                boolean window = y > 0 && y < s.height() - 1 && switch (shape) {
+                    case FURNACE -> middle;
+                    // Bands of casing hold the tower together.
+                    case TOWER -> y % 4 != 0 && at >= margin && at < length - margin;
+                    case TURBINE -> !front && Math.abs(y - s.height() / 2) <= s.height() / 2 - 2;
+                    case TANK -> at >= margin && at < length - margin;
+                };
                 yield cell == Cell.WALL && window ? "machine_glass" : shape == Shape.FURNACE ? "firebrick_casing" : "steel_casing";
             }
         };

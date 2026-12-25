@@ -40,6 +40,35 @@ frames. Two of the corners are an input block and an output block. They move not
 put ingredients into the input block and take products out of the output block. The rest of the hall is closed to them. Use
 more of these blocks when one is not enough, and click one with an item to let only that item through.
 
+**Big machines:** the blast furnace, distillation tower, steam turbine and big tank are boxes that you build out of single
+blocks. Edges are casing. Faces are casing, glass or ports. The control block sits at the bottom in the middle of the front, and
+its screen sets the size and says which block is missing. An empty blueprint on the control block shows the whole machine, and
+a click builds it from the inventory. Only full layers inside count.
+
+| | Size (width x height x depth) | Inside | Worth |
+|---|---|---|---|
+| Blast furnace | 5 x 5 to 9 x 5 | rings of 8 heating coils around an open middle, hearth left free | 8 electric furnaces per ring |
+| Distillation tower | 5 x 5 to 16 x 5 | layers of 9 trays, free above and below | 1 refinery per layer |
+| Steam turbine | 7 x 7 or 9 x 9, 5 to 32 long | a shaft from front to back with rings of blades | 12 steam engines per ring, 24 when 9 wide |
+| Big tank | 3 x 3 x 3 to 15 x 15 x 15 | nothing | 25,000 units per block of space |
+
+Items and fluids go through input and output blocks in the faces, as in the assembly hall. In a distillation tower the height
+of an output block decides its fluid: petroleum gas leaves at the top, light oil in the middle, heavy oil at the bottom. An input
+block takes the fluid of the pipe in front of it. Sneak and right-click it with an empty hand to choose another one.
+A turbine takes steam from ordinary boilers and joins the network through
+a pole nearby. A hole in the wall stops a machine but loses nothing. Breaking the control block of a tank pours its fluid away.
+
+**Upgrades:** machines that craft, smelt or drill have an Upgrades tab for 2 or 3 cards. A big machine takes as many
+cards as all the small machines it replaces. Sneak and right-click a machine with cards to put them in.
+
+| | Speed | Power | Pollution | Extra items |
+|---|---|---|---|---|
+| Speed card | +20% | +50% | | |
+| Efficiency card | | -30% | | |
+| Productivity card | -5% | +40% | +5% | +4% |
+
+Extra items come only from plates, parts, oil products and science packs.
+
 **Splitters:** two splitter blocks side by side share items evenly. Right-click one half with an item, and only that item leaves
 there while everything else leaves on the other half. Right-click it with an empty hand to fill or empty that half first. To
 filter a machine or belt, hold it in the other hand and keep the main hand empty. Inserters take filters in the same way.

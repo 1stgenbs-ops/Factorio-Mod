@@ -173,7 +173,8 @@ public final class Readout {
                 }
                 int orders = f.fleet.orders(net);
                 if (orders > 0) lines.add(text("robots.orders", orders));
-                if (net.lacks(f.time()) != 0) lines.add(text("robots.lacks", item(f, net.lacks(f.time()))).withStyle(ChatFormatting.GOLD));
+                if (orders > 0 && f.fleet.crew(net, true).all() == 0) lines.add(text("robots.no_builders").withStyle(ChatFormatting.GOLD));
+                else if (net.lacks(f.time()) != 0) lines.add(text("robots.lacks", item(f, net.lacks(f.time()))).withStyle(ChatFormatting.GOLD));
                 else if (net.isFull(f.time())) lines.add(text("robots.crowded").withStyle(ChatFormatting.GOLD));
             }
             // Pipes and tanks have nothing to do.

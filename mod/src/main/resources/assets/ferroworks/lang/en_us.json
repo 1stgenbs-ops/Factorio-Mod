@@ -459,6 +459,7 @@
   "message.ferroworks.robots.battery": "Battery: %s%%",
   "message.ferroworks.robots.charging": "Charging: %s, waiting: %s",
   "message.ferroworks.robots.network": "%s roboports and %s logistic chests work together here",
+  "message.ferroworks.robots.no_builders": "Needs construction robots",
   "message.ferroworks.robots.lacks": "Missing for an order: %s",
   "message.ferroworks.robots.crowded": "No storage chest has room",
   "message.ferroworks.robots.orders": "Orders to build: %s",

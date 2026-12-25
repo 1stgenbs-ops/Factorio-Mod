@@ -75,7 +75,7 @@ def language(id):
         "served": "Robots come here.", "no_port": "No roboport reaches this place.",
         "robots": "Robots", "kits": "Kits", "carriers": "Logistic", "builders": "Construction", "jobs": "Orders to build", "free": "%s of %s free",
         "battery": "Battery: %s%%", "charging": "Charging: %s, waiting: %s", "network": "%s roboports and %s logistic chests work together here",
-        "lacks": "Missing for an order: %s", "crowded": "No storage chest has room", "orders": "Orders to build: %s",
+        "no_builders": "Needs construction robots", "lacks": "Missing for an order: %s", "crowded": "No storage chest has room", "orders": "Orders to build: %s",
         "crew.carriers": "Logistic robots: %s of %s free", "crew.builders": "Construction robots: %s of %s free"}.items()}
     t |= {f"message.{id}.planner.{k}": v for k, v in {
         "mode.machines": "Removes machines", "mode.everything": "Removes everything", "mode.upgrade": "Upgrades machines", "mode.cancel": "Cancels orders",

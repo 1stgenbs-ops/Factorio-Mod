@@ -45,10 +45,20 @@ final class ItemLink implements IItemHandler {
         return slots() != null && slot >= 0 && slot < slots.getContainerSize();
     }
 
-    /** The one slot of a machine that takes this item, or -1. */
+    /**
+     * The one slot of a machine that takes this item, or -1. Roboports have several for it: then it is one with more of
+     * the same, or else the first empty one, as when the machine puts it away.
+     */
     private int slotFor(ItemStack s) {
-        for (int i = 0; i < slots.getContainerSize(); i++) if (slots.canPlaceItem(i, s)) return i;
-        return -1;
+        int first = -1, empty = -1;
+        for (int i = 0; i < slots.getContainerSize(); i++) {
+            if (!slots.canPlaceItem(i, s)) continue;
+            ItemStack here = slots.getItem(i);
+            if (here.is(s.getItem()) && here.getCount() < here.getMaxStackSize()) return i;
+            if (empty < 0 && here.isEmpty()) empty = i;
+            if (first < 0) first = i;
+        }
+        return empty >= 0 ? empty : first;
     }
 
     @Override

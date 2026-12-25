@@ -476,6 +476,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     /** What keeps the robots around from doing their work, or null. */
     private Component trouble() {
+        if (menu.data.get(NodeMenu.JOBS) > 0 && menu.data.get(NodeMenu.BUILDERS) == 0) return Component.translatable("message.ferroworks.robots.no_builders");
         int lacks = menu.data.get(NodeMenu.LACKS) & 0xFFFF;
         if (lacks != 0) return Component.translatable("message.ferroworks.robots.lacks", BuiltInRegistries.ITEM.byId(lacks).getDescription());
         return menu.data.get(NodeMenu.CROWDED) == 1 ? Component.translatable("message.ferroworks.robots.crowded") : null;

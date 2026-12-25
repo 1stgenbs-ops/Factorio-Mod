@@ -13,6 +13,7 @@ import ferroworks.core.robot.Roboport;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.Readout;
 import ferroworks.mod.block.Handling;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
@@ -25,6 +26,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.SlotAccess;
@@ -34,6 +36,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -300,6 +303,41 @@ public final class RobotTests {
         h.getLevel().destroyBlock(BlockPos.of(port.pos), true);
         h.assertItemEntityCountIs(ours("repair_kit"), new BlockPos(7, 1, 6), 3, 1);
         h.succeed();
+    }
+
+    /** One hopper loads robots of both kinds and repair kits, whichever of them comes first. */
+    @GameTest(template = ROOM, batch = "robots_hopper", timeoutTicks = 400)
+    public static void hopperLoadsBothKindsOfRobots(GameTestHelper h) {
+        Roboport port = port(h, 0, 0);
+        h.setBlock(0, 2, 0, Blocks.HOPPER);
+        HopperBlockEntity hopper = h.getBlockEntity(new BlockPos(0, 2, 0));
+        hopper.setItem(0, new ItemStack(Robots.LOGISTIC.get(), 3));
+        hopper.setItem(1, new ItemStack(Robots.CONSTRUCTION.get(), 3));
+        hopper.setItem(2, new ItemStack(ours("repair_kit")));
+        hopper.setItem(3, new ItemStack(ours("repair_kit")));
+        hopper.setItem(4, new ItemStack(Robots.LOGISTIC.get()));
+        done(h, () -> {
+            h.assertTrue(hopper.isEmpty(), "something stays in the hopper");
+            h.assertTrue(port.item[0] == id(h, Robots.LOGISTIC.get()) && port.count[0] == 4, "logistic robots in the first slot");
+            h.assertTrue(port.item[1] == id(h, Robots.CONSTRUCTION.get()) && port.count[1] == 3, "construction robots in the next one");
+            h.assertTrue(port.count[Roboport.ROBOTS] == 1 && port.count[Roboport.ROBOTS + 1] == 1, "kits below, which do not stack");
+        });
+    }
+
+    /** A roboport with orders and nobody to carry them out says so. */
+    @GameTest(template = ROOM, batch = "robots_nobody", timeoutTicks = 200)
+    public static void roboportAsksForBuilders(GameTestHelper h) {
+        Roboport port = port(h, 2, 0);
+        Factory f = factory(h);
+        put(h, "inserter", 2, 2, 2, Direction.EAST);
+        BlueprintItem.paste(h.getLevel(), player(h), Blueprint.copy(h.getLevel(), f, h.absolutePos(new BlockPos(2, 2, 2)), h.absolutePos(new BlockPos(2, 2, 2))), h.absolutePos(new BlockPos(7, 1, 7)));
+        Component needs = Component.translatable("message.ferroworks.robots.no_builders");
+        done(h, () -> {
+            h.assertTrue(f.fleet.orders().size() == 1, "one order");
+            h.assertTrue(Readout.lines(h.getLevel(), port).stream().anyMatch(l -> l.getContents().equals(needs.getContents())), "tells what is missing");
+            give(h, port, Robots.CONSTRUCTION.get(), 1);
+            h.assertTrue(Readout.lines(h.getLevel(), port).stream().noneMatch(l -> l.getContents().equals(needs.getContents())), "and no longer when there is one");
+        });
     }
 
     // ---- Tools ----

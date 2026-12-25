@@ -18,7 +18,7 @@ Faster Labs, Stronger Turrets and Richer Mines can be researched again and again
 What is being researched also shows in a corner while playing. A checkbox in the tree turns that off.
 After red, green and blue come purple packs, made of rails, an electric furnace and a productivity card, and yellow ones, made of light
 structures, processing units and flying robot frames. Rails have no other use before there are trains.
-Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all`.
+Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all` or `/ferroworks research automation`.
 
 **Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 25 steps.
 

@@ -519,13 +519,16 @@ public final class Crafter extends Machine implements Big {
         return recipe != null && i < in.length && recipe.in()[i].item() == item;
     }
 
-    /** Counts what the recipe makes first. */
+    /** Counts what the recipe makes first, or all of it together when chance decides what comes out. */
     @Override
     public long rate(Factory f) {
         if (recipe == null) return 0;
         boolean fluid = recipe.out().length == 0;
-        long made = 60_000L * speed / recipe.timeMs() * (fluid ? recipe.fluidOut() : recipe.out())[0].count();
-        if (!fluid && recipe.chance().length > 0) made = made * recipe.chance()[0] / 1000;
+        long crafts = 60_000L * speed / recipe.timeMs(), made = crafts * (fluid ? recipe.fluidOut() : recipe.out())[0].count();
+        if (!fluid && recipe.chance().length > 0) {
+            made = 0;
+            for (int i = 0; i < recipe.out().length; i++) made += crafts * recipe.out()[i].count() * recipe.chance()[i] / 1000;
+        }
         return recipe.part() ? made * (1000 + cardExtra()) / 1000 : made;
     }
 

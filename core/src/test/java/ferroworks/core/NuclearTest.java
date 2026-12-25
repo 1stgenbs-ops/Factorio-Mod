@@ -368,6 +368,7 @@ class NuclearTest {
     void chancesComeOutAsOftenAsTheyShould() {
         Crafter a = (Crafter) f.place("assembler", 0, Dir.NORTH);
         a.setRecipe(c.recipes.get("uranium"), (i, n) -> {});
+        assertEquals(60_000L * a.proto.speed() / 500, a.rate(f), "the screen counts both kinds together");
         int light = c.items.id("light"), heavy = c.items.id("heavy"), lights = 0, heavies = 0;
         for (int i = 0; i < 80_000; i++) {
             if (a.accepts(c.uranium) > 0) a.insert(c.uranium, 1);

@@ -1,5 +1,6 @@
 package ferroworks.mod.test;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
@@ -23,6 +24,7 @@ import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.swarm.Skitter;
 import ferroworks.mod.worldgen.DepositMap;
 import ferroworks.mod.worldgen.WorldRules;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -273,6 +275,19 @@ public final class FactoryTests {
                         || Stream.of(x.out()).anyMatch(o -> factory(h).catalog.items.name(o.item()).equals(item))), "nothing makes " + item);
             }
         }
+        h.succeed();
+    }
+
+    /** The command takes the name of a technology with and without the name of the mod in front. */
+    @GameTest(template = ROOM)
+    public static void researchCommandTakesShortNames(GameTestHelper h) throws CommandSyntaxException {
+        Research r = factory(h).research;
+        var commands = h.getLevel().getServer().getCommands().getDispatcher();
+        CommandSourceStack from = h.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+        // Both are finished already when the test runs again in the same world, but the command still says that it knows them.
+        for (String name : List.of("automation", "ferroworks:logistics")) h.assertTrue(commands.execute("ferroworks research " + name, from) == 1, "knows " + name);
+        h.assertTrue(r.isDone("ferroworks:automation") && r.isDone("ferroworks:logistics"), "both are finished");
+        h.assertTrue(commands.execute("ferroworks research nonsense", from) == 0, "does not know this one");
         h.succeed();
     }
 

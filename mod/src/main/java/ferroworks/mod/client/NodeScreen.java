@@ -309,7 +309,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
                 String key = now > 0 ? "power.charges" : now < 0 ? "power.gives" : "power.rests";
                 lines.add(Component.translatable("message.ferroworks." + key, power(watts * Math.abs(now) / 1000), power(watts)));
             } else if (shape == Shape.BOILER || shape == Shape.STUDY) lines.add(Component.translatable("message.ferroworks.power.uses", power(menu.number(NodeMenu.USES) * 100L)));
-            // Those with recipes show it at the top.
+            // Those with recipes show it with a lamp, see stateArea.
             if (list == null) lines.add(menu.status().copy().withColor(color(menu.reason()) & 0xFFFFFF));
         }
         y += 14;
@@ -340,8 +340,15 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         };
     }
 
-    /** Where the state is written: at the top right of machines with recipes, otherwise above the inventory. Null for big machines and chests. */
+    /**
+     * Where the state is written: at the top right of machines with recipes, or below their size if they are big, otherwise
+     * above the inventory. Null for chests, and for big machines that tell it with their size.
+     */
     private Rect2i stateArea() {
+        if (list != null && menu.proto.shape() != null) {
+            // What is missing takes this place.
+            return menu.fault() == Body.Fault.NONE ? new Rect2i(8, stripY() + 21, imageWidth - 16, 21) : null;
+        }
         if (list != null) {
             int from = 8 + font.width(title) + 10;
             return new Rect2i(from, 4, imageWidth - 8 - from, 11);
@@ -367,14 +374,14 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         Rect2i at = stateArea();
         if (at == null) return;
         int color = color(menu.reason()), x = at.getX(), y = at.getY() + 2;
-        // Big machines tell below what is missing.
-        String text = list != null && menu.fault() != Body.Fault.NONE ? "" : fit(menu.status(), at.getWidth() - 10);
-        if (list != null) x = at.getX() + at.getWidth() - font.width(text) - 10;
+        boolean besideTitle = list != null && menu.proto.shape() == null;
+        String text = fit(menu.status(), at.getWidth() - 10);
+        if (besideTitle) x = at.getX() + at.getWidth() - font.width(text) - 10;
         g.fill(x, y, x + 7, y + 7, 0xFF373737);
         g.fill(x + 1, y + 1, x + 6, y + 6, menu.reason().mood == Reason.Mood.GOOD ? 0xFF55D05A : menu.reason().mood == Reason.Mood.WAITS ? 0xFFF0B030 : 0xFFE53935);
         g.drawString(font, text, x + 10, y, color, false);
         Component help = isPort() && trouble() != null ? trouble() : menu.reason().help();
-        if (list == null && help != null) g.drawString(font, fit(help, at.getWidth()), x, y + 11, FAINT, false);
+        if (!besideTitle && help != null) g.drawString(font, fit(help, at.getWidth()), x, y + 11, FAINT, false);
     }
 
     /** Tenths of an item per minute in words, such as 7.5 or 1,200. */

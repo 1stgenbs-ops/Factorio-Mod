@@ -95,6 +95,10 @@ public final class Content {
     private static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Ferroworks.ID);
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ferroworks.ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Ferroworks.ID);
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.StructureType<?>> STRUCTURE_TYPES =
+            DeferredRegister.create(Registries.STRUCTURE_TYPE, Ferroworks.ID);
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> STRUCTURE_PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, Ferroworks.ID);
 
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, Ferroworks.ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Ferroworks.ID);
@@ -429,6 +433,11 @@ public final class Content {
     public static final Supplier<RecipeSerializer<MachineRecipe>> RECIPE_SERIALIZER = SERIALIZERS.register("machine", MachineRecipe.Serializer::new);
     public static final Supplier<RecipeSerializer<ResearchedRecipe>> RESEARCHED_SERIALIZER = SERIALIZERS.register("researched", ResearchedRecipe.Serializer::new);
     public static final Supplier<ferroworks.mod.worldgen.OutpostFeature> OUTPOST_FEATURE = FEATURES.register("outposts", () -> new ferroworks.mod.worldgen.OutpostFeature(NoneFeatureConfiguration.CODEC));
+    /** Abandoned factory ruins in the Overworld and the Nether. */
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<ferroworks.mod.worldgen.RuinStructure>> RUIN_STRUCTURE =
+            STRUCTURE_TYPES.register("ruin", () -> () -> ferroworks.mod.worldgen.RuinStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> RUIN_PIECE =
+            STRUCTURE_PIECES.register("ruin", () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) ferroworks.mod.worldgen.RuinPiece::new);
     public static final Supplier<DepositFeature> DEPOSIT_FEATURE = FEATURES.register("deposits", () -> new DepositFeature(NoneFeatureConfiguration.CODEC));
     public static final Supplier<CraterFeature> CRATER_FEATURE = FEATURES.register("crater", () -> new CraterFeature(NoneFeatureConfiguration.CODEC));
     public static final Supplier<TarPoolFeature> TAR_POOL_FEATURE = FEATURES.register("tar_pool", () -> new TarPoolFeature(NoneFeatureConfiguration.CODEC));
@@ -549,7 +558,7 @@ public final class Content {
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, PARTICLES, SOUNDS, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, STRUCTURE_TYPES, STRUCTURE_PIECES, PARTICLES, SOUNDS, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
         bus.addListener((EntityAttributeCreationEvent e) -> WORMS.forEach((w, t) -> e.put(t.get(), WormMob.attributes(w).build())));
     }

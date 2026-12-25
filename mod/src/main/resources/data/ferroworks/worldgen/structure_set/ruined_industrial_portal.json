@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 92751384,
+    "separation": 14,
+    "spacing": 38
+  },
+  "structures": [
+    {
+      "structure": "ferroworks:ruined_industrial_portal",
+      "weight": 1
+    }
+  ]
+}

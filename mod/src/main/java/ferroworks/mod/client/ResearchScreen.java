@@ -259,6 +259,8 @@ final class ResearchScreen extends Screen {
         if (tip != null) setTooltipForNextRenderPass(tip);
         if (t.labSpeed() > 0) x = g.drawString(font, Component.translatable("message.ferroworks.research.lab_speed", t.labSpeed()), x, y + 38, 0xFFFFFF) + 8;
         if (t.damage() > 0) g.drawString(font, Component.translatable("message.ferroworks.research.turret_damage", t.damage()), x, y + 38, 0xFFFFFF);
+        if (t.speed() > 0) g.drawString(font, Component.translatable("message.ferroworks.research.robot_speed", t.speed()), x, y + 38, 0xFFFFFF);
+        if (t.cargo() > 0) g.drawString(font, Component.translatable("message.ferroworks.research.robot_cargo", t.cargo()), x, y + 38, 0xFFFFFF);
         if (!under.isEmpty()) {
             ItemStack show = under;
             setTooltipForNextRenderPass(show.getHoverName());

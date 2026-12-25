@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
+import ferroworks.mod.robot.AreaItem;
+import ferroworks.mod.robot.PlannerItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -27,10 +29,12 @@ final class BlueprintPreview {
 
     /** Larger blueprints only show as many blocks as this, to keep the game smooth. */
     private static final int MAX_SHOWN = 1500;
+    private static final int GOOD = 0x4DB3FF, BAD = 0xFF4033;
 
+    /** A blueprint, a book of them or a planner. */
     static ItemStack held(Player p) {
-        return p.getMainHandItem().getItem() instanceof BlueprintItem ? p.getMainHandItem()
-                : p.getOffhandItem().getItem() instanceof BlueprintItem ? p.getOffhandItem() : ItemStack.EMPTY;
+        return p.getMainHandItem().getItem() instanceof AreaItem ? p.getMainHandItem()
+                : p.getOffhandItem().getItem() instanceof AreaItem ? p.getOffhandItem() : ItemStack.EMPTY;
     }
 
     static void render(RenderLevelStageEvent e) {
@@ -38,18 +42,28 @@ final class BlueprintPreview {
         if (mc.player == null || mc.level == null) return;
         ItemStack stack = held(mc.player);
         if (stack.isEmpty()) return;
-        BlockHitResult hit = BlueprintItem.aim(mc.player, e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        BlockHitResult hit = AreaItem.aim(mc.player, e.getPartialTick().getGameTimeDeltaPartialTick(false));
         if (hit.getType() == HitResult.Type.MISS) return;
-        Blueprint b = BlueprintItem.get(stack);
         Vec3 cam = e.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        if (stack.getItem() instanceof PlannerItem planner) {
+            BlockPos a = PlannerItem.corner(stack).orElse(hit.getBlockPos()), c = hit.getBlockPos();
+            outline(buffers, cam, BlockPos.min(a, c), BlockPos.max(a, c).offset(1, 1, 1), !Blueprint.fits(a, c) ? BAD : switch (planner.mode(stack)) {
+                case MACHINES, EVERYTHING -> 0xFF7A30;
+                case UPGRADE -> 0x59FF73;
+                case CANCEL -> 0xE0E0E0;
+            });
+            buffers.endBatch();
+            return;
+        }
+        Blueprint b = BlueprintItem.get(stack);
         if (b.equals(Blueprint.EMPTY) && Blueprint.needsPlan(mc.level, hit.getBlockPos())) {
             Blueprint plan = Blueprint.plan(mc.level, hit.getBlockPos());
             copy(mc.level, buffers, cam, plan, plan.origin(Blueprint.planTarget(mc.level, hit.getBlockPos())));
-            for (BlockPos at : Blueprint.obstacles(mc.level, hit.getBlockPos())) outline(buffers, cam, at, at.offset(1, 1, 1), false);
+            for (BlockPos at : Blueprint.obstacles(mc.level, hit.getBlockPos())) outline(buffers, cam, at, at.offset(1, 1, 1), BAD);
         } else if (b.blocks().isEmpty()) {
             BlockPos a = b.corner().orElse(hit.getBlockPos()), c = hit.getBlockPos();
-            outline(buffers, cam, BlockPos.min(a, c), BlockPos.max(a, c).offset(1, 1, 1), Blueprint.fits(a, c));
+            outline(buffers, cam, BlockPos.min(a, c), BlockPos.max(a, c).offset(1, 1, 1), Blueprint.fits(a, c) ? GOOD : BAD);
         } else {
             copy(mc.level, buffers, cam, b, b.origin(BlueprintItem.target(mc.level, hit.getBlockPos(), hit.getDirection())));
         }
@@ -80,17 +94,17 @@ final class BlueprintPreview {
             pose.popPose();
         }
         Vec3i size = b.turnedSize();
-        outline(buffers, cam, origin, origin.offset(size), clear);
+        outline(buffers, cam, origin, origin.offset(size), clear ? GOOD : BAD);
     }
 
-    private static void outline(MultiBufferSource buffers, Vec3 cam, Vec3i min, Vec3i max, boolean good) {
+    private static void outline(MultiBufferSource buffers, Vec3 cam, Vec3i min, Vec3i max, int color) {
         double d = 0.01;
         LevelRenderer.renderLineBox(buffers.getBuffer(RenderType.lines()), min.getX() - cam.x - d, min.getY() - cam.y - d, min.getZ() - cam.z - d,
-                max.getX() - cam.x + d, max.getY() - cam.y + d, max.getZ() - cam.z + d, good ? 0.3F : 1, good ? 0.7F : 0.25F, good ? 1 : 0.2F, 1);
+                max.getX() - cam.x + d, max.getY() - cam.y + d, max.getZ() - cam.z + d, (color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F, 1);
     }
 
     /** Makes a block model see-through: bluish where it fits, red where something is in the way. */
-    private record Tint(VertexConsumer to, boolean free) implements VertexConsumer {
+    record Tint(VertexConsumer to, boolean free) implements VertexConsumer {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
             to.addVertex(x, y, z);

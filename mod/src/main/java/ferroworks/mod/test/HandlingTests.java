@@ -233,9 +233,9 @@ public final class HandlingTests {
         Inserter arm = (Inserter) put(h, "inserter", 2, 2, 2, Direction.EAST);
         ServerPlayer p = player(h, arm);
         NodeMenu menu = new NodeMenu(1, p.getInventory(), f, arm);
-        h.assertTrue(menu.clickMenuButton(p, NodeMenu.FILTER_BUTTON + BuiltInRegistries.ITEM.getId(Items.COAL)) && arm.filter() == id(h, Items.COAL), "only coal");
+        h.assertTrue(menu.clickMenuButton(p, NodeMenu.filterButton(Items.COAL)) && arm.filter() == id(h, Items.COAL), "only coal");
         h.assertTrue(menu.what() == Items.COAL, "the window shows it");
-        h.assertTrue(menu.clickMenuButton(p, NodeMenu.FILTER_BUTTON) && arm.filter() == 0 && menu.what() == Items.AIR, "and anything again");
+        h.assertTrue(menu.clickMenuButton(p, NodeMenu.filterButton(Items.AIR)) && arm.filter() == 0 && menu.what() == Items.AIR, "and anything again");
         Drill drill = (Drill) put(h, "burner_drill", 5, 2, 2, Direction.NORTH);
         h.assertTrue(new NodeMenu(1, p.getInventory(), f, drill).what() == Items.AIR, "no ore below");
         h.succeed();

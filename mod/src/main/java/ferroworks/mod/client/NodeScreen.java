@@ -39,17 +39,20 @@ import java.util.Map;
 
 /** The screen of any machine or chest. It is drawn from plain rectangles, because its size depends on the machine. */
 public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
-    private static final int PANEL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, DARK = 0xFF555555, SLOT = 0xFF8B8B8B, INK = 0x404040;
+    private static final int PANEL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, DARK = 0xFF555555, SLOT = 0xFF8B8B8B;
+    static final int INK = 0x404040;
 
     /** Width of the list of upgrades next to the window, and of the tab that opens it. */
     private static final int SIDE = 124, TAB = 22;
-    private static final int GOOD = 0xFF2E7D32, WAITS = 0xFF8A5A00, BAD = 0xFFB71C1C, FAINT = 0x606060;
+    static final int GOOD = 0xFF2E7D32, WAITS = 0xFF8A5A00, BAD = 0xFFB71C1C, FAINT = 0x606060, PALE = 0x909090;
 
     /** Whether the player wants to see the upgrades. It stays that way for the next machine. */
     private static boolean open;
 
     /** Only for machines with recipes to choose from. */
     private RecipeList list;
+    /** Only for chests that robots use. */
+    private RobotPanel robots;
     /** Only above long lists. */
     private EditBox search;
 
@@ -71,6 +74,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         describeCards(more, mouseX, mouseY);
         describeState(more, mouseX, mouseY);
         if (list != null) list.describe(more, mouseX, mouseY);
+        if (robots != null) robots.describe(more, mouseX, mouseY);
+        describePort(more, mouseX, mouseY);
         if (wellAt(mouseX, mouseY)) {
             for (String line : new String[] {"help", "clear"}) more.add(Component.translatable("message.ferroworks.moves." + line).withStyle(ChatFormatting.GRAY));
         }
@@ -82,7 +87,12 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         super.init();
         menu.cardsShown = (open || isBeacon()) && menu.proto.slots() > 0;
         // The list of upgrades must fit on the screen, too.
-        if (menu.cardsShown) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - SIDE - 4));
+        if (menu.cardsShown || menu.role() != null) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - SIDE - 4));
+        if (menu.role() != null) {
+            if (robots == null) robots = new RobotPanel(menu, font, this::press);
+            EditBox amount = robots.place(leftPos + imageWidth, topPos + 2);
+            if (amount != null) addRenderableWidget(amount);
+        }
         if (menu.proto.kind() == Kind.CRAFTER) {
             if (list == null) list = new RecipeList(menu, font);
             list.place(leftPos, topPos);
@@ -106,6 +116,13 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         super.containerTick();
         // Research may have ended.
         if (list != null) list.update();
+        if (robots != null) robots.update();
+    }
+
+    @Override
+    public void removed() {
+        if (robots != null) robots.commit();
+        super.removed();
     }
 
     /** Where a lab shows what is being researched. */
@@ -240,7 +257,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (emptyAt(mouseX, mouseY)) to.add(Component.translatable("message.ferroworks.pour.help"));
     }
 
-    private static void button(GuiGraphics g, int x, int y, int w, int h, boolean lit) {
+    static void button(GuiGraphics g, int x, int y, int w, int h, boolean lit) {
         g.fill(x, y, x + w, y + h, 0xFF373737);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, lit ? 0xFFE8E8E8 : 0xFFA8A8A8);
     }
@@ -334,7 +351,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         Rect2i at = stateArea();
         if (at == null || !at.contains((int) mouseX - leftPos, (int) mouseY - topPos)) return;
         to.add(menu.status().copy().withStyle(menu.reason().mood.color));
-        Component help = menu.reason().help();
+        Component help = isPort() && trouble() != null ? trouble() : menu.reason().help();
         if (help != null) to.add(help.copy().withStyle(ChatFormatting.GRAY));
     }
 
@@ -354,7 +371,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         g.fill(x, y, x + 7, y + 7, 0xFF373737);
         g.fill(x + 1, y + 1, x + 6, y + 6, menu.reason().mood == Reason.Mood.GOOD ? 0xFF55D05A : menu.reason().mood == Reason.Mood.WAITS ? 0xFFF0B030 : 0xFFE53935);
         g.drawString(font, text, x + 10, y, color, false);
-        Component help = menu.reason().help();
+        Component help = isPort() && trouble() != null ? trouble() : menu.reason().help();
         if (list == null && help != null) g.drawString(font, fit(help, at.getWidth()), x, y + 11, FAINT, false);
     }
 
@@ -425,7 +442,56 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     /** Lets an inserter move only this item, or anything if it is air. */
     public void setFilter(Item item) {
-        press(NodeMenu.FILTER_BUTTON + BuiltInRegistries.ITEM.getId(item));
+        press(NodeMenu.filterButton(item));
+    }
+
+    /** Where items can be put in to ask for them, or to store only them. Empty for anything but logistic chests. */
+    public List<Rect2i> places() {
+        return robots == null ? List.of() : robots.places();
+    }
+
+    public void put(int place, Item item) {
+        robots.put(place, item);
+    }
+
+    // ---- Roboports ----
+
+    private static final int BATTERY_Y = 59, CREW_Y = 67;
+
+    private boolean isPort() {
+        return menu.proto.kind() == Kind.ROBOPORT;
+    }
+
+    /** What keeps the robots around from doing their work, or null. */
+    private Component trouble() {
+        int lacks = menu.data.get(NodeMenu.LACKS) & 0xFFFF;
+        if (lacks != 0) return Component.translatable("message.ferroworks.robots.lacks", BuiltInRegistries.ITEM.byId(lacks).getDescription());
+        return menu.data.get(NodeMenu.CROWDED) == 1 ? Component.translatable("message.ferroworks.robots.crowded") : null;
+    }
+
+    /** Below the slots of a roboport: its battery and who works around it. */
+    private void port(GuiGraphics g) {
+        g.drawString(font, Component.translatable("message.ferroworks.robots.robots"), 8, NodeMenu.ROBOTS_Y + 4, INK, false);
+        g.drawString(font, Component.translatable("message.ferroworks.robots.kits"), 8, NodeMenu.ROBOTS_Y + 24, INK, false);
+        int y = CREW_Y;
+        for (String line : new String[] {"carriers", "builders", "jobs"}) {
+            g.drawString(font, Component.translatable("message.ferroworks.robots." + line), 8, y, INK, false);
+            int free = menu.data.get(line.equals("carriers") ? NodeMenu.CARRIERS_FREE : NodeMenu.BUILDERS_FREE), all = menu.data.get(line.equals("carriers") ? NodeMenu.CARRIERS : NodeMenu.BUILDERS);
+            Component n = line.equals("jobs") ? Component.literal(String.format(Locale.ROOT, "%,d", menu.data.get(NodeMenu.JOBS))) : Component.translatable("message.ferroworks.robots.free", free, all);
+            g.drawString(font, n, imageWidth - 8 - font.width(n), y, FAINT, false);
+            y += 9;
+        }
+    }
+
+    private void describePort(List<Component> to, double mouseX, double mouseY) {
+        double x = mouseX - leftPos, y = mouseY - topPos;
+        if (!isPort() || x < 8 || x >= imageWidth - 8 || y < BATTERY_Y || y >= CREW_Y + 27) return;
+        if (y < CREW_Y) {
+            to.add(Component.translatable("message.ferroworks.robots.battery", menu.data.get(NodeMenu.STORED) / 10));
+            to.add(Component.translatable("message.ferroworks.robots.charging", menu.data.get(NodeMenu.CHARGES), menu.data.get(NodeMenu.QUEUE)).withStyle(ChatFormatting.GRAY));
+        } else {
+            to.add(Component.translatable("message.ferroworks.robots.network", menu.data.get(NodeMenu.PORTS), menu.data.get(NodeMenu.CHESTS)));
+        }
     }
 
     private void showItem(GuiGraphics g, int mouseX, int mouseY) {
@@ -607,6 +673,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     /** What lies outside of the window, for other mods that draw there. */
     public List<Rect2i> sides() {
+        if (robots != null) return List.of(robots.area());
         if (menu.proto.slots() == 0) return List.of();
         return List.of(menu.cardsShown ? new Rect2i(leftPos + imageWidth, topPos + 2, SIDE, sideHeight()) : new Rect2i(leftPos + imageWidth, topPos + 4, TAB, TAB));
     }
@@ -627,7 +694,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (takeAt(mouseX, mouseY) >= 0) to.add(Component.translatable("message.ferroworks.upgrades.take"));
     }
 
-    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, DARK);
         g.fill(x, y, x + w - 2, y + h - 2, LIGHT);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
@@ -705,6 +772,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
         cards(g, mouseX, mouseY);
+        if (robots != null) robots.render(g, mouseX, mouseY);
         panel(g, x, y, imageWidth, imageHeight);
         for (Slot s : menu.slots) if (s.x < imageWidth) well(g, x + s.x - 1, y + s.y - 1);
         for (int i = 0; i < menu.gauges.size(); i++) gauge(g, i);
@@ -719,6 +787,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (menu.proto.shape() == Shape.REACTOR) core(g, mouseX, mouseY);
         if (NodeMenu.tells(menu.proto)) showItem(g, mouseX, mouseY);
         if (menu.proto.kind() == Kind.CHEST) limitButtons(g, mouseX, mouseY);
+        if (isPort()) bar(g, x + 8, y + BATTERY_Y, 160, menu.data.get(NodeMenu.STORED), 0xFF59D8F0);
         if (isTank()) button(g, x + 118, y + 51, 50, 13, emptyAt(mouseX, mouseY));
         Rect2i work = progressBar();
         if (work != null) bar(g, x + work.getX(), y + work.getY(), work.getWidth(), menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
@@ -744,7 +813,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         }
     }
 
-    private static void well(GuiGraphics g, int x, int y) {
+    static void well(GuiGraphics g, int x, int y) {
         g.fill(x, y, x + 18, y + 18, 0xFFE0E0E0);
         g.fill(x, y, x + 17, y + 17, 0xFF373737);
         g.fill(x + 1, y + 1, x + 17, y + 17, SLOT);
@@ -760,7 +829,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, 8, 6, INK, false);
         state(g);
-        if (NodeMenu.tells(menu.proto)) tell(g);
+        if (isPort()) port(g);
+        else if (NodeMenu.tells(menu.proto)) tell(g);
         else numbers(g);
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
         if (menu.proto.kind() == Kind.LAB && tech != null) {
@@ -805,6 +875,13 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (search != null && !search.isMouseOver(mouseX, mouseY)) setFocused(null);
+        if (robots != null) {
+            if (super.getChildAt(mouseX, mouseY).isEmpty()) {
+                robots.commit();
+                setFocused(null);
+            }
+            if (robots.click(mouseX, mouseY, button)) return true;
+        }
         if (tabAt(mouseX, mouseY)) {
             open = !open;
             click();
@@ -844,7 +921,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     /** Scrolling moves the list of recipes. Over a chest it changes how many of its slots automation may fill. */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
-        if (list != null && list.scroll(mouseX, mouseY, dy)) return true;
+        if (list != null && list.scroll(mouseX, mouseY, dy) || robots != null && robots.scroll(mouseX, mouseY, dy)) return true;
         if (menu.proto.kind() != Kind.CHEST || dy == 0) return super.mouseScrolled(mouseX, mouseY, dx, dy);
         changeLimit(dy > 0 ? 1 : -1);
         return true;
@@ -857,6 +934,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             search.keyPressed(key, scan, modifiers);
             return true;
         }
+        if (robots != null && robots.key(key, scan, modifiers)) return true;
         return super.keyPressed(key, scan, modifiers);
     }
 }

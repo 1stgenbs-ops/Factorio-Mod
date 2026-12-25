@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/blue_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:roboport"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.roboport"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.roboport.about"
+    }
+  },
+  "criteria": {
+    "roboport": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:roboport"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "roboport"
+    ]
+  ]
+}

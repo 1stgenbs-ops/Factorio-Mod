@@ -7,6 +7,7 @@ import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.Handling;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.net.Packets;
+import ferroworks.mod.robot.BookItem;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,6 +22,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -111,6 +113,13 @@ public final class FerroworksClient {
             if (mc.level != null) TarFog.tick();
             else TarFog.clear();
         });
+        // Turns the pages of a blueprint book.
+        game.addListener((InputEvent.MouseScrollingEvent e) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || !mc.player.isShiftKeyDown() || e.getScrollDeltaY() == 0 || !(BlueprintPreview.held(mc.player).getItem() instanceof BookItem)) return;
+            PacketDistributor.sendToServer(new Packets.Leaf(e.getScrollDeltaY() > 0 ? -1 : 1));
+            e.setCanceled(true);
+        });
         game.addListener(TarFog::render);
         game.addListener(WorldRulesScreen::addButton);
         game.addListener((ChunkEvent.Unload e) -> {
@@ -126,6 +135,8 @@ public final class FerroworksClient {
             if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
             BlueprintPreview.render(e);
             BeaconReach.render(e);
+            RobotRenderer.orders(e);
+            RobotRenderer.areas(e);
         });
     }
 }

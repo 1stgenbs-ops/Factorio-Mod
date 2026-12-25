@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:construction_robot",
+  "requires": [
+    "ferroworks:robotics"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:construction_robot",
+    "ferroworks:roboport",
+    "ferroworks:passive_provider_chest",
+    "ferroworks:logistic_storage_chest"
+  ]
+}

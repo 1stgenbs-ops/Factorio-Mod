@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:logistic_robot",
+  "requires": [
+    "ferroworks:robot_speed_2",
+    "ferroworks:yellow_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:yellow_science": 1
+  },
+  "units": 150,
+  "seconds": 60,
+  "unlocks": [],
+  "robot_speed": 45
+}

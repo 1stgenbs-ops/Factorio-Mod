@@ -1,0 +1,24 @@
+{
+  "parent": "ferroworks:guide/roboport",
+  "display": {
+    "icon": {
+      "id": "ferroworks:construction_robot"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.robot_builds"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.robot_builds.about"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

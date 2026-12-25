@@ -21,10 +21,16 @@ public final class Research {
      * @param seconds  time per unit in one lab at speed 1
      * @param labSpeed how much faster all labs get, in percent
      * @param damage   how much harder all turrets hit, in percent
+     * @param speed    how much faster robots fly, in percent
+     * @param cargo    how many more items each robot carries
      * @param endless  true when it can be researched again and again, for half as much more each time
      * @param unlocks  names of the items that nobody can make before
      */
-    public record Tech(String name, List<String> requires, int[] packs, int units, int seconds, int labSpeed, int damage, boolean endless, List<String> unlocks) {
+    public record Tech(String name, List<String> requires, int[] packs, int units, int seconds, int labSpeed, int damage, int speed, int cargo, boolean endless, List<String> unlocks) {
+        public Tech(String name, List<String> requires, int[] packs, int units, int seconds, int labSpeed, int damage, boolean endless, List<String> unlocks) {
+            this(name, requires, packs, units, seconds, labSpeed, damage, 0, 0, endless, unlocks);
+        }
+
         public Tech(String name, List<String> requires, int[] packs, int units, int seconds, int labSpeed, List<String> unlocks) {
             this(name, requires, packs, units, seconds, labSpeed, 0, false, unlocks);
         }
@@ -43,7 +49,7 @@ public final class Research {
     private final List<String> queue = new ArrayList<>();
     /** How many times each endless technology is finished. */
     private final Map<String, Integer> levels = new HashMap<>();
-    private int labBonus, damageBonus;
+    private int labBonus, damageBonus, robotSpeed, robotCargo;
 
     // ---- Data ----
 
@@ -75,11 +81,13 @@ public final class Research {
     }
 
     private void refresh() {
-        labBonus = damageBonus = 0;
+        labBonus = damageBonus = robotSpeed = robotCargo = 0;
         for (Tech t : techs.values()) {
             int times = t.endless ? level(t.name) : isDone(t.name) ? 1 : 0;
             labBonus += times * t.labSpeed;
             damageBonus += times * t.damage;
+            robotSpeed += times * t.speed;
+            robotCargo += times * t.cargo;
         }
         List<String> old = List.copyOf(queue);
         queue.clear();
@@ -151,6 +159,16 @@ public final class Research {
     /** How much harder turrets hit, in percent. */
     public int damageBonus() {
         return damageBonus;
+    }
+
+    /** How much faster robots fly, in percent. */
+    public int robotSpeed() {
+        return robotSpeed;
+    }
+
+    /** How many items more than one each robot carries. */
+    public int robotCargo() {
+        return robotCargo;
     }
 
     /** False while an item still has to be researched. */

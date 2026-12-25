@@ -36,6 +36,9 @@ import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.power.PowerNet;
 import ferroworks.core.power.Solar;
+import ferroworks.core.robot.Fleet;
+import ferroworks.core.robot.LogisticChest;
+import ferroworks.core.robot.Roboport;
 import ferroworks.core.swarm.Pollution;
 
 import java.util.ArrayList;
@@ -123,6 +126,7 @@ public final class Factory {
     public int sun;
 
     public final Pollution pollution = new Pollution();
+    public final Fleet fleet = new Fleet(this);
 
     private final Map<Long, Node> cells = new HashMap<>();
     private final Map<Long, Node> byId = new HashMap<>();
@@ -261,7 +265,7 @@ public final class Factory {
         return switch (p.kind()) {
             case BELT, UNDERGROUND, SPLITTER -> new BeltNode(id, p, pos, dir, exit);
             case INSERTER -> new Inserter(this, id, p, pos, dir);
-            case CHEST -> new Chest(this, id, p, pos, dir);
+            case CHEST -> p.category().isEmpty() ? new Chest(this, id, p, pos, dir) : new LogisticChest(this, id, p, pos, dir);
             case CRAFTER, FURNACE -> new Crafter(this, id, p, pos, dir);
             case DRILL -> new Drill(this, id, p, pos, dir);
             case POLE -> new Pole(id, p, pos, dir);
@@ -286,6 +290,7 @@ public final class Factory {
             case SOLAR -> new Solar(id, p, pos, dir);
             case BATTERY -> new Battery(id, p, pos, dir);
             case BEACON -> new Beacon(this, id, p, pos, dir);
+            case ROBOPORT -> new Roboport(this, id, p, pos, dir);
         };
     }
 
@@ -327,6 +332,7 @@ public final class Factory {
         }
         powerDirty |= matters(n);
         beaconsDirty |= n.proto.slots() > 0;
+        fleet.came(n);
         touchAround(n);
     }
 
@@ -363,6 +369,7 @@ public final class Factory {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
         bodies.sort(Comparator.comparingLong(b -> b.control.id));
+        fleet.sort();
     }
 
     /** Removes a node and hands everything inside it to the sink. The block itself is not included. */
@@ -416,6 +423,7 @@ public final class Factory {
         }
         powerDirty |= matters(n);
         beaconsDirty |= n.proto.slots() > 0;
+        fleet.went(n);
         relink.remove(n);
         touchAround(n);
     }
@@ -460,6 +468,7 @@ public final class Factory {
     /** Takes health away and returns true when nothing is left. The caller then removes the machine. */
     public boolean hurt(Node n, int damage) {
         n.damage += damage;
+        fleet.hurt(n);
         return n.damage >= n.proto.health();
     }
 
@@ -542,6 +551,7 @@ public final class Factory {
         for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);
         belts.tick();
         pollution.tick(nodes, time);
+        fleet.tick();
         time++;
     }
 }

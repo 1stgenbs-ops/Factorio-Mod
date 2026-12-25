@@ -55,7 +55,7 @@ MACHINES = {
     "reactor_casing": "Shielded Casing", "nuclear_reactor": "Nuclear Reactor Control", "fuel_channel": "Fuel Channel", "control_rod": "Control Rod",
     "heat_pipe": "Heat Pipe", "heat_exchanger": "Heat Exchanger", "concrete_casing": "Concrete Casing",
     "cooling_tower": "Cooling Tower Control", "cooling_fins": "Cooling Fins", "centrifuge": "Centrifuge",
-} | late.MACHINES
+} | late.MACHINES | robots.MACHINES
 FLOORS = {"concrete": "Concrete", "hazard_concrete": "Hazard Concrete", "refined_concrete": "Refined Concrete", "refined_hazard_concrete": "Refined Hazard Concrete"}
 GROUND = {"ash": "Ash", "ash_rock": "Ash Rock", "rust_soil": "Rust Soil", "rust_rock": "Iron-Stained Rock", "tar": "Tar"}
 # title and what is in it, besides an empty one
@@ -124,7 +124,7 @@ TECHNOLOGIES = {
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20}
 # What stands for a technology that only gives recipes.
-ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"}
+ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"} | robots.ICONS
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin", "uranium": "raw_uranium"}
 ITEMS = {
@@ -1602,7 +1602,7 @@ SOUNDS = {
     "enemy.worm.death": ("Worm dies", [("entity.ravager.death", 1.0, 0.55)]),
     "enemy.worm.attack": ("Worm spits", [("entity.llama.spit", 1.0, 0.5)]),
     "enemy.worm.step": ("Worm stirs", [("block.gravel.step", 0.3, 0.6)]),
-}
+} | robots.SOUNDS
 
 
 def sounds():
@@ -1685,7 +1685,7 @@ def language():
     t |= {f"message.{ID}.direction.{d}": d.replace("_", "-") for d in ("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west")}
     for k, (title, about, *_) in GUIDE.items():
         t |= {f"advancement.{ID}.{k}": title, f"advancement.{ID}.{k}.about": about}
-    t |= combat.language(ID) | late.language(ID)
+    t |= combat.language(ID) | late.language(ID) | robots.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
     t |= {f"message.{ID}.warning": "Skitters are coming from the %s",
           f"message.{ID}.attack": "Under attack: %s, %s blocks to the %s, at %s, %s, %s", f"message.{ID}.attack.here": "Under attack: %s, right here",
@@ -1859,7 +1859,7 @@ TAGS = {"iron_plate": "plates/iron", "copper_plate": "plates/copper", "tin_plate
         "raw_tin": "raw_materials/tin", "plastic": "plates/plastic", "sulfur": "dusts/sulfur", "raw_uranium": "raw_materials/uranium"}
 VANILLA_TAGS = {"minecraft:raw_iron": "raw_materials/iron", "minecraft:raw_copper": "raw_materials/copper",
                 "minecraft:iron_ingot": "ingots/iron", "minecraft:copper_ingot": "ingots/copper",
-                "minecraft:blue_dye": "dyes/blue", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
+                "minecraft:blue_dye": "dyes/blue", "minecraft:red_dye": "dyes/red", "minecraft:green_dye": "dyes/green", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
 
 
 def ingredient(item, count=None):
@@ -1895,7 +1895,7 @@ BY_HAND = {}
 SECONDS = {"iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
            "burner_inserter": 0.5, "inserter": 0.5, "long_inserter": 0.5, "wooden_chest": 0.5, "iron_chest": 0.5, "stone_furnace": 0.5, "burner_drill": 2, "electric_drill": 2,
            "alloy_kiln": 2, "assembler": 0.5, "lab": 2, "red_science": 5, "alloy_frame": 1, "blueprint": 1, "assembly_hall": 5, "boiler": 0.5, "steam_engine": 0.5,
-           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS}
+           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS}
 
 
 def by_hand(result, count, parts):
@@ -2073,7 +2073,7 @@ def technologies():
         science = {name(k): n for k, n in (("red_science", red), ("green_science", green), ("blue_science", blue), ("purple_science", purple), ("yellow_science", yellow)) if n}
         write(DATA / ID / f"{ID}/technology/{file}.json", {
             "icon": name(ICONS.get(file) or (unlocks[0] if unlocks else "lab")), "requires": [name(r) for r in requires], "science": science, "units": units,
-            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"endless": True} if file in ENDLESS else {}) | ({"turret_damage": ENDLESS[file]} if ENDLESS.get(file) else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
+            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"endless": True} if file in ENDLESS else {}) | ({"turret_damage": ENDLESS[file]} if ENDLESS.get(file) else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"robot_speed": robots.SPEED[file]} if file in robots.SPEED else {}) | ({"robot_cargo": robots.CARGO[file]} if file in robots.CARGO else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
 
 
 # The guide in the advancements: title, what to do, icon, what comes before, and how it is reached. "place" and "have" are followed
@@ -2098,7 +2098,7 @@ GUIDE = {
     "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
     "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),
     "nuclear_reactor": ("Handle With Care", "Complete a nuclear reactor", "nuclear_reactor", "blue_science"),
-} | late.GUIDE
+} | late.GUIDE | robots.GUIDE
 
 
 def guide():

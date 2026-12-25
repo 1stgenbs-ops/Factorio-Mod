@@ -80,6 +80,10 @@ final class MachineLife {
             case LAB -> sound("lab", 0.35, level, pos, r);
             case PUMPJACK -> sound("pumpjack", 0.6, level, pos, r);
             case MOVER -> sound("fluid_pump", 0.4, level, pos, r);
+            case ROBOPORT -> {
+                if (r.nextInt(3) == 0) puff(ParticleTypes.ELECTRIC_SPARK, level, pos, front, r.nextBoolean() ? 3 : 13, 17, r.nextBoolean() ? 3 : 13, 0.02, r);
+                sound("roboport", 0.4, level, pos, r);
+            }
             default -> {}
         }
     }

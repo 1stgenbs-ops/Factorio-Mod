@@ -35,6 +35,8 @@ import ferroworks.core.swarm.Pollution;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
 import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.blueprint.Blueprint;
+import ferroworks.mod.robot.RobotLevel;
 import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.link.Plumbing;
 import ferroworks.mod.link.Stranger;
@@ -76,8 +78,10 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -115,6 +119,7 @@ public final class FactoryLevel {
 
     public final Factory factory;
     public final SwarmLevel swarm;
+    public final RobotLevel robots;
     private final ServerLevel level;
     private final RegionStore store;
     private final Plumbing plumbing;
@@ -202,6 +207,7 @@ public final class FactoryLevel {
                 level.getServer().getWorldPath(LevelResource.ROOT)).resolve(Ferroworks.ID));
         load();
         swarm = new SwarmLevel(level, this, factory);
+        robots = new RobotLevel(level, this, factory);
     }
 
     /** The fluid openings of this node are different now. */
@@ -247,6 +253,9 @@ public final class FactoryLevel {
         });
         bus.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel l && ALL.containsKey(l)) get(l).loaded.remove(e.getChunk().getPos().toLong());
+        });
+        bus.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> {
+            if (e.getLevel() instanceof ServerLevel l) get(l).robots.placed(e.getPos());
         });
         bus.addListener((ChunkWatchEvent.Sent e) -> get(e.getLevel()).watched(e.getPlayer(), e.getPos()));
         bus.addListener((OnDatapackSyncEvent e) -> {
@@ -341,6 +350,22 @@ public final class FactoryLevel {
     public void removed(BlockPos pos) {
         Node n = factory.at(pos.asLong());
         if (!quiet && n != null) discard(n);
+        if (!quiet) robots.removed(pos);
+    }
+
+    /** Takes a machine away, block and all, together with what is in it. */
+    public void take(Node n, Node.ItemSink sink) {
+        BlockPos at = BlockPos.of(n.pos);
+        look(n);
+        factory.remove(n, sink);
+        went(n);
+        sink.accept(Content.id(factory.catalog, Content.MACHINES.get(n.proto.name()).asItem()), 1);
+        quiet = true;
+        try {
+            level.removeBlock(at, false);
+        } finally {
+            quiet = false;
+        }
     }
 
     private void discard(Node n) {
@@ -403,9 +428,15 @@ public final class FactoryLevel {
     /** Damage by enemies. Returns true when the machine is destroyed. Only what was inside is left of it. */
     public boolean hurt(Node n, int damage) {
         BlockPos pos = BlockPos.of(n.pos);
+        // Robots will want to know what it was.
+        BlockState was = level.getBlockState(pos);
+        Blueprint.Settings settings = n.damage + damage < n.proto.health() ? Blueprint.Settings.NONE : Blueprint.Settings.of(factory, n);
         boolean gone = factory.hurt(n, damage);
         showDamage(n, gone);
-        if (gone) level.destroyBlock(pos, false);
+        if (gone) {
+            level.destroyBlock(pos, false);
+            robots.rebuild(pos, was, settings);
+        }
         return gone;
     }
 
@@ -418,12 +449,12 @@ public final class FactoryLevel {
         return true;
     }
 
-    private void showDamage(Node n, boolean none) {
+    public void showDamage(Node n, boolean none) {
         BlockPos pos = BlockPos.of(n.pos);
         level.destroyBlockProgress(SwarmLevel.crack(pos), pos, none ? -1 : n.damage * 10 / n.proto.health());
     }
 
-    void pop(BlockPos pos, int item, int count) {
+    public void pop(BlockPos pos, int item, int count) {
         Content.stacks(factory.catalog, item, count, s -> Block.popResource(level, pos, s));
     }
 
@@ -662,6 +693,7 @@ public final class FactoryLevel {
     // ---- Clients ----
 
     private void watched(ServerPlayer player, ChunkPos pos) {
+        robots.watched(player, pos);
         Set<Node> nodes = byChunk.get(pos.toLong());
         if (nodes == null || nodes.isEmpty()) return;
         List<Node> known = nodes.stream().filter(n -> !(n instanceof Part)).toList();
@@ -674,6 +706,7 @@ public final class FactoryLevel {
     }
 
     private void sync() {
+        robots.sync();
         Set<Long> chunks = new LinkedHashSet<>(gone.keySet());
         chunks.addAll(added.keySet());
         for (long c : chunks) {

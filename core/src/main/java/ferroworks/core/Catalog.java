@@ -20,6 +20,10 @@ public final class Catalog {
     public int uranium;
     /** Fuel for reactors, and what is left of it. */
     public int fuelCell, usedCell;
+    /** The two kinds of robots, and what construction robots repair with. */
+    public int logisticRobot, constructionRobot, repairKit;
+    /** Points of health that one repair kit gives back. */
+    public int kitPoints = 3000;
     /** Upgrade cards by their item. */
     public final Map<Integer, Card> cards = new LinkedHashMap<>();
     private final Map<Integer, Integer> stackSizes = new HashMap<>();
@@ -86,6 +90,10 @@ public final class Catalog {
     /** Damage of one shot with this item, or 0 when it is no ammunition. */
     public int ammo(int item) {
         return ammo.getOrDefault(item, 0);
+    }
+
+    public boolean isRobot(int item) {
+        return item != 0 && (item == logisticRobot || item == constructionRobot);
     }
 
     public void stackSize(int item, int size) {

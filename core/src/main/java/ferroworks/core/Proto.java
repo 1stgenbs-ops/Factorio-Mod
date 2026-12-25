@@ -1,5 +1,7 @@
 package ferroworks.core;
 
+import ferroworks.core.robot.LogisticChest;
+
 import java.util.List;
 
 /**
@@ -44,7 +46,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
         CASING, GLASS, INNER, TURBINE, VAT,
         REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
-        SOLAR, BATTERY, MOVER, BEACON
+        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -233,6 +235,20 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
      */
     public static Proto beacon(String name, int strength, int reach, int watts) {
         return new Proto(name, Kind.BEACON, watts, 0, false, strength, reach, 0, "", 0);
+    }
+
+    /** A chest for robots. */
+    public static Proto chest(String name, int slots, LogisticChest.Role role) {
+        return new Proto(name, Kind.CHEST, 0, 0, false, 0, 0, slots, role.category(), 0);
+    }
+
+    /**
+     * @param logistic how many blocks away chests can be, on every side
+     * @param building the same for what construction robots work on
+     * @param watts    most power that it takes in
+     */
+    public static Proto roboport(String name, int logistic, int building, int watts) {
+        return new Proto(name, Kind.ROBOPORT, watts, 0, false, 0, logistic, building, "", 0);
     }
 
     /** False for cards that do not work in this machine. Extra items would be too good to share. */

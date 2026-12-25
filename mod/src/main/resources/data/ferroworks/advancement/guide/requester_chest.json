@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/roboport",
+  "display": {
+    "icon": {
+      "id": "ferroworks:requester_chest"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.requester_chest"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.requester_chest.about"
+    }
+  },
+  "criteria": {
+    "requester_chest": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:requester_chest"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "requester_chest"
+    ]
+  ]
+}

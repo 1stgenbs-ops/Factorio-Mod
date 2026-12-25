@@ -2,6 +2,9 @@ package ferroworks.core;
 
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.robot.LogisticChest;
+import ferroworks.core.robot.Order;
+import ferroworks.core.robot.Roboport;
 import ferroworks.core.save.RegionStore;
 import ferroworks.core.swarm.FlowField;
 import ferroworks.core.swarm.Swarm;
@@ -132,5 +135,47 @@ class Bench {
         long t = System.nanoTime();
         new RegionStore(dir).load(new Factory(TestCatalog.create()));
         System.out.printf("load: %.0f ms%n", (System.nanoTime() - t) / 1e6);
+    }
+
+    @Test
+    void robots() {
+        Factory f = new Factory(TestCatalog.create());
+        // Sixteen roboports in a square, a thousand chests and two thousand robots that never run out of work.
+        int plate = f.catalog.items.id("thing 0"), flyer = f.catalog.logisticRobot;
+        for (int i = 1; i < 30; i++) f.catalog.items.id("thing " + i);
+        for (int i = 0; i < 16; i++) ((Roboport) f.place("roboport", Pos.of(i % 4 * 50, 64, i / 4 * 50), Dir.NORTH)).insert(flyer, 125);
+        LogisticChest.Role[] roles = {LogisticChest.Role.PASSIVE, LogisticChest.Role.REQUESTER, LogisticChest.Role.STORAGE, LogisticChest.Role.ACTIVE};
+        for (int i = 0; i < 1000; i++) {
+            LogisticChest c = (LogisticChest) f.place(roles[i % 4].category() + "_chest", Pos.of(i % 50 * 3 + 1, 65, i / 50 * 7 + 1), Dir.NORTH);
+            for (int k = 0; k < 10; k++) {
+                if (c.role == LogisticChest.Role.REQUESTER) c.request(k, plate + k * 3 + i % 3, 200);
+                else c.insert(plate + k * 3 + i % 3, 200);
+            }
+        }
+        java.util.List<LogisticChest> asking = f.nodes().stream().filter(n -> n instanceof LogisticChest c && c.role == LogisticChest.Role.REQUESTER).map(n -> (LogisticChest) n).toList();
+        java.util.List<LogisticChest> giving = f.nodes().stream().filter(n -> n instanceof LogisticChest c && c.role == LogisticChest.Role.PASSIVE).map(n -> (LogisticChest) n).toList();
+        Runnable tick = () -> {
+            for (Roboport p : f.fleet.ports()) f.feed(p, p.demand - p.intake());
+            for (int k = 0; k < 10; k++) {
+                LogisticChest from = asking.get((int) ((f.time() * 7 + k) % asking.size())), to = giving.get((int) ((f.time() * 3 + k) % giving.size()));
+                int item = plate + k * 3, n = Math.min(from.count(item), to.accepts(item));
+                if (n > 0) to.insert(item, from.extract(item, n));
+            }
+            f.tick();
+        };
+        for (int i = 0; i < 1200; i++) tick.run();
+        assertTrue(time("robots, " + f.fleet.robots().size() + " in the air", 1, 1000, tick)[0] < 1);
+    }
+
+    @Test
+    void orders() {
+        Factory f = new Factory(TestCatalog.create());
+        ((Roboport) f.place("roboport", Pos.of(0, 64, 0), Dir.NORTH)).insert(f.catalog.constructionRobot, 100);
+        // Nothing is there to build them with.
+        for (int i = 0; i < 8000; i++) f.fleet.add(new Order(Order.Kind.BUILD, Pos.of(i % 100 - 50, 65 + i / 5000, i / 100 % 50), 1 + i % 30, 1, new byte[0]));
+        assertTrue(time("8000 orders without material", 1, 1000, () -> {
+            for (Roboport p : f.fleet.ports()) f.feed(p, p.demand - p.intake());
+            f.tick();
+        })[1] < 2);
     }
 }

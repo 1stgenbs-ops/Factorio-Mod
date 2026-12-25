@@ -34,6 +34,10 @@ import ferroworks.core.node.Turret;
 import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.power.Solar;
+import ferroworks.core.robot.Fleet;
+import ferroworks.core.robot.LogisticChest;
+import ferroworks.core.robot.Roboport;
+import ferroworks.core.robot.RobotNet;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.research.Technology;
 import net.minecraft.ChatFormatting;
@@ -137,6 +141,16 @@ public final class Readout {
                 state(lines, f, e);
                 lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
             }
+            case LogisticChest c -> {
+                lines.add(text(c.served() ? "robots.served" : "robots.no_port").withStyle(c.served() ? ChatFormatting.GRAY : ChatFormatting.GOLD));
+                int more = 0;
+                for (int i = 0; i < LogisticChest.REQUESTS; i++) {
+                    if (c.wants(i) == 0) continue;
+                    if (more++ < 4) lines.add(text("robots.wants", item(f, c.wants(i)), c.amount(i)));
+                }
+                if (more > 4) lines.add(text("robots.wants.more", more - 4));
+                if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
+            }
             case Chest c -> {
                 if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
             }
@@ -148,6 +162,19 @@ public final class Readout {
                 state(lines, f, b);
                 int machines = b.machines().size();
                 if (machines > 0) lines.add(machines == 1 ? text("beacon.shares.one") : text("beacon.shares", machines));
+            }
+            case Roboport p -> {
+                state(lines, f, p);
+                RobotNet net = p.robotNet();
+                if (net == null) break;
+                for (boolean builders : new boolean[] {false, true}) {
+                    Fleet.Crew crew = f.fleet.crew(net, builders);
+                    if (crew.all() > 0) lines.add(text(builders ? "robots.crew.builders" : "robots.crew.carriers", crew.free(), crew.all()));
+                }
+                int orders = f.fleet.orders(net);
+                if (orders > 0) lines.add(text("robots.orders", orders));
+                if (net.lacks(f.time()) != 0) lines.add(text("robots.lacks", item(f, net.lacks(f.time()))).withStyle(ChatFormatting.GOLD));
+                else if (net.isFull(f.time())) lines.add(text("robots.crowded").withStyle(ChatFormatting.GOLD));
             }
             // Pipes and tanks have nothing to do.
             case FluidNode p when p.getClass() == FluidNode.class -> {}

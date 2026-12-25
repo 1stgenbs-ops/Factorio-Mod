@@ -33,7 +33,7 @@ import java.util.Locale;
 final class RecipeList {
     private static final int COLUMNS = NodeMenu.COLUMNS, CELL = NodeMenu.CELL, FOLD = NodeMenu.FOLD;
     private static final int X = 8, WIDTH = COLUMNS * CELL, TAB = 20;
-    private static final int INK = 0x404040, FAINT = 0x606060, LINK = 0x1F4FA0;
+    private static final int INK = 0xE4E8EC, FAINT = 0xA7B0B8, LINK = 0xFF8FB8FF;
 
     /** What a recipe is for. */
     private enum Group {
@@ -189,7 +189,7 @@ final class RecipeList {
         cells(g, ready, x, at + heading, under, false);
         if (!later.isEmpty()) {
             int fy = at + foldY();
-            g.fill(x, fy, x + WIDTH, fy + FOLD - 1, foldAt(mouseX, mouseY) ? 0xFFC0C0C0 : 0xFFB2B2B2);
+            g.fill(x, fy, x + WIDTH, fy + FOLD - 1, foldAt(mouseX, mouseY) ? 0xFF4A545E : 0xFF3A424A);
             Component show = Component.translatable("message.ferroworks.recipes." + (unfolded ? "hide" : "show"));
             g.drawString(font, Component.translatable("message.ferroworks.recipes.later", later.size()), x + 4, fy + 3, FAINT, false);
             g.drawString(font, show, x + WIDTH - 5 - font.width(show), fy + 3, LINK, false);
@@ -198,8 +198,8 @@ final class RecipeList {
         g.disableScissor();
         if (hidden() == 0) return;
         int h = menu.listHeight, bx = x + WIDTH + 1;
-        g.fill(bx, y, bx + 3, y + h, 0xFF9B9B9B);
-        g.fill(bx, y + h * shift / height(), bx + 3, y + h * (shift + h) / height(), 0xFF555555);
+        g.fill(bx, y, bx + 3, y + h, 0xFF1B1F23);
+        g.fill(bx, y + h * shift / height(), bx + 3, y + h * (shift + h) / height(), 0xFF8A949E);
     }
 
     private void cells(GuiGraphics g, List<Integer> list, int x, int y, int under, boolean locked) {
@@ -207,7 +207,7 @@ final class RecipeList {
         for (int k = 0; k < list.size(); k++) {
             int i = list.get(k), cx = x + k % COLUMNS * CELL, cy = y + k / COLUMNS * CELL;
             if (cy + CELL <= from || cy >= from + menu.listHeight) continue;
-            g.fill(cx, cy, cx + 17, cy + 17, i == chosen ? 0xFF4CAF50 : i == under ? 0xFFE8E8E8 : 0xFFA8A8A8);
+            g.fill(cx, cy, cx + 17, cy + 17, i == chosen ? 0xFF4CAF50 : i == under ? 0xFF5C6771 : 0xFF3A424A);
             FluidIcons.recipe(g, menu.recipes.get(i).value(), cx, cy);
             // In front of the item and the drop in its corner.
             if (locked) g.fill(cx, cy, cx + 17, cy + 17, 400, 0xB0606060);
@@ -220,7 +220,7 @@ final class RecipeList {
         for (Group t : Group.values()) {
             int x = left + X + t.ordinal() * TAB;
             g.fill(x, y, x + TAB - 1, y + TAB - 1, 0xFF373737);
-            g.fill(x + 1, y + 1, x + TAB - 2, y + TAB - 2, t == group && words.isBlank() ? 0xFFE8E8E8 : t == under ? 0xFFC8C8C8 : 0xFF9A9A9A);
+            g.fill(x + 1, y + 1, x + TAB - 2, y + TAB - 2, t == group && words.isBlank() ? 0xFF5C6771 : t == under ? 0xFF4A545E : 0xFF343B42);
             if (t == Group.ALL) {
                 Component all = Component.translatable("message.ferroworks.recipes.all");
                 g.drawString(font, all, x + (TAB - font.width(all)) / 2, y + 6, INK, false);

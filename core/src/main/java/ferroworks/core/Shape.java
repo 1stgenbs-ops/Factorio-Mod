@@ -4,7 +4,7 @@ package ferroworks.core;
  * The forms of big machines. Players build them out of single blocks and choose the size. Most of them are boxes: casing
  * on the edges, casing, glass or ports on the faces, the control block at the bottom in the middle of the front, and
  * inside what makes them work. The smallest ones are cubes of three blocks with one core, for machines that are that
- * wide in the game this one follows. Machines that are two blocks wide there have a form of their own, {@link #JOINED}.
+ * wide in the game this one follows. Furnace banks are two blocks wide, like the stone and steel furnaces they follow, see {@link #JOINED}.
  *
  * <p>Cells are counted from 0: x across the front, y upwards, z from the front to the back.
  */
@@ -28,10 +28,12 @@ public enum Shape {
     /** Full of battery cells. */
     BANK(new Size(3, 3, 3), new Size(9, 9, 9), new Size(5, 5, 5)),
     /**
-     * Five equal machines that burn fuel, their control block, an input block and an output block. Two blocks wide on
-     * every side, so each of them may be anywhere.
+     * A furnace or kiln bank of 2 x 2 x 2, the footprint of a stone or steel furnace. There is no inside: the control
+     * block is the bottom right of the front, and every other block is casing, glass or a port.
      */
     JOINED(new Size(2, 2, 2)),
+    /** An assembly hall of 3 x 3 x 3, the footprint of an assembling machine. Casing around an empty middle. */
+    HALL(new Size(3, 3, 3)),
     /** Cubes with one core. */
     CENTRIFUGE(Cell.ROTOR), OVEN(Cell.HEATER), MIXER(Cell.STIRRER), STUDY(Cell.LENS), MINE(Cell.BIT), WELL(Cell.PLUNGER), BOILER(Cell.FIREBOX), EXCHANGER(Cell.TUBES),
     /** A crankshaft from the front to the back. */
@@ -60,7 +62,7 @@ public enum Shape {
         /** Casing, glass or a port. */
         WALL,
         CONTROL, OPEN,
-        /** Any of the blocks that are joined, see {@link Shape#JOINED}. */
+        /** Unused leftover of the old joined cubes. Kept so saved fault cells keep their numbers. */
         MEMBER,
         /** Beside a round machine. Anything may stand here. */
         OUTSIDE,
@@ -147,8 +149,8 @@ public enum Shape {
     }
 
     public Cell cell(Size s, int x, int y, int z) {
-        if (this == JOINED) return Cell.MEMBER;
         if (z == 0 && y == 0 && x == s.width / 2) return Cell.CONTROL;
+        if (this == JOINED) return Cell.WALL;
         if (this == COOLER) return round(s, x, y, z);
         if (this == GIANT) return giant(x == s.width / 2, y, z);
         int sides = (x == 0 || x == s.width - 1 ? 1 : 0) + (y == 0 || y == s.height - 1 ? 1 : 0) + (z == 0 || z == s.depth - 1 ? 1 : 0);
@@ -251,6 +253,7 @@ public enum Shape {
             case TANK -> (s.width - 2) * (s.height - 2) * (s.depth - 2);
             case REACTOR -> (n + neighbours(full, (s.width - 3) / 2)) * fuel(s);
             case JOINED -> MEMBERS;
+            case HALL -> 18;
             case ENGINE -> ENGINES;
             case GIANT -> GIANTS;
             default -> CUBE;

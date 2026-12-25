@@ -119,9 +119,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, Kind.POLE, 0, 0, false, 0, reachQuarters, supply, "", 0);
     }
 
-    /** The control block of a larger machine, see {@link Halls}. Its speed and power come from the machines around it. */
+    /** The control block of an assembly hall: a 3 x 3 x 3 casing multiblock worth 18 assemblers. */
     public static Proto control(String name, String category) {
-        return new Proto(name, Kind.CRAFTER, 0, 0, false, 0, 0, Halls.MACHINES, category, 0);
+        return new Proto(name, Kind.CRAFTER, 75_000, 75_000 / 30, false, 500, 0, Halls.MACHINES, category, 4_000).shape(Shape.HALL);
     }
 
     public static Proto frame(String name) {
@@ -161,9 +161,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return kind == Kind.BELT || kind == Kind.UNDERGROUND || kind == Kind.SPLITTER;
     }
 
-    /** True for the control block of a cube of machines, see {@link Halls}. */
+    /** True for the control block of an assembly hall. */
     public boolean isHall() {
-        return kind == Kind.CRAFTER && supply > 0;
+        return shape == Shape.HALL;
     }
 
     /** True for the control block of any larger machine. */

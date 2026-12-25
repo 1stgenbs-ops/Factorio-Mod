@@ -383,6 +383,32 @@ class NuclearTest {
     }
 
     @Test
+    void everyCraftOfUraniumProcessingMakesExactlyOneItem() {
+        Crafter a = (Crafter) f.place("assembler", 0, Dir.NORTH);
+        a.setRecipe(c.recipes.get("uranium"), (i, n) -> {});
+        int light = c.items.id("light"), heavy = c.items.id("heavy"), lights = 0, heavies = 0, crafts = 0;
+        for (int i = 0; i < 200_000; i++) {
+            if (a.accepts(c.uranium) > 0) a.insert(c.uranium, 1);
+            f.feed(a, a.intakeLimit() - a.intake());
+            boolean wasRunning = a.running();
+            int had = a.inputCount(0);
+            f.tick();
+            // A craft that has ended either stops, or starts the next one and uses up its ingredient for it.
+            if (wasRunning && (!a.running() || a.inputCount(0) < had)) {
+                crafts++;
+                int made = a.outputCount(0) + a.outputCount(1);
+                assertEquals(1, made, "craft " + crafts + " made " + made + " items");
+            }
+            lights += a.extract(light, 9);
+            heavies += a.extract(heavy, 9);
+        }
+        assertTrue(crafts > 9_000, "only " + crafts + " crafts");
+        assertEquals(crafts, lights + heavies, "every craft made exactly one item");
+        assertEquals(crafts / 10.0, lights, crafts * 0.02);
+        assertEquals(crafts * 0.9, heavies, crafts * 0.02);
+    }
+
+    @Test
     void aReactorIsTheSameAfterLoading(@TempDir Path dir) throws IOException {
         Body b = reactor(SMALL);
         Reactor r = (Reactor) b.control;

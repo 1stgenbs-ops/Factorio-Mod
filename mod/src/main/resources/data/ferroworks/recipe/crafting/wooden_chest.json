@@ -4,7 +4,7 @@
   "seconds": 0.5,
   "ingredients": [
     {
-      "item": "minecraft:stripped_oak_log",
+      "tag": "c:stripped_logs",
       "count": 4
     }
   ],

@@ -183,7 +183,10 @@ public final class FactoryLevel {
                 if (!b.complete()) finished.remove(b);
                 else if (finished.add(b) && started) {
                     BlockPos middle = BlockPos.containing(Bodies.box(b).getCenter());
-                    level.playSound(null, middle, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2, 0.5F);
+                    level.playSound(null, middle, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.7F, 0.7F);
+                    level.playSound(null, middle, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1.0F, 0.6F);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, middle.getX() + 0.5, middle.getY() + 0.5, middle.getZ() + 0.5, 40, 1.2, 1.0, 1.2, 0.05);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH, middle.getX() + 0.5, middle.getY() + 0.8, middle.getZ() + 0.5, 1, 0, 0, 0, 0);
                     (b.shape == Shape.JOINED ? Guide.JOINED : Guide.BIG_MACHINE).reach(level, middle, NEAR);
                     if (b.shape == Shape.REACTOR) Guide.NUCLEAR_REACTOR.reach(level, middle, NEAR);
                 }
@@ -845,6 +848,14 @@ public final class FactoryLevel {
     // ---- Players ----
 
     /** Makes one machine of the blocks around here, if they fit, and says how that went. */
+    /** Tells this player to show or toggle the hologram of the larger machine at this place. */
+    public void preview(Player player, BlockPos pos, boolean toggle) {
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer sp)) return;
+        Node control = factory.controlFor(pos.asLong());
+        if (control == null) return;
+        PacketDistributor.sendToPlayer(sp, new ferroworks.mod.net.Packets.Preview(control.pos, toggle));
+    }
+
     public Component join(BlockPos pos) {
         return Bodies.join(factory, pos.asLong());
     }
@@ -870,6 +881,11 @@ public final class FactoryLevel {
         if (MachineBlock.takesFilter(n.proto) && player.getOffhandItem().getItem() instanceof MachineItem) {
             setFilter(player, pos, player.getOffhandItem());
             return InteractionResult.CONSUME;
+        }
+        if (n instanceof Big big && big.body() != null && !big.body().complete() && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            PacketDistributor.sendToPlayer(sp, new ferroworks.mod.net.Packets.Preview(big.body().control.pos, false));
+            Component problem = Bodies.fault(factory, n);
+            if (problem != null) player.displayClientMessage(problem, true);
         }
         if (NodeMenu.hasMenu(n.proto)) {
             NodeMenu.open(player, factory, n);

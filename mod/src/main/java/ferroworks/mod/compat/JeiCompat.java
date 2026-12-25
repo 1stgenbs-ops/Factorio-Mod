@@ -13,6 +13,7 @@ import ferroworks.mod.research.Technology;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -36,6 +37,7 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -84,6 +86,16 @@ public final class JeiCompat implements IModPlugin {
         List<RecipeHolder<MachineRecipe>> all = Minecraft.getInstance().level.getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().usable()).sorted(Comparator.comparing(RecipeHolder::id)).toList();
         TYPES.forEach((name, type) -> r.addRecipes(type, all.stream().filter(h -> h.value().category().equals(name)).toList()));
+        // Pages that explain deposits, the sides of refineries and chemical plants, and the joining wrench.
+        for (String deposit : List.of("iron", "copper", "coal", "stone", "tin", "uranium")) info(r, deposit + "_deposit", "deposit");
+        info(r, "oil_refinery", "ports");
+        info(r, "chemical_plant", "ports");
+        info(r, "joining_wrench", "wrench");
+    }
+
+    private static void info(IRecipeRegistration r, String item, String text) {
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(Ferroworks.id(item)));
+        if (!stack.isEmpty()) r.addIngredientInfo(stack, VanillaTypes.ITEM_STACK, Component.translatable("jei.ferroworks.info." + text));
     }
 
     @Override

@@ -63,10 +63,12 @@ final class TestCatalog {
         c.add(new Recipe("plastic", "chemistry", 1000, s(c, "coal", 1), s(c, "plastic", 2), f(c, "gas", 20), new Stack[0]));
         c.add(new Recipe("cracking", "chemistry", 2000, new Stack[0], new Stack[0], f(c, "light_oil", 30, "water", 30), f(c, "gas", 20)));
         c.add(Proto.casing("casing", false));
+        c.add(Proto.casing("steel_casing", false));
+        c.add(Proto.casing("firebrick_casing", false));
         c.add(Proto.casing("glass", true));
         for (Shape.Cell cell : Shape.Cell.values()) if (cell.inner()) c.add(Proto.inner(cell.name().toLowerCase(), cell));
-        c.add(Proto.furnace("furnace_control", 0, 0, true, 0).shape(Shape.JOINED));
-        c.add(Proto.crafter("kiln_control", 0, 0, true, "alloying", 0).shape(Shape.JOINED));
+        c.add(Proto.furnace("furnace_control", 1000, 90_000, true, 2000).shape(Shape.JOINED));
+        c.add(Proto.crafter("kiln_control", 1000, 90_000, true, "alloying", 2000).shape(Shape.JOINED));
         c.add(Proto.furnace("oven_control", 2000, 144_000, false, 1000).slots(2).shape(Shape.OVEN));
         c.add(Proto.crafter("mixer_control", 1000, 168_000, false, "chemistry", 4000).slots(3).shape(Shape.MIXER));
         c.add(Proto.lab("lab_control", 1000, 48_000).slots(2).shape(Shape.STUDY));

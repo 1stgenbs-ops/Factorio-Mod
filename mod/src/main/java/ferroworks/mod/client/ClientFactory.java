@@ -125,6 +125,11 @@ final class ClientFactory implements ClientHooks.Receiver {
     }
 
     @Override
+    public void preview(Packets.Preview p) {
+        Hologram.accept(p);
+    }
+
+    @Override
     public void big(Packets.Big p) {
         for (Packets.Big.Info i : p.machines()) {
             if (!(factory().at(i.control()) instanceof Big b) || b.body() == null) continue;

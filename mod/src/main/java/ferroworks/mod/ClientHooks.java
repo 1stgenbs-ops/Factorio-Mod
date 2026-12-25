@@ -28,6 +28,8 @@ public final class ClientHooks {
 
         void big(Packets.Big p);
 
+        void preview(Packets.Preview p);
+
         void aims(Packets.Aims p);
 
         void flights(Packets.Flights p);

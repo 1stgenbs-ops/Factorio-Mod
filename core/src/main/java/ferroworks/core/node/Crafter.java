@@ -186,12 +186,12 @@ public final class Crafter extends Machine implements Big {
 
     /** True for the control block of a larger machine that is not finished. */
     private boolean incomplete() {
-        return body != null ? !body.complete() : proto.isHall() && machines.isEmpty();
+        return body != null && !body.complete();
     }
 
     @Override
     protected int cardMachines() {
-        return body != null ? body.units() : proto.isHall() ? machines.size() : 1;
+        return body != null ? body.units() : 1;
     }
 
     /** How many small machines it is worth. */
@@ -204,15 +204,19 @@ public final class Crafter extends Machine implements Big {
     protected void tune() {
         super.tune();
         long watts = proto.watts(), sum = proto.speed(), drain = proto.drain();
-        if (proto.isHall() || body != null && body.shape == Shape.JOINED) {
-            watts = sum = 0;
-            for (Crafter m : machines) {
-                watts += m.proto.watts();
-                sum += m.proto.speed();
+        if (body != null && body.shape == Shape.JOINED) {
+            int eachSpeed = proto.speed(), eachWatts = proto.watts();
+            if (body.steel() && proto.kind() == Proto.Kind.FURNACE) {
+                eachSpeed = 2000;
+                eachWatts = 90_000;
             }
-            if (proto.isHall()) sum = sum * 6 / 5;
-            watts = watts * 4 / 5;
+            sum = (long) eachSpeed * body.units();
+            watts = (long) eachWatts * body.units() * 4 / 5;
             drain = burner == null ? watts / 30 : 0;
+        } else if (body != null && body.shape == Shape.HALL) {
+            watts = proto.watts() * body.units() * 4 / 5;
+            sum = (long) proto.speed() * body.units() * 6 / 5;
+            drain = proto.drain() * body.units();
         } else if (body != null) {
             watts *= body.units();
             sum *= body.units();
@@ -580,13 +584,35 @@ public final class Crafter extends Machine implements Big {
         return true;
     }
 
-    /** Whether a craft that has just ended makes this item, which not all recipes do every time. */
-    private boolean comes(int i) {
-        if (recipe.chance().length == 0) return true;
+    /** Whether the chances of the recipe add up to 100%, so that each craft makes exactly one of its items. */
+    private boolean oneOf() {
+        if (recipe.chance().length == 0 || recipe.chance().length != recipe.out().length) return false;
+        int sum = 0;
+        for (int c : recipe.chance()) sum += c;
+        return sum == 1000;
+    }
+
+    /** The one item that a craft of such a recipe makes, by the same dice as {@link #comes}. */
+    private int chosen() {
+        int roll = (int) dice(), sum = 0;
+        for (int i = 0; i < recipe.chance().length; i++) {
+            sum += recipe.chance()[i];
+            if (roll < sum) return i;
+        }
+        return recipe.chance().length - 1;
+    }
+
+    private long dice() {
         // The dice follow the clock and the machine, so that a loaded factory goes on like the one that was saved.
         long h = (f.time() * 0x9E3779B97F4A7C15L ^ id) * 0xBF58476D1CE4E5B9L + ++rolls * 0x94D049BB133111EBL;
         h = (h ^ h >>> 31) * 0xBF58476D1CE4E5B9L;
-        return Long.remainderUnsigned(h ^ h >>> 29, 1000) < recipe.chance()[i];
+        return Long.remainderUnsigned(h ^ h >>> 29, 1000);
+    }
+
+    /** Whether a craft that has just ended makes this item, which not all recipes do every time. */
+    private boolean comes(int i) {
+        if (recipe.chance().length == 0) return true;
+        return dice() < recipe.chance()[i];
     }
 
     @Override
@@ -631,6 +657,12 @@ public final class Crafter extends Machine implements Big {
             running = false;
             int times = recipe.part() ? 1 + extra() : 1;
             for (int k = 0; k < times; k++) {
+                // Chances that add up to 100% are one choice: exactly one of the items comes out, as in uranium processing.
+                if (oneOf()) {
+                    int i = chosen();
+                    out[i] += recipe.out()[i].count();
+                    continue;
+                }
                 for (int i = 0; i < out.length; i++) if (comes(i)) out[i] += recipe.out()[i].count();
             }
             for (int i = 0; i < recipe.fluidOut().length; i++) {
@@ -688,7 +720,6 @@ public final class Crafter extends Machine implements Big {
         }
         Box.save(f, boxes, o);
         if (body != null) body.save(o);
-        if (proto.isHall()) o.writeBoolean(joined);
     }
 
     @Override
@@ -708,8 +739,11 @@ public final class Crafter extends Machine implements Big {
         }
         // Before that, only machines that also give fluids took any.
         if (version >= 7 || !proto.ports().out().isEmpty()) Box.load(f, boxes, d);
-        if (body != null) body.load(d, version);
-        if (proto.isHall()) joined = version < 9 || d.readBoolean();
+        if (body != null) {
+            // Before format 10 an assembly hall was a cube of assemblers and saved only whether it was joined.
+            if (proto.isHall() && version < 10) joined = version < 9 || d.readBoolean();
+            else body.load(d, version);
+        }
         running = wasRunning && recipe != null;
         progress = running ? Math.min(p, needed() - 1) : 0;
     }

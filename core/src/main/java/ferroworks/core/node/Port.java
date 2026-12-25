@@ -11,6 +11,7 @@ import ferroworks.core.fluid.FluidNode;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.List;
 import java.util.function.IntPredicate;
 
 /**
@@ -58,7 +59,11 @@ public final class Port extends Node implements Filtered {
 
     /** Lets this fluid through, or any if it is 0. The segments must be loose. */
     public void open(int fluid) {
-        boxes[0].open(fluid, new Box.Port(pos, ((Big) control).body().outward(pos), 1));
+        List<Dir> sides = ((Big) control).body().outwards(pos);
+        Box.Port[] openings = new Box.Port[Math.max(1, sides.size())];
+        if (sides.isEmpty()) openings[0] = new Box.Port(pos, ((Big) control).body().outward(pos), 1);
+        else for (int i = 0; i < sides.size(); i++) openings[i] = new Box.Port(pos, sides.get(i), 1);
+        boxes[0].open(fluid, openings);
     }
 
     /** Lets one of two fluids through, whichever comes first. The segments must be loose. */
@@ -91,9 +96,12 @@ public final class Port extends Node implements Filtered {
     }
 
     private Box outside(Factory f) {
-        Dir side = ((Big) control).body().outward(pos);
-        Node n = f.at(Pos.step(pos, side));
-        return n == null ? null : Box.at(n, side.opposite());
+        for (Dir side : ((Big) control).body().outwards(pos)) {
+            Node n = f.at(Pos.step(pos, side));
+            Box b = n == null ? null : Box.at(n, side.opposite());
+            if (b != null) return b;
+        }
+        return null;
     }
 
     /** What the pipe in front of it holds, or 0. */

@@ -240,8 +240,8 @@ public final class Content {
         machine(Proto.port("input_block", false).health(350));
         machine(Proto.port("output_block", true).health(350));
         // Two blocks wide on every side. Their speed and power come from the five machines that are joined.
-        machine(Proto.furnace("furnace_bank", 0, 0, true, 0).shape(Shape.JOINED).health(300));
-        machine(Proto.crafter("kiln_bank", 0, 0, true, "alloying", 0).shape(Shape.JOINED).health(300));
+        machine(Proto.furnace("furnace_bank", 1000, 90_000, true, 2_000).shape(Shape.JOINED).health(300));
+        machine(Proto.crafter("kiln_bank", 1000, 90_000, true, "alloying", 2_000).shape(Shape.JOINED).health(300));
         machine(Proto.control("assembly_hall", "crafting").health(400).slots(2));
         machine(Proto.casing("steel_casing", false).health(400));
         machine(Proto.casing("firebrick_casing", false).health(400));

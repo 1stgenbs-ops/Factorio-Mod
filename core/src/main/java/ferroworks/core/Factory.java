@@ -373,13 +373,6 @@ public final class Factory {
             best = b.control;
             least = far;
         }
-        for (Crafter c : controls) {
-            if (!c.machines().isEmpty() || !Halls.covers(c, pos)) continue;
-            long far = apart(c.pos, pos) + (Halls.gaps(this, c).none() ? 0 : FAR);
-            if (far >= least) continue;
-            best = c;
-            least = far;
-        }
         return best;
     }
 
@@ -406,13 +399,7 @@ public final class Factory {
             }
             return body.complete();
         }
-        if (!(control instanceof Crafter c) || !c.proto.isHall()) return false;
-        if (c.machines().isEmpty() && Halls.gaps(this, c).none()) {
-            c.join(true);
-            hallsDirty = true;
-            flush();
-        }
-        return !c.machines().isEmpty();
+        return false;
     }
 
     /** The control block for each block that came together with it, and every other machine itself. */
@@ -433,9 +420,6 @@ public final class Factory {
         if (control instanceof Big b && b.body() != null) {
             b.body().join(true);
             recheck(b.body());
-        } else if (control instanceof Crafter c && c.proto.isHall()) {
-            c.join(true);
-            hallsDirty = true;
         }
     }
 
@@ -592,13 +576,7 @@ public final class Factory {
     }
 
     private void flush() {
-        if (hallsDirty) {
-            hallsDirty = false;
-            List<Crafter> changed = Halls.update(this, controls);
-            changed.forEach(this::touchAround);
-            powerDirty |= !changed.isEmpty();
-            beaconsDirty |= !changed.isEmpty();
-        }
+        hallsDirty = false;
         if (!loose.isEmpty()) {
             List<Body> todo = List.copyOf(loose);
             loose.clear();

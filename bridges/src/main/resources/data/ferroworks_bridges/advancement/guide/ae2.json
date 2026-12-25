@@ -1,0 +1,35 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2"
+    }
+  ],
+  "parent": "ferroworks:guide/assembler",
+  "display": {
+    "icon": {
+      "id": "ae2:pattern_provider"
+    },
+    "title": {
+      "translate": "advancement.ferroworks_bridges.ae2"
+    },
+    "description": {
+      "translate": "advancement.ferroworks_bridges.ae2.about"
+    }
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ae2:pattern_provider",
+              "ae2:cable_pattern_provider"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

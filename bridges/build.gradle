@@ -1,0 +1,71 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+base { archivesName = 'ferroworks-bridges-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+evaluationDependsOn(':core')
+evaluationDependsOn(':mod')
+
+dependencies {
+    compileOnly project(':core')
+    compileOnly project(':mod')
+    // Each bridge is only loaded together with its mod.
+    compileOnly "maven.modrinth:mekanism:$mekanism_version"
+    compileOnly "maven.modrinth:ae2:$ae2_version"
+    // Off for a look at how it does without them: ./gradlew :bridges:runGameTestServer -Palone
+    if (!project.hasProperty('alone')) {
+        runtimeOnly "maven.modrinth:mekanism:$mekanism_version"
+        runtimeOnly "maven.modrinth:ae2:$ae2_version"
+        runtimeOnly "maven.modrinth:guideme:$guideme_version"
+        // For the recipes: ./gradlew :bridges:runClient -PwithMods
+        if (project.hasProperty('withMods')) {
+            runtimeOnly "maven.modrinth:jei:$jei_version"
+            runtimeOnly "maven.modrinth:mezzconfig:$mezzconfig_version"
+            runtimeOnly "maven.modrinth:jade:$jade_version"
+        }
+    }
+}
+
+neoForge {
+    version = neo_version
+    parchment {
+        minecraftVersion = '1.21.1'
+        mappingsVersion = parchment_version
+    }
+    mods {
+        ferroworks {
+            sourceSet project(':mod').sourceSets.main
+            sourceSet project(':core').sourceSets.main
+        }
+        ferroworks_bridges { sourceSet sourceSets.main }
+    }
+    runs {
+        configureEach {
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'ferroworks_bridges'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        client { client() }
+        gameTestServer { type = 'gameTestServer' }
+    }
+}
+
+def metadata = tasks.register('generateModMetadata', ProcessResources) {
+    def props = [mod_version: project.version, neo_version: neo_version]
+    inputs.properties props
+    expand props
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir metadata
+neoForge.ideSyncTask metadata

@@ -1,6 +1,7 @@
 package ferroworks.mod.link;
 
 import ferroworks.mod.Content;
+import ferroworks.mod.Ferroworks;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,9 @@ import java.util.Map;
 public final class FluidNames {
     private FluidNames() {}
 
+    /** Fluids that carry one of our common tags, but are worth less or more than ours. */
+    private static final TagKey<Fluid> NOT_OURS = TagKey.create(Registries.FLUID, Ferroworks.id("not_ours"));
+
     /** For each fluid of the factory all that stand for it, our own first. */
     private static Map<String, List<Fluid>> known = Map.of();
     private static Map<Fluid, String> names = Map.of();
@@ -35,7 +39,7 @@ public final class FluidNames {
             if (!name.equals("water")) {
                 for (Holder<Fluid> h : BuiltInRegistries.FLUID.getTagOrEmpty(tag(name))) {
                     Fluid f = h.value();
-                    if (!list.contains(f) && f.isSource(f.defaultFluidState())) list.add(f);
+                    if (!list.contains(f) && !h.is(NOT_OURS) && f.isSource(f.defaultFluidState())) list.add(f);
                 }
             }
             all.put(name, list);

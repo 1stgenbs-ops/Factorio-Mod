@@ -15,6 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import bridges
 import combat
 import enemies as enemies_look
 import late
@@ -1912,6 +1913,10 @@ def table_recipe(result, count, rows, **keys):
 def recipes():
     for ore, plate in (("minecraft:raw_iron", "iron_plate"), ("minecraft:raw_copper", "copper_plate"), ("raw_tin", "tin_plate")):
         machine_recipe(plate, "smelting", 3.2, {ore: 1}, plate)
+        # The crushers of other mods get more than one dust out of an ore.
+        write(DATA / ID / f"recipe/smelting/{plate}_from_dust.json", {
+            "type": f"{ID}:machine", "category": "smelting", "seconds": 3.2, "ingredients": [{"tag": f"c:dusts/{plate[:-6]}"}],
+            "results": [{"item": name(plate)}], "part": True})
     machine_recipe("stone_brick", "smelting", 3.2, {"minecraft:cobblestone": 2}, "stone_brick")
     machine_recipe("steel_plate", "smelting", 16, {"iron_plate": 5}, "steel_plate")
     machine_recipe("bronze_plate", "alloying", 6.4, {"copper_plate": 3, "tin_plate": 1}, "bronze_plate", 4)
@@ -2156,6 +2161,8 @@ def links():
     for fluid in FLUIDS:
         if fluid != "water":
             write(DATA / f"c/tags/fluid/{fluid}.json", {"values": [f"{ID}:{fluid}"]})
+    # Mekanism makes 75 times as much of its steam from the same heat. One for one, our engines would run on nothing.
+    write(DATA / ID / "tags/fluid/not_ours.json", {"values": [{"id": "mekanism:steam", "required": False}]})
     write(DATA / "c/tags/fluid/gaseous.json", {"values": [f"{ID}:{gas}" for gas in ("steam", "hot_steam", "used_steam", "petroleum_gas")]})
 
 
@@ -2278,4 +2285,5 @@ if __name__ == "__main__":
     robots.write_all(sys.modules[__name__])
     late.write_all(sys.modules[__name__])
     assembler_recipes()
+    bridges.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

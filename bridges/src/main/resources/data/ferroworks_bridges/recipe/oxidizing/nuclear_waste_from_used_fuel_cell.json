@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "mekanism:oxidizing",
+  "input": {
+    "count": 1,
+    "item": "ferroworks:used_fuel_cell"
+  },
+  "output": {
+    "amount": 200,
+    "id": "mekanism:nuclear_waste"
+  }
+}

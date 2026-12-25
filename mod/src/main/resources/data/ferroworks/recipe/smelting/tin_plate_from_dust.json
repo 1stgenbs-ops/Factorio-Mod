@@ -1,0 +1,16 @@
+{
+  "type": "ferroworks:machine",
+  "category": "smelting",
+  "seconds": 3.2,
+  "ingredients": [
+    {
+      "tag": "c:dusts/tin"
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:tin_plate"
+    }
+  ],
+  "part": true
+}

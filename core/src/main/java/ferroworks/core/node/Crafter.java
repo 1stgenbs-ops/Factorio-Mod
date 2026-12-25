@@ -345,7 +345,8 @@ public final class Crafter extends Machine implements Big {
         for (int i = 0; i < out.length; i++) if (out[i] > 0) sink.accept(recipe.out()[i].item(), out[i]);
     }
 
-    private boolean isEmpty() {
+    /** True when there is no item inside, finished or not, and nothing is being made. */
+    public boolean isEmpty() {
         return !running && Arrays.stream(in).allMatch(n -> n == 0) && Arrays.stream(out).allMatch(n -> n == 0);
     }
 
@@ -405,6 +406,50 @@ public final class Crafter extends Machine implements Big {
             }
         }
         changed();
+    }
+
+    // ---- Orders of storage systems ----
+
+    /**
+     * Takes all that this many crafts need at once, the way storage systems of other mods send it, or nothing at all.
+     * An empty machine changes its recipe for that and takes an order of any size. A busy one only takes more of the
+     * same, as much as inserters would give it.
+     *
+     * @param fluids whether the fluids come with the order too, and not through pipes
+     */
+    public boolean order(Recipe r, int times, boolean fluids) {
+        if (control != null || incomplete() || times < 1 || !r.category().equals(proto.category()) || !handles(r) || !f.unlocked(r)) return false;
+        Recipe before = recipe;
+        if (r != before && !isEmpty()) return false;
+        for (int i = 0; r == before && i < in.length; i++) {
+            if (in[i] > 0 && in[i] + (long) times * r.in()[i].count() > limit(r, i)) return false;
+        }
+        // An edit may have taken the pipes apart.
+        f.segments();
+        if (r != before) {
+            use(r);
+            f.segments();
+        }
+        for (int i = 0; fluids && i < waysIn.length; i++) {
+            Stack s = r.fluidIn()[i];
+            if (Ways.take(waysIn[i], s.item(), (long) times * s.count() * FluidNode.UNIT)) continue;
+            if (r != before) use(before);
+            return false;
+        }
+        for (int i = 0; fluids && i < waysIn.length; i++) {
+            Ways.fill(waysIn[i], r.fluidIn()[i].item(), (long) times * r.fluidIn()[i].count() * FluidNode.UNIT);
+        }
+        for (int i = 0; i < in.length; i++) in[i] += times * r.in()[i].count();
+        changed();
+        return true;
+    }
+
+    /** Takes out some of a fluid that it has made, in whole units. */
+    public int extractFluid(int i, int max) {
+        f.segments();
+        int n = (int) Math.min(max, Ways.amount(waysOut[i]) / FluidNode.UNIT);
+        Ways.drain(waysOut[i], n * FluidNode.UNIT);
+        return n;
     }
 
     @Override

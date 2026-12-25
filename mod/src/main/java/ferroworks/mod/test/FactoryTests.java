@@ -58,13 +58,13 @@ import java.util.stream.Stream;
 @GameTestHolder(Ferroworks.ID)
 @PrefixGameTestTemplate(false)
 public final class FactoryTests {
-    static final String ROOM = "empty";
+    public static final String ROOM = "empty";
 
-    static Factory factory(GameTestHelper h) {
+    public static Factory factory(GameTestHelper h) {
         return FactoryLevel.get(h.getLevel()).factory;
     }
 
-    static Node put(GameTestHelper h, String machine, int x, int y, int z, Direction facing) {
+    public static Node put(GameTestHelper h, String machine, int x, int y, int z, Direction facing) {
         BlockPos pos = new BlockPos(x, y, z);
         BlockState s = Content.MACHINES.get(machine).get().defaultBlockState();
         h.setBlock(pos, s.setValue(MachineBlock.FACING, h.getTestRotation().rotate(facing)));
@@ -79,18 +79,18 @@ public final class FactoryTests {
         return Content.id(factory(h).catalog, item);
     }
 
-    static Item ours(String name) {
+    public static Item ours(String name) {
         return BuiltInRegistries.ITEM.get(Ferroworks.id(name));
     }
 
-    static int count(GameTestHelper h, Node chest, Item item) {
+    public static int count(GameTestHelper h, Node chest, Item item) {
         Chest c = (Chest) chest;
         int id = id(h, item), sum = 0;
         for (int i = 0; i < c.item.length; i++) if (c.item[i] == id) sum += c.count[i];
         return sum;
     }
 
-    static void give(GameTestHelper h, Node n, Item item, int count) {
+    public static void give(GameTestHelper h, Node n, Item item, int count) {
         h.assertTrue(n.accepts(id(h, item)) > 0, n.proto.name() + " does not take " + item);
         n.insert(id(h, item), count);
     }

@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "mekanism:oxidizing",
+  "input": {
+    "count": 1,
+    "item": "ferroworks:uranium_235"
+  },
+  "output": {
+    "amount": 2000,
+    "id": "mekanism:fissile_fuel"
+  }
+}

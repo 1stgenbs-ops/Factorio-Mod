@@ -1,0 +1,16 @@
+{
+  "type": "ferroworks:machine",
+  "category": "smelting",
+  "seconds": 3.2,
+  "ingredients": [
+    {
+      "tag": "c:dusts/copper"
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:copper_plate"
+    }
+  ],
+  "part": true
+}

@@ -1,0 +1,37 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "parent": "ferroworks:guide/power",
+  "display": {
+    "icon": {
+      "id": "mekanism:basic_pressurized_tube"
+    },
+    "title": {
+      "translate": "advancement.ferroworks_bridges.mekanism"
+    },
+    "description": {
+      "translate": "advancement.ferroworks_bridges.mekanism.about"
+    }
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "mekanism:basic_pressurized_tube",
+              "mekanism:advanced_pressurized_tube",
+              "mekanism:elite_pressurized_tube",
+              "mekanism:ultimate_pressurized_tube"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

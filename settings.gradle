@@ -11,3 +11,5 @@ rootProject.name = 'ferroworks'
 include 'core'
 // Everything that touches Minecraft and NeoForge.
 include 'mod'
+// More than pipes and cables for other mods. A file of its own, so that nobody needs it.
+include 'bridges'

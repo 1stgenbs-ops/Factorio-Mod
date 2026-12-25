@@ -1,0 +1,48 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "ferroworks_bridges"
+version = "${mod_version}"
+displayName = "Ferroworks Bridges"
+description = '''
+Closer ties between Ferroworks and other mods. Each part wakes up only when its mod is there.
+Applied Energistics 2: machines beside a pattern provider make what the network asks for.
+Mekanism: steam and sulfuric acid flow between pipes and pressurized tubes, and uranium can be exchanged.
+'''
+
+[[dependencies.ferroworks_bridges]]
+modId = "ferroworks"
+type = "required"
+versionRange = "[${mod_version},)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.ferroworks_bridges]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ferroworks_bridges]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ferroworks_bridges]]
+modId = "ae2"
+type = "optional"
+versionRange = "[19.2,20)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.ferroworks_bridges]]
+modId = "mekanism"
+type = "optional"
+versionRange = "[10.7.8,11)"
+ordering = "AFTER"
+side = "BOTH"

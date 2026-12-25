@@ -400,6 +400,7 @@ public final class FactoryTests {
         h.assertTrue(recipes.containsKey("ferroworks:crafting/tin_plate_from_ingot") == tin, "a recipe for ingots only when another mod has them");
         h.assertTrue(factory(h).catalog.fuel(id(h, Items.COAL)) == 4_000_000, "coal holds 4 MJ");
         h.assertTrue(factory(h).catalog.fuel(id(h, ours("solid_fuel"))) == 12_000_000, "solid fuel holds 12 MJ");
+        h.assertTrue(factory(h).catalog.fuel(id(h, ours("rocket_fuel"))) == 100_000_000, "rocket fuel holds 100 MJ");
         h.assertTrue(recipes.get("ferroworks:oil_processing/advanced_oil_processing").fluidOut().length == 3, "three fluids come out");
         h.succeed();
     }

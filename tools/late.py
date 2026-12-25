@@ -12,6 +12,7 @@ _TITLES = {"speed": "Speed", "efficiency": "Efficiency", "productivity": "Produc
 TECHNOLOGIES = {
     "train_rails": ("Train Rails", ["logistics_2", "engines"], 1, 1, 75, 30, ["train_rail"], 0),
     "light_structures": ("Light Structures", ["steel_furnaces", "blue_science"], 1, 1, 300, 45, ["light_structure"], 0, 1),
+    "rocket_fuel": ("Rocket Fuel", ["advanced_oil"], 1, 1, 300, 45, ["rocket_fuel"], 0, 1),
     "purple_science": ("Purple Science", ["productivity_cards", "electric_smelting", "train_rails"], 1, 1, 100, 30, ["purple_science"], 0, 1),
     "yellow_science": ("Yellow Science", ["robotics", "processing_units", "light_structures"], 1, 1, 100, 30, ["yellow_science"], 0, 1),
     **{f"{k}_cards_2": (f"{_TITLES[k]} Cards 2", [f"{k}_cards", "processing_units"], 1, 1, 75, 30, [f"{k}_card_2"], 0, 1) for k in KINDS},
@@ -31,11 +32,11 @@ MINING = {"mining_productivity_1": 10, "mining_productivity_2": 10, "richer_mine
 ICONS = {k: "electric_drill" for k in MINING}
 MACHINES = {"assembler_3": "Assembler Mk 3", "beacon": "Beacon"}
 ITEMS = {
-    "purple_science": "Purple Science Pack", "yellow_science": "Yellow Science Pack", "light_structure": "Light Structure", "train_rail": "Train Rail",
+    "purple_science": "Purple Science Pack", "yellow_science": "Yellow Science Pack", "light_structure": "Light Structure", "train_rail": "Train Rail", "rocket_fuel": "Rocket Fuel",
     **{f"{k}_card_{i}": f"{_TITLES[k]} Card {i}" for k in KINDS for i in (2, 3)},
 }
 # What productivity cards help with.
-PARTS = {"light_structure", "purple_science", "yellow_science"}
+PARTS = {"light_structure", "rocket_fuel", "purple_science", "yellow_science"}
 # Recipes of assemblers: output, count, seconds, ingredients
 MADE = [
     ("train_rail", 2, 0.5, {"minecraft:cobblestone": 1, "steel_plate": 1, "iron_stick": 1}),
@@ -112,7 +113,28 @@ def rail(a):
     return img
 
 
+def rocket_fuel(a):
+    """A steel bottle with a glowing band and a valve on top."""
+    img = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(img)
+    across = (0.55, 0.85, 1.3, 1.1, 0.95, 0.8, 0.62, 0.42)
+    for y in range(4, 15):
+        for i, light in enumerate(across):
+            if y in (4, 14) and i in (0, 7):
+                continue
+            k = (232, 118, 34) if 7 <= y <= 10 else (84, 88, 96)
+            if y in (6, 11):
+                k = (40, 42, 47)
+            d.point((4 + i, y), a.shade(k, light * (0.8 if y == 14 else 1)))
+    d.line([(6, 8), (6, 9)], (255, 214, 120))
+    d.rectangle((6, 2, 9, 3), (58, 61, 68), (30, 32, 37))
+    d.line([(5, 1), (10, 1)], (168, 48, 38))
+    d.point((6, 1), (214, 84, 66))
+    return img
+
+
 def items(a):
+    a.save(rocket_fuel(a), "item/rocket_fuel")
     a.save(light_structure(a), "item/light_structure")
     a.save(rail(a), "item/train_rail")
 

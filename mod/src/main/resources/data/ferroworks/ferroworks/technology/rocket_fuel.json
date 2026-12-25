@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:rocket_fuel",
+  "requires": [
+    "ferroworks:advanced_oil"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 300,
+  "seconds": 45,
+  "unlocks": [
+    "ferroworks:rocket_fuel"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 15,
+  "ingredients": [
+    {
+      "item": "ferroworks:solid_fuel",
+      "count": 10
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "light_oil",
+      "amount": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:rocket_fuel",
+      "count": 1
+    }
+  ],
+  "part": true
+}

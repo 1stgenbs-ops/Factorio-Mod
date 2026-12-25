@@ -47,6 +47,7 @@ own fluid:
 | Chemical plant | oil or gas in | water in | | | | fluid out |
 
 A refinery stops when one of its fluids has nowhere to go: store it in tanks, crack it, or make solid fuel.
+Rocket fuel, pressed from solid fuel and light oil, holds 100 MJ, as much as 25 pieces of coal.
 Underground pipes reach 10 blocks.
 
 **Pollution and enemies:** machines that burn or draw power pollute the air around them. Pollution spreads, and the ground

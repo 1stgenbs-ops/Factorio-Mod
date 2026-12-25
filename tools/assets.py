@@ -2006,8 +2006,9 @@ def recipes():
     fluid_recipe("light_oil_cracking", "chemistry", 2, {}, {light: 30, "water": 30}, {}, {gas: 20})
     for fluid, n in ((gas, 20), (light, 10), (heavy, 20)):
         fluid_recipe(f"solid_fuel_from_{fluid}", "chemistry", 1, {}, {fluid: n}, {"solid_fuel": 1}, {})
-    # 12 MJ, three times as much as coal.
-    write(DATA / "neoforge/data_maps/item/furnace_fuels.json", {"values": {name("solid_fuel"): {"burn_time": 4800}}})
+    fluid_recipe("rocket_fuel", "crafting", 15, {"solid_fuel": 10}, {light: 10}, {"rocket_fuel": 1}, {})
+    # 12 and 100 MJ. Coal has 4.
+    write(DATA / "neoforge/data_maps/item/furnace_fuels.json", {"values": {name("solid_fuel"): {"burn_time": 4800}, name("rocket_fuel"): {"burn_time": 40000}}})
     for out, n, seconds, parts in made:
         machine_recipe(out, "crafting", seconds, parts, out, n)
     # One ingot is worth one plate, in both directions.

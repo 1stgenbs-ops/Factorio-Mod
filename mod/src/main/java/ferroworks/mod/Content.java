@@ -310,7 +310,7 @@ public final class Content {
         TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
         TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
-                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "train_rail", "uranium_235", "uranium_238")) {
+                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "rocket_fuel", "train_rail", "uranium_235", "uranium_238")) {
             Item.Properties many = new Item.Properties().stacksTo(99);
             TAB.add(name.equals("train_rail") ? ITEMS.register(name, () -> new HintItem(many, name)) : ITEMS.registerSimpleItem(name, many));
         }

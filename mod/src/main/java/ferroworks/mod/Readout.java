@@ -15,6 +15,7 @@ import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
+import ferroworks.core.gear.Gear;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Beacon;
@@ -65,6 +66,7 @@ public final class Readout {
             case Port p when p.filter() == 0 && p.box().only() > 0 -> text(p.gives() ? "port.gives" : "port.takes", fluidName(f, p.box().only()), why(f, p.control()));
             case Part p -> text(p.cell == null ? "part.wall" : "part.inner");
             case BeltNode b -> b.isSplitter() ? splitter(f, b) : null;
+            case Gear g -> Gears.about(f, g);
             case Filtered i -> {
                 Reason.Found s = Reason.of(f, n instanceof Port p ? p.control() : n);
                 yield i.filter() == 0 ? s.text() : text("filter", item(f, i.filter()), s.text());
@@ -103,6 +105,7 @@ public final class Readout {
                 lines.add(coupler(c));
                 if (c.net != null) lines.add(text("moves", c.moved * 20 / 1000));
             }
+            case Gear g -> lines.add(Gears.about(f, g));
             case BeltNode b when b.isSplitter() -> lines.add(b.belt.paired() ? order(b) : splitter(f, b));
             case Frame p -> lines.add(new Reason.Found(Reason.INCOMPLETE, 0).colored());
             case Port p -> {

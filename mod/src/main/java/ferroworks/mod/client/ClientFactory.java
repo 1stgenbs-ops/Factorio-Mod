@@ -6,6 +6,8 @@ import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.node.BeltNode;
+import ferroworks.core.gear.Gear;
+import ferroworks.core.gear.Train;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
 import ferroworks.core.node.Inserter;
@@ -26,6 +28,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,6 +69,9 @@ final class ClientFactory implements ClientHooks.Receiver {
         long shot;
     }
 
+    final Set<Gear> gears = new LinkedHashSet<>();
+    /** How fast trains of gears shall turn. */
+    final Map<Train, Double> drives = new IdentityHashMap<>();
     final Map<Turret, Aim> aims = new LinkedHashMap<>();
     /** The big machines around, by the place of their control block. */
     final Map<Long, BigLook> big = new LinkedHashMap<>();
@@ -183,6 +189,8 @@ final class ClientFactory implements ClientHooks.Receiver {
         splitters.clear();
         turrets.clear();
         pumpjacks.clear();
+        gears.clear();
+        drives.clear();
         aims.clear();
         big.clear();
         robots.clear();
@@ -211,6 +219,7 @@ final class ClientFactory implements ClientHooks.Receiver {
             byChunk.computeIfAbsent(chunk(n), k -> new LinkedHashSet<>()).add(n);
             if (n instanceof Turret t) turrets.add(t);
             if (n instanceof Pumpjack j && !j.proto.isControl()) pumpjacks.add(j);
+            if (n instanceof Gear g) gears.add(g);
             if (n instanceof Roboport r) roboports.add(r);
             if (n instanceof Inserter arm) {
                 arm.show(i.held(), i.phase());
@@ -241,6 +250,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         if (n instanceof Inserter arm) inserters.remove(arm);
         if (n instanceof BeltNode b) splitters.remove(b);
         if (n instanceof Pumpjack j) pumpjacks.remove(j);
+        if (n instanceof Gear g) gears.remove(g);
         if (n instanceof Roboport r) roboports.remove(r);
         if (n instanceof Turret t) {
             turrets.remove(t);
@@ -278,5 +288,6 @@ final class ClientFactory implements ClientHooks.Receiver {
         factory.belts.tick();
         for (Inserter i : inserters) i.swing();
         for (BigLook l : big.values()) l.tick(ticks);
+        GearRenderer.tick(this, Minecraft.getInstance().level, ticks);
     }
 }

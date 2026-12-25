@@ -35,10 +35,17 @@ public enum Shape {
     /** Cubes with one core. */
     CENTRIFUGE(Cell.ROTOR), OVEN(Cell.HEATER), MIXER(Cell.STIRRER), STUDY(Cell.LENS), MINE(Cell.BIT), WELL(Cell.PLUNGER), BOILER(Cell.FIREBOX), EXCHANGER(Cell.TUBES),
     /** A crankshaft from the front to the back. */
-    ENGINE(new Size(3, 3, 5));
+    ENGINE(new Size(3, 3, 5)),
+    /**
+     * A pumpjack as high as a house, and the only form that is no box. It comes as one item, see {@link #isWhole}. The
+     * control block is the well, with an outlet on both sides. Behind it a mast carries the beam, and at the back is the
+     * gearbox with the cranks. What the beam and the cranks pass through has to stay free.
+     */
+    GIANT(new Size(3, 7, 9));
 
-    /** How many small machines a cube is worth, how many machines are joined, and how many engines one with a crankshaft replaces. */
-    public static final int CUBE = 4, MEMBERS = 5, ENGINES = 8;
+    /** How many small machines a cube is worth, how many machines are joined, and how many engines one with a crankshaft
+     *  and pumpjacks a giant one replaces. */
+    public static final int CUBE = 4, MEMBERS = 5, ENGINES = 8, GIANTS = 8;
 
     public record Size(int width, int height, int depth) {
         public int volume() {
@@ -61,7 +68,9 @@ public enum Shape {
         COIL, TRAY, SHAFT, BLADE, FUEL, ROD, FIN, STIRRER, TRACK, ARM, CELL,
         /** The cores of cubes. A stirrer is one, too. */
         ROTOR, HEATER, LENS, BIT, PLUNGER, FIREBOX, TUBES,
-        CRANK;
+        CRANK,
+        /** What stands on the ground, and what is higher. Both come together with the control block. */
+        SKID, MAST;
 
         public boolean inner() {
             return ordinal() > OUTSIDE.ordinal();
@@ -69,7 +78,7 @@ public enum Shape {
 
         /** Inner parts without which the machine is not complete. */
         public boolean needed() {
-            return this == SHAFT || this == TRACK || this == CRANK;
+            return this == SHAFT || this == TRACK || this == CRANK || this == SKID || this == MAST;
         }
     }
 
@@ -99,6 +108,16 @@ public enum Shape {
     /** True for a form that has only one size. */
     public boolean isFixed() {
         return least.equals(most);
+    }
+
+    /** True for a machine that is a single item. All its blocks come and go together, and nobody has to join them. */
+    public boolean isWhole() {
+        return this == GIANT;
+    }
+
+    /** Whether a block for this cell comes together with the control block. */
+    public boolean brings(Cell cell) {
+        return isWhole() && (cell == Cell.WALL || cell == Cell.SKID || cell == Cell.MAST);
     }
 
     /** Whether the machine is not complete without this inner part. */
@@ -131,6 +150,7 @@ public enum Shape {
         if (this == JOINED) return Cell.MEMBER;
         if (z == 0 && y == 0 && x == s.width / 2) return Cell.CONTROL;
         if (this == COOLER) return round(s, x, y, z);
+        if (this == GIANT) return giant(x == s.width / 2, y, z);
         int sides = (x == 0 || x == s.width - 1 ? 1 : 0) + (y == 0 || y == s.height - 1 ? 1 : 0) + (z == 0 || z == s.depth - 1 ? 1 : 0);
         if (sides > 1) return Cell.EDGE;
         if (sides == 1) return Cell.WALL;
@@ -147,6 +167,19 @@ public enum Shape {
             case ENGINE -> Cell.CRANK;
             default -> Cell.OPEN;
         };
+    }
+
+    /** @param middle whether it is in the plane in which the beam swings */
+    private static Cell giant(boolean middle, int y, int z) {
+        if (y == 0) return z == 0 ? Cell.WALL : Cell.SKID;
+        if (middle) {
+            if (z == 4 && y < 5 || z == 7 && y < 3) return Cell.MAST;
+            // One can walk through below the front of the beam. Over its back is nothing.
+            return y > 5 && z > 2 || z > 0 && z < 4 && y < 3 ? Cell.OUTSIDE : Cell.OPEN;
+        }
+        // The legs of the mast, the cranks, and the rods that go up from them.
+        boolean taken = z >= 3 && z < 6 ? y < 5 : z >= 6 && (y < 4 || z == 7 && y < 6);
+        return taken ? Cell.OPEN : Cell.OUTSIDE;
     }
 
     /** How many blocks of fuel stand on each other in a reactor. */
@@ -220,6 +253,7 @@ public enum Shape {
             case REACTOR -> (n + neighbours(full, (s.width - 3) / 2)) * fuel(s);
             case JOINED -> MEMBERS;
             case ENGINE -> ENGINES;
+            case GIANT -> GIANTS;
             default -> CUBE;
         };
     }

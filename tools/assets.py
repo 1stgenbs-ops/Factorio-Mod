@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 import bridges
 import combat
 import enemies as enemies_look
+import giants
 import large_machines
 import late
 import robots
@@ -56,7 +57,7 @@ MACHINES = {
     "reactor_casing": "Shielded Casing", "nuclear_reactor": "Nuclear Reactor Control", "fuel_channel": "Fuel Channel", "control_rod": "Control Rod",
     "heat_pipe": "Heat Pipe", "heat_exchanger": "Heat Exchanger", "concrete_casing": "Concrete Casing",
     "cooling_tower": "Cooling Tower Control", "cooling_fins": "Cooling Fins", "centrifuge": "Centrifuge",
-} | late.MACHINES | robots.MACHINES | large_machines.MACHINES
+} | late.MACHINES | robots.MACHINES | large_machines.MACHINES | giants.MACHINES
 FLOORS = {"concrete": "Concrete", "hazard_concrete": "Hazard Concrete", "refined_concrete": "Refined Concrete", "refined_hazard_concrete": "Refined Hazard Concrete"}
 GROUND = {"ash": "Ash", "ash_rock": "Ash Rock", "rust_soil": "Rust Soil", "rust_rock": "Iron-Stained Rock", "tar": "Tar"}
 # title and what is in it, besides an empty one
@@ -121,7 +122,7 @@ TECHNOLOGIES = {
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
     "faster_labs": ("Faster Labs", ["lab_speed_2"], 1, 1, 400, 30, [], 15, 1),
     "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
-} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES
+} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20, "richer_mines": 0}
 # What stands for a technology that only gives recipes.
@@ -1717,7 +1718,7 @@ def language():
     t |= {f"message.{ID}.direction.{d}": d.replace("_", "-") for d in ("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west")}
     for k, (title, about, *_) in GUIDE.items():
         t |= {f"advancement.{ID}.{k}": title, f"advancement.{ID}.{k}.about": about}
-    t |= combat.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID)
+    t |= combat.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID) | giants.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
     t |= {f"message.{ID}.warning": "Skitters are coming from the %s",
           f"message.{ID}.attack": "Under attack: %s, %s blocks to the %s, at %s, %s, %s", f"message.{ID}.attack.here": "Under attack: %s, right here",
@@ -1968,7 +1969,7 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
-        *combat.MADE, *robots.MADE, *late.MADE, *large_machines.MADE,
+        *combat.MADE, *robots.MADE, *late.MADE, *large_machines.MADE, *giants.MADE,
         *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
         ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
         ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
@@ -2131,7 +2132,7 @@ GUIDE = {
     "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
     "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),
     "nuclear_reactor": ("Handle With Care", "Complete a nuclear reactor", "nuclear_reactor", "blue_science"),
-} | late.GUIDE | robots.GUIDE | large_machines.GUIDE
+} | late.GUIDE | robots.GUIDE | large_machines.GUIDE | giants.GUIDE
 
 
 def guide():
@@ -2165,7 +2166,7 @@ def tags_and_loot():
         path = DATA / f"c/tags/item/{kind}.json"
         values = json.loads(path.read_text())["values"] if path.exists() else []
         write(path, {"values": values + [f"#c:{tag}"]})
-    blocks = [name(m) for m in MACHINES if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS] + [name(b) for b in (*FLOORS, "ash_rock", "rust_rock")]
+    blocks = [name(m) for m in (*MACHINES, *giants.BROUGHT) if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS] + [name(b) for b in (*FLOORS, "ash_rock", "rust_rock")]
     write(DATA / "minecraft/tags/block/mineable/pickaxe.json", {"values": blocks})
     write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest"), name("nest"), name("nest_crust")]})
     write(DATA / "minecraft/tags/block/mineable/shovel.json", {"values": [name("oily_ground"), name("ash"), name("rust_soil"), name("tar")]})
@@ -2318,6 +2319,7 @@ if __name__ == "__main__":
     robots.write_all(sys.modules[__name__])
     late.write_all(sys.modules[__name__])
     large_machines.write_all(sys.modules[__name__])
+    giants.write_all(sys.modules[__name__])
     assembler_recipes()
     bridges.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

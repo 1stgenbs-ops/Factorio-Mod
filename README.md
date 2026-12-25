@@ -6,10 +6,12 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 - `core/` is the factory simulation in plain Java, without Minecraft classes. It keeps running while chunks are unloaded.
 - `mod/` connects it with Minecraft: blocks, screens, drawing, ore generation and blueprints.
 - `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its parts for weapons, enemies and small machines are in `tools/combat.py`,
-  `tools/enemies.py` and `tools/small_machines.py`, those of version 0.9.0 in `tools/late.py`, and those of the 2 x 2 x 2 and 3 x 3 x 3 machines in `tools/large_machines.py`.
+  `tools/enemies.py` and `tools/small_machines.py`, those of version 0.9.0 in `tools/late.py`, those of the 2 x 2 x 2 and 3 x 3 x 3 machines in `tools/large_machines.py`,
+  and those of giant machines and gear wheels in `tools/giants.py`.
 - `bridges/` is a second, optional mod file with closer ties to other mods. Its data comes from `tools/bridges.py`.
 
-Every item places exactly one block. Larger machines, such as the assembly hall, are built out of single blocks.
+Most items place a single block, and many larger machines, such as the assembly hall, are built out of single blocks. Giant machines are a single item that
+puts down all of its blocks at once, and gear wheels reach beyond the block that they stand on.
 
 **Research:** labs turn five kinds of science packs into technologies, which unlock recipes. G opens the tree. It has a search,
 shows how long a technology takes with the labs you have, and can queue a technology together with everything it needs first.
@@ -20,7 +22,7 @@ After red, green and blue come purple packs, made of rails, an electric furnace 
 structures, processing units and flying robot frames. Rails have no other use before there are trains.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all` or `/ferroworks research automation`.
 
-**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 25 steps.
+**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 27 steps.
 
 **Machine windows:** each window says what is wrong when a machine stands still, how much it makes per minute and how much power it uses.
 Assemblers sort their recipes into tabs and have a search. Everything costs the same in an assembler as by hand. Furnaces also take
@@ -112,6 +114,16 @@ An empty blueprint on the control block shows and adds the rest. Single machines
 
 Those that run on electricity use 20% less than the small machines they replace. The input block of a large heat exchanger takes heat where a heat
 pipe meets it, and water everywhere else.
+
+**Giant pumpjack:** 3 blocks wide, 9 long and 7 high, with a walking beam, turning cranks and a rod that goes up and down in the well. It is a single
+item: put it on an oil seep, and it reaches away from you. It needs no casing and no joining, but all of that room. It pumps like 8 pumpjacks with
+a fifth less power, and oil comes out at both sides of the well. It cannot be turned once it stands. Whoever breaks one of its blocks gets all of it back
+as one item. Blueprints and construction robots treat it as one block. It needs its own technology after the large pumpjack.
+
+**Gear wheels:** small ones with 8 teeth, normal ones with 24 and giant ones with 40, which are 5 blocks across, and axles. Hold a wheel against the side of
+another one, and it goes where their teeth meet. Wheels on one axle turn together, and wheels that meet turn at the speed that their teeth ask for.
+They turn when an end of an axle touches a running machine, or with a redstone signal. R changes the direction of the axle. A ring of wheels
+that would have to turn both ways is jammed. For now they are only there for the looks: they carry no power and machines do not need them.
 
 **Assembly hall:** 3 x 3 x 3 blocks with a control block in the middle of the front, 17 assemblers inside and corners of alloy
 frames. Two of the corners are an input block and an output block. They move nothing themselves: inserters, hoppers and pipes

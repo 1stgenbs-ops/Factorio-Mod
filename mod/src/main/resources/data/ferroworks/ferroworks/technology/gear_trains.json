@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:gear_wheel",
+  "requires": [
+    "ferroworks:automation"
+  ],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 20,
+  "seconds": 10,
+  "unlocks": [
+    "ferroworks:gear_wheel",
+    "ferroworks:axle",
+    "ferroworks:small_gear_wheel",
+    "ferroworks:giant_gear_wheel"
+  ]
+}

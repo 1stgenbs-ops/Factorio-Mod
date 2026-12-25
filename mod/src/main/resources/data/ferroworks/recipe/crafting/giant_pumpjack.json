@@ -1,0 +1,37 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 20,
+  "ingredients": [
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 50
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 40
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:concrete",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:giant_pumpjack",
+      "count": 1
+    }
+  ]
+}

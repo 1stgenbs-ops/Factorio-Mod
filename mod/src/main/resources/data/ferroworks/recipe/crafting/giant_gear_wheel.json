@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "tag": "c:rods/iron",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:giant_gear_wheel",
+      "count": 1
+    }
+  ]
+}

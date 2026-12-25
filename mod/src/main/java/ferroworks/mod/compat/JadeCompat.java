@@ -69,7 +69,7 @@ public final class JadeCompat implements IWailaPlugin {
             long pos = at.getPosition().asLong();
             Block block = at.getBlock();
             if (block instanceof MachineBlock) {
-                Node n = f.at(pos);
+                Node n = f.whole(f.at(pos));
                 if (n != null) at.writeData(codec, Readout.lines(level, n));
             } else {
                 Stack s = f.deposits.at(pos);

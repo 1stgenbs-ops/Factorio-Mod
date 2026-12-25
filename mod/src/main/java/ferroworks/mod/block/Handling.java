@@ -12,6 +12,7 @@ import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Gears;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import net.minecraft.advancements.CriteriaTriggers;
@@ -56,8 +57,9 @@ public final class Handling {
     public static void act(ServerPlayer p, BlockPos pos, Deed deed) {
         ServerLevel level = p.serverLevel();
         if (!may(level, p, pos)) return;
-        Node n = FactoryLevel.get(level).factory.at(pos.asLong());
-        if (n == null || !(level.getBlockState(pos).getBlock() instanceof MachineBlock block)) return;
+        Factory f = FactoryLevel.get(level).factory;
+        Node n = f.whole(f.at(pos.asLong()));
+        if (n == null || !(level.getBlockState(BlockPos.of(n.pos)).getBlock() instanceof MachineBlock block)) return;
         switch (deed) {
             case TURN, TURN_BACK -> turn(level, p, n, block, deed == Deed.TURN_BACK);
             case COPY -> copy(level, p, n);
@@ -69,7 +71,7 @@ public final class Handling {
 
     /** A complete larger machine would fall apart if its control block turned away. */
     private static boolean isFixed(Node n) {
-        return n instanceof Big b && b.body() != null && b.body().complete() || n instanceof Crafter c && c.proto.isHall() && !c.machines().isEmpty();
+        return n instanceof Big b && b.body() != null && (b.body().complete() || b.body().shape.isWhole()) || n instanceof Crafter c && c.proto.isHall() && !c.machines().isEmpty();
     }
 
     private static void turn(ServerLevel level, Player p, Node n, MachineBlock block, boolean back) {
@@ -92,6 +94,14 @@ public final class Handling {
 
     private static void turn(ServerLevel level, BlockPos pos, boolean round, boolean back) {
         BlockState s = level.getBlockState(pos);
+        if (s.hasProperty(MachineBlock.UPRIGHT)) {
+            // From one of the three axes to the next.
+            Direction.Axis[] all = Direction.Axis.values();
+            Direction.Axis next = all[(MachineBlock.direction(MachineBlock.dir(s)).getAxis().ordinal() + (back ? 2 : 1)) % 3];
+            if (Gears.clash(level, ((MachineBlock) s.getBlock()).proto, pos, next)) return;
+            level.setBlockAndUpdate(pos, MachineBlock.along(s, next));
+            return;
+        }
         Direction d = s.getValue(MachineBlock.FACING);
         s = s.setValue(MachineBlock.FACING, round ? d.getOpposite() : back ? d.getCounterClockWise() : d.getClockWise());
         // What was the entrance is the exit now.

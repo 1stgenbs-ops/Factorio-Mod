@@ -8,6 +8,7 @@ import ferroworks.core.belt.Belts;
 import ferroworks.core.belt.Lane;
 import ferroworks.core.belt.Line;
 import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.gear.Gear;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
@@ -106,6 +107,7 @@ final class FactoryRenderer {
         RenderType type = RenderType.cutout();
         out = buffers.getBuffer(type);
         Factory f = ClientFactory.INSTANCE.factory();
+        f.trains();
         Frustum view = e.getFrustum();
         items = 0;
         for (Line line : f.belts.lines()) belt(line, view);
@@ -115,6 +117,7 @@ final class FactoryRenderer {
         for (BeltNode b : ClientFactory.INSTANCE.splitters) if (visible(b.pos, 1.5, ARM_RANGE, view)) splitter(b, in, away);
         for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal, armour);
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
+        for (Gear g : ClientFactory.INSTANCE.gears) if (visible(g.pos, 1 + g.teeth() / 8.0, WIRE_RANGE, view)) GearRenderer.draw(this, g);
         BigRenderer.render(this, view);
         RobotRenderer.render(this, view);
         Collection<PowerNet> nets = f.nets();

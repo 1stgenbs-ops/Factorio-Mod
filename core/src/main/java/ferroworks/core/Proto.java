@@ -5,7 +5,8 @@ import ferroworks.core.robot.LogisticChest;
 import java.util.List;
 
 /**
- * The fixed numbers of one machine type. Every machine is exactly one block. Which fields matter depends on the kind.
+ * The fixed numbers of one machine type. A machine is one block, except for those that consist of many, see
+ * {@link Shape}. Which fields matter depends on the kind.
  *
  * @param watts     power use, or power output for generators
  * @param drain     power use while idle
@@ -46,7 +47,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
         CASING, GLASS, INNER, TURBINE, VAT,
         REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
-        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT
+        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT,
+        /** Wheels with teeth, and axles. They are there to be looked at. */
+        GEAR
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -189,6 +192,23 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** Something that belongs inside of a big machine. */
     public static Proto inner(String name, Shape.Cell cell) {
         return new Proto(name, Kind.INNER, 0, 0, false, 0, 0, 0, cell.name(), 0);
+    }
+
+    /** @param teeth of the wheel, always a multiple of eight so that wheels meet at whole blocks. 0 for an axle */
+    public static Proto gear(String name, int teeth) {
+        return new Proto(name, Kind.GEAR, 0, 0, false, 0, 0, teeth, "", 0);
+    }
+
+    private static final String BROUGHT = "brought";
+
+    /** An output block that comes together with its machine, see {@link Shape#isWhole}. */
+    public static Proto outlet(String name) {
+        return new Proto(name, Kind.PORT, 0, 0, false, 0, 0, 1, BROUGHT, 0);
+    }
+
+    /** True for a block that comes together with a control block. There is no item for it. */
+    public boolean isBrought() {
+        return category.equals(BROUGHT) || kind == Kind.INNER && (category.equals(Shape.Cell.SKID.name()) || category.equals(Shape.Cell.MAST.name()));
     }
 
     /** @param watts that one of the turbines it replaces can make */

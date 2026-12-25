@@ -21,6 +21,7 @@ import ferroworks.core.node.Port;
 import ferroworks.core.robot.LogisticChest;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
+import ferroworks.mod.Giants;
 import ferroworks.mod.block.MachineBlock;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -227,7 +228,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             BlockStateProperties.FACING_HOPPER, BlockStateProperties.AXIS, BlockStateProperties.HORIZONTAL_AXIS, BlockStateProperties.HALF,
             BlockStateProperties.SLAB_TYPE, BlockStateProperties.STAIRS_SHAPE, BlockStateProperties.ATTACH_FACE,
             BlockStateProperties.ROTATION_16, BlockStateProperties.MODE_COMPARATOR, BlockStateProperties.DELAY,
-            BlockStateProperties.INVERTED, MachineBlock.EXIT);
+            BlockStateProperties.INVERTED, MachineBlock.EXIT, MachineBlock.UPRIGHT);
 
     /** The state to build in a copy, or null for what cannot be copied, such as air, fluids, doors and beds. */
     public static BlockState asBuilt(BlockState s) {
@@ -331,7 +332,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case REACTOR, VESSEL -> 2;
             // One for items or heat, and one for a fluid.
             case MIXER, BOILER, EXCHANGER -> 2;
-            case BANK, MINE, WELL -> 0;
+            case BANK, MINE, WELL, GIANT -> 0;
             default -> 1;
         };
         int out = switch (body.shape) {
@@ -554,7 +555,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     /** True when a click with an empty blueprint should add the missing blocks around this control block. */
     public static boolean needsPlan(BlockGetter level, BlockPos pos) {
         BlockState s = level.getBlockState(pos);
-        if (!(s.getBlock() instanceof MachineBlock m) || !m.proto.isControl()) return false;
+        if (!(s.getBlock() instanceof MachineBlock m) || !m.proto.isControl() || Giants.is(m.proto)) return false;
         Blueprint b = plan(level, pos);
         BlockPos origin = b.origin(planTarget(level, pos));
         for (Entry e : b.blocks) if (!built(level.getBlockState(origin.offset(e.offset)), e.state)) return true;

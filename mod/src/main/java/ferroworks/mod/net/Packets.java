@@ -382,7 +382,7 @@ public final class Packets {
         public record Info(String proto, long id, long pos, Dir dir, boolean exit, int held, int phase) {}
 
         public static final Type<Nodes> TYPE = new Type<>(Ferroworks.id("nodes"));
-        static final StreamCodec<RegistryFriendlyByteBuf, Nodes> CODEC = StreamCodec.of((b, p) -> {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Nodes> CODEC = StreamCodec.of((b, p) -> {
             b.writeVarInt(p.added.size());
             for (Info i : p.added) {
                 b.writeUtf(i.proto);
@@ -399,7 +399,7 @@ public final class Packets {
                 String proto = b.readUtf();
                 long id = b.readVarLong(), pos = b.readLong();
                 int flags = b.readByte();
-                added.add(new Info(proto, id, pos, Dir.ALL[flags & 3], (flags & 8) != 0, b.readVarInt(), b.readVarInt()));
+                added.add(new Info(proto, id, pos, Dir.ALL[flags & 7], (flags & 8) != 0, b.readVarInt(), b.readVarInt()));
             }
             return new Nodes(added, b.readLongArray());
         });

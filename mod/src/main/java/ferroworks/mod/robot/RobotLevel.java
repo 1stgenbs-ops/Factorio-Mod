@@ -14,6 +14,7 @@ import ferroworks.core.robot.Robot;
 import ferroworks.core.robot.Site;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Giants;
 import ferroworks.mod.Guide;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.blueprint.Blueprint;
@@ -181,7 +182,9 @@ public final class RobotLevel implements Site, Fleet.Listener {
     }
 
     /** False when nothing here can be taken away. */
-    public boolean remove(BlockPos pos, Player by) {
+    public boolean remove(BlockPos any, Player by) {
+        Node n = factory.whole(factory.at(any.asLong()));
+        BlockPos pos = n == null ? any : BlockPos.of(n.pos);
         BlockState s = level.getBlockState(pos);
         if (!removable(pos, s)) return false;
         Order old = fleet.order(pos.asLong());
@@ -280,7 +283,8 @@ public final class RobotLevel implements Site, Fleet.Listener {
         if (p == null || level.isOutsideBuildHeight(pos)) return Result.POINTLESS;
         return switch (o.kind) {
             case BUILD -> Blueprint.built(there, p.state) ? Result.POINTLESS
-                    : there.canBeReplaced() && p.state.canSurvive(level, pos) && level.isUnobstructed(p.state, pos, CollisionContext.empty()) ? Result.DONE : Result.LATER;
+                    : there.canBeReplaced() && p.state.canSurvive(level, pos) && level.isUnobstructed(p.state, pos, CollisionContext.empty())
+                            && Giants.fits(level, p.state, pos, null) ? Result.DONE : Result.LATER;
             case REMOVE -> removable(pos, there) && id(there.getBlock().asItem()) == o.item ? Result.DONE : Result.POINTLESS;
             case UPGRADE -> p.state.getBlock() instanceof MachineBlock to && factory.at(o.pos) != null && to.proto.replaces(factory.at(o.pos).proto) ? Result.DONE : Result.POINTLESS;
             case FILL -> {

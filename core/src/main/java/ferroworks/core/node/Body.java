@@ -87,8 +87,14 @@ public final class Body {
     /** The place in the world of a cell, see {@link Shape}. Joined blocks have no front, so they are counted along the axes. */
     public long at(int x, int y, int z) {
         if (shape == Shape.JOINED) return Pos.add(control.pos, cx + x, cy + y, cz + z);
+        return at(control.pos, control.dir, size, x, y, z);
+    }
+
+    /** The same for a machine of this size that nobody has built yet. */
+    public static long at(long control, Dir front, Shape.Size size, int x, int y, int z) {
         int across = x - size.width() / 2;
-        return Pos.add(control.pos, right.dx * across - control.dir.dx * z, y, right.dz * across - control.dir.dz * z);
+        Dir right = front.right();
+        return Pos.add(control, right.dx * across - front.dx * z, y, right.dz * across - front.dz * z);
     }
 
     /** Which of the eight places the control block has among joined blocks, as three bits. */
@@ -177,6 +183,22 @@ public final class Body {
 
     private static boolean meet(int a, int b, int c, int d) {
         return Math.min(a, b) <= Math.max(c, d) && Math.min(c, d) <= Math.max(a, b);
+    }
+
+    /** Whether the block in this place came together with the control block, see {@link Shape#isWhole}. */
+    public boolean brought(long pos) {
+        return shape.isWhole() && covers(pos) && shape.brings(cell(pos));
+    }
+
+    /** All places of such blocks. */
+    public List<Long> brought() {
+        List<Long> all = new ArrayList<>();
+        for (int y = 0; y < size.height(); y++) {
+            for (int z = 0; z < size.depth(); z++) {
+                for (int x = 0; x < size.width(); x++) if (shape.brings(shape.cell(size, x, y, z))) all.add(at(x, y, z));
+            }
+        }
+        return all;
     }
 
     // ---- What it is like ----

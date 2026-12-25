@@ -12,6 +12,8 @@ import ferroworks.core.fluid.Mover;
 import ferroworks.core.fluid.Pump;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Reactor;
+import ferroworks.core.gear.Gear;
+import ferroworks.core.gear.Train;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
@@ -145,6 +147,9 @@ public final class Factory {
     private final List<Coupler> couplers = new ArrayList<>();
     private final List<Solar> solars = new ArrayList<>();
     private final List<Beacon> beacons = new ArrayList<>();
+    private final List<Gear> gears = new ArrayList<>();
+    /** Null after gears have changed. */
+    private List<Train> trains;
     /** The machines that get something from beacons. */
     private Collection<Machine> shared = List.of();
     private final List<Body> bodies = new ArrayList<>();
@@ -214,6 +219,12 @@ public final class Factory {
     public List<Beacon> beacons() {
         flush();
         return Collections.unmodifiableList(beacons);
+    }
+
+    /** Everything that turns together. Nothing in the factory depends on it, so only those who show it ask. */
+    public List<Train> trains() {
+        if (trains == null) trains = Train.of(gears);
+        return Collections.unmodifiableList(trains);
     }
 
     public List<Solar> solars() {
@@ -291,6 +302,7 @@ public final class Factory {
             case BATTERY -> new Battery(id, p, pos, dir);
             case BEACON -> new Beacon(this, id, p, pos, dir);
             case ROBOPORT -> new Roboport(this, id, p, pos, dir);
+            case GEAR -> new Gear(id, p, pos, dir);
         };
     }
 
@@ -315,6 +327,10 @@ public final class Factory {
             case Coupler c -> couplers.add(c);
             case Solar s -> solars.add(s);
             case Beacon b -> beacons.add(b);
+            case Gear g -> {
+                gears.add(g);
+                trains = null;
+            }
             case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack || f instanceof Exchanger || f instanceof Mover -> fluidTickers.add(f);
             case Vat v -> fluidTickers.add(v);
             case Reactor r -> fluidTickers.add(r);
@@ -338,7 +354,7 @@ public final class Factory {
 
     /** True for what changes the electric networks when it comes or goes. */
     private static boolean matters(Node n) {
-        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port || n instanceof Part);
+        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port || n instanceof Part || n instanceof Gear);
     }
 
     private void loosenBodies(long pos) {
@@ -415,6 +431,19 @@ public final class Factory {
         return !c.machines().isEmpty();
     }
 
+    /** The control block for each block that came together with it, and every other machine itself. */
+    public Node whole(Node n) {
+        if (n == null || !n.proto.isBrought()) return n;
+        Body b = wholeAt(n.pos);
+        return b == null ? n : b.control;
+    }
+
+    /** The machine that is a single item and has a block in this place, or null. */
+    public Body wholeAt(long pos) {
+        for (Body b : bodies) if (b.control.pos == pos ? b.shape.isWhole() : b.brought(pos)) return b;
+        return null;
+    }
+
     /** Says that the blocks around this control block belong together as soon as all of them are there, as in a copy. */
     public void expect(Node control) {
         if (control instanceof Big b && b.body() != null) {
@@ -476,6 +505,10 @@ public final class Factory {
             case Coupler c -> couplers.remove(c);
             case Solar s -> solars.remove(s);
             case Beacon b -> beacons.remove(b);
+            case Gear g -> {
+                gears.remove(g);
+                trains = null;
+            }
             case FluidNode f -> fluidTickers.remove(f);
             case Vat v -> fluidTickers.remove(v);
             case Reactor r -> fluidTickers.remove(r);

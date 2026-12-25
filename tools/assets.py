@@ -535,6 +535,35 @@ def hull(name, plate, frame, corner, glass=False):
     item_model(name, name)
 
 
+def hull_trim():
+    """The frame of a hull alone and in white, so that the game can paint it over the frame of a wall in the colour of the machine."""
+    for picture, sides in enumerate(("ltrb", "tb", "lr", "")):
+        img = Image.new("RGBA", (16, 16))
+        d = ImageDraw.Draw(img)
+        for i, c in enumerate(((238, 238, 238), (214, 214, 214))):
+            j = 15 - i
+            if "l" in sides:
+                d.line([(i, 0), (i, 15)], shade(c, 1.06) + (255,))
+            if "r" in sides:
+                d.line([(j, 0), (j, 15)], shade(c, 0.86) + (255,))
+        for i, c in enumerate(((238, 238, 238), (214, 214, 214))):
+            j = 15 - i
+            a, b = (i, j) if sides == "ltrb" else (0, 15)
+            if "t" in sides:
+                d.line([(a, i), (b, i)], shade(c, 1.07) + (255,))
+            if "b" in sides:
+                d.line([(a, j), (b, j)], shade(c, 0.76) + (255,))
+        for x in range(16):
+            for y in range(16):
+                near = max(min(x, 15 - x), min(y, 15 - y))
+                if picture == 3 and near < 2:
+                    img.putpixel((x, y), ((238, 214)[near],) * 3 + (255,))
+                elif picture == 0 and x in (1, 14) and y in (1, 14):
+                    # The rivets of the wall stay.
+                    img.putpixel((x, y), (0, 0, 0, 0))
+        save(img, "block/hull_trim" + (f"_{picture}" if picture else ""))
+
+
 def control_front(wall, color):
     """The plain picture of a wall with a dark screen in it."""
     img = Image.open(ASSETS / f"textures/block/{wall}.png").convert("RGBA")
@@ -572,6 +601,7 @@ def big_machines():
     for x, y, n in ((3, 9, 4), (4, 10, 3), (10, 4, 2)):
         for i in range(n):
             pane.putpixel((x + i, y - i), (232, 246, 252, 110))
+    hull_trim()
     hull("machine_glass", pane, (trim, shade(steel, 0.7)), (74, 80, 90), glass=True)
 
     def flame(img, d, lit):

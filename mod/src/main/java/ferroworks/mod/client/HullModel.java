@@ -1,6 +1,7 @@
 package ferroworks.mod.client;
 
 import ferroworks.core.Proto.Kind;
+import ferroworks.core.Shape;
 import ferroworks.core.node.Body;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
@@ -29,13 +30,15 @@ import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
 /**
  * Casing and glass of a complete machine flow together into one hull. Each side of a block is drawn in quarters, and
- * each quarter shows an edge only where the hull or its material ends. Rotors, stirrers and other parts that move are not drawn here.
+ * each quarter shows an edge only where the hull or its material ends. Cubes have edges in a colour of their own. Rotors, stirrers and other parts that move are not drawn here.
  */
 final class HullModel extends BakedModelWrapper<BakedModel> {
     /** For each side and quarter one of the pictures: 0 with both edges, 1 and 2 with one, 3 with a corner only, 4 with none. */
@@ -44,31 +47,58 @@ final class HullModel extends BakedModelWrapper<BakedModel> {
     private static final Set<String> TURNS = Set.of("turbine_shaft", "turbine_blade", "stirrer", "centrifuge_rotor", "drill_head", "research_lens", "pump_plunger",
             "crankshaft");
 
+    /** The shape of the machine when it has a colour of its own. */
+    private static final ModelProperty<Shape> PAINT = new ModelProperty<>();
+
     /** By side, picture and quarter. The last quarter is the whole side. Null for parts of a rotor. */
     private final BakedQuad[][][] quads;
+    /** The frame once more, in the colour of the machine. Empty for glass. */
+    private final Map<Shape, BakedQuad[][][]> trims;
 
-    private HullModel(BakedModel plain, BakedQuad[][][] quads) {
+    private HullModel(BakedModel plain, BakedQuad[][][] quads, Map<Shape, BakedQuad[][][]> trims) {
         super(plain);
         this.quads = quads;
+        this.trims = trims;
     }
 
     static void wrap(ModelEvent.ModifyBakingResult e) {
+        Map<Shape, BakedQuad[][][]> painted = new EnumMap<>(Shape.class);
+        BakedQuad[][][] trim = bake("hull_trim", PLAIN, e.getTextureGetter());
+        BigLook.PAINT.forEach((shape, color) -> painted.put(shape, paint(trim, color)));
         Content.MACHINES.forEach((name, block) -> {
             Kind kind = ((MachineBlock) block.get()).proto.kind();
             boolean hull = kind == Kind.CASING || kind == Kind.GLASS;
             if (!hull && !TURNS.contains(name)) return;
-            BakedQuad[][][] quads = hull ? bake(name, e.getTextureGetter()) : null;
+            BakedQuad[][][] quads = hull ? bake(name, PICTURES, e.getTextureGetter()) : null;
             for (BlockState s : block.get().getStateDefinition().getPossibleStates()) {
                 ModelResourceLocation at = BlockModelShaper.stateToModelLocation(s);
-                e.getModels().computeIfPresent(at, (k, plain) -> new HullModel(plain, quads));
+                e.getModels().computeIfPresent(at, (k, plain) -> new HullModel(plain, quads, kind == Kind.CASING ? painted : Map.of()));
             }
         });
     }
 
-    private static BakedQuad[][][] bake(String name, Function<Material, TextureAtlasSprite> textures) {
+    /** The same surfaces in another colour. */
+    private static BakedQuad[][][] paint(BakedQuad[][][] plain, int color) {
+        // Each corner of a surface is eight numbers long, and the fourth one is its colour with red and blue swapped.
+        int swapped = 0xFF000000 | (color & 0xFF) << 16 | color & 0xFF00 | color >> 16 & 0xFF;
+        BakedQuad[][][] quads = new BakedQuad[6][plain[0].length][5];
+        for (int side = 0; side < 6; side++) {
+            for (int picture = 0; picture < quads[side].length; picture++) {
+                for (int quarter = 0; quarter < 5; quarter++) {
+                    BakedQuad q = plain[side][picture][quarter];
+                    int[] data = q.getVertices().clone();
+                    for (int i = 3; i < data.length; i += data.length / 4) data[i] = swapped;
+                    quads[side][picture][quarter] = new BakedQuad(data, q.getTintIndex(), q.getDirection(), q.getSprite(), q.isShade(), q.hasAmbientOcclusion());
+                }
+            }
+        }
+        return quads;
+    }
+
+    private static BakedQuad[][][] bake(String name, int pictures, Function<Material, TextureAtlasSprite> textures) {
         FaceBakery bakery = new FaceBakery();
-        BakedQuad[][][] quads = new BakedQuad[6][PICTURES][5];
-        for (int picture = 0; picture < PICTURES; picture++) {
+        BakedQuad[][][] quads = new BakedQuad[6][pictures][5];
+        for (int picture = 0; picture < pictures; picture++) {
             TextureAtlasSprite s = textures.apply(new Material(InventoryMenu.BLOCK_ATLAS, Ferroworks.id("block/" + name + (picture == 0 ? "" : "_" + picture))));
             for (Direction side : Direction.values()) {
                 for (int quarter = 0; quarter < 5; quarter++) {
@@ -130,7 +160,7 @@ final class HullModel extends BakedModelWrapper<BakedModel> {
                 }
             }
         }
-        return data.derive().with(LOOK, look).build();
+        return data.derive().with(LOOK, look).with(PAINT, body.shape).build();
     }
 
     private static boolean same(BlockAndTintGetter level, Body body, BlockState state, BlockPos at) {
@@ -144,9 +174,15 @@ final class HullModel extends BakedModelWrapper<BakedModel> {
         if (quads == null || side == null) return List.of();
         BakedQuad[][] of = quads[side.ordinal()];
         int i = side.ordinal() * 4;
-        if (look[i] == look[i + 1] && look[i] == look[i + 2] && look[i] == look[i + 3]) return List.of(of[look[i]][4]);
-        List<BakedQuad> list = new ArrayList<>(4);
+        BakedQuad[][][] painted = trims.get(data.get(PAINT));
+        BakedQuad[][] trim = painted == null ? null : painted[side.ordinal()];
+        // The colour lies right on the wall, so it has to consist of the same pieces.
+        if (look[i] == look[i + 1] && look[i] == look[i + 2] && look[i] == look[i + 3]) {
+            return trim == null || look[i] == PLAIN ? List.of(of[look[i]][4]) : List.of(of[look[i]][4], trim[look[i]][4]);
+        }
+        List<BakedQuad> list = new ArrayList<>(8);
         for (int quarter = 0; quarter < 4; quarter++) list.add(of[look[i + quarter]][quarter]);
+        for (int quarter = 0; trim != null && quarter < 4; quarter++) if (look[i + quarter] != PLAIN) list.add(trim[look[i + quarter]][quarter]);
         return list;
     }
 }

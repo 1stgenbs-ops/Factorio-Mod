@@ -308,7 +308,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
                 int now = menu.data.get(NodeMenu.CURRENT);
                 String key = now > 0 ? "power.charges" : now < 0 ? "power.gives" : "power.rests";
                 lines.add(Component.translatable("message.ferroworks." + key, power(watts * Math.abs(now) / 1000), power(watts)));
-            } else if (shape != Shape.TANK && list == null) lines.add(Component.translatable("message.ferroworks.power.uses", power(menu.number(NodeMenu.USES) * 100L)));
+            } else if (shape == Shape.BOILER || shape == Shape.STUDY) lines.add(Component.translatable("message.ferroworks.power.uses", power(menu.number(NodeMenu.USES) * 100L)));
             // Those with recipes show it at the top.
             if (list == null) lines.add(menu.status().copy().withColor(color(menu.reason()) & 0xFFFFFF));
         }
@@ -409,7 +409,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         }
         int room = imageWidth - 6 - menu.sideX;
         if (makes) g.drawString(font, rate(room), menu.sideX, 19, INK, false);
-        if (menu.number(NodeMenu.USES) > 0) g.drawString(font, uses(), menu.sideX, 29, FAINT, false);
+        if (menu.number(NodeMenu.USES) > 0) {
+            Component uses = uses();
+            g.drawString(font, font.width(uses) <= room ? uses : Component.literal(power(menu.number(NodeMenu.USES) * 100L)), menu.sideX, 29, FAINT, false);
+        }
         MachineRecipe r = menu.recipe();
         if (r == null) return;
         int n = Math.min(menu.layout.in(), r.ingredients().size());

@@ -54,6 +54,8 @@ final class BigRenderer {
 
     private static boolean seen(BigLook l, Frustum view) {
         AABB box = Bodies.box(l.body);
+        // Some have parts on the roof.
+        if (BigLook.PAINT.containsKey(l.body.shape)) box = box.inflate(0.5, 0, 0.5).expandTowards(0, 2, 0);
         return box.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) <= RANGE * RANGE && view.isVisible(box);
     }
 
@@ -153,6 +155,8 @@ final class BigRenderer {
             case ENGINE -> crankshaft(look.angle(r.rest));
             case JOINED -> {}
         }
+        if (BigLook.PAINT.containsKey(body.shape)) outside(look.power(r.rest), look.angle(r.rest));
+        r.tint = 0xFFFFFF;
         float t = (ClientFactory.INSTANCE.ticks - look.since - r.rest) / BigLook.SWEEP;
         if (t > 1 || t < 0) return;
         r.tint = SWEEP;
@@ -390,26 +394,29 @@ final class BigRenderer {
 
     /** A round piece with an upright axis in the middle of the cube. It may be narrower at one end, and it is closed at both. */
     private void turned(float ya, float ra, float yb, float rb, float angle, TextureAtlasSprite s, int light) {
-        int sides = 8;
-        float m = 1.5F;
+        turned(1.5F, 1.5F, ya, ra, yb, rb, angle, s, light);
+    }
+
+    private void turned(float mx, float mz, float ya, float ra, float yb, float rb, float angle, TextureAtlasSprite s, int light) {
+        int sides = 8, floor = Mth.floor(ya);
         for (int i = 0; i < sides; i++) {
             float a = (angle + (float) i / sides) * Mth.TWO_PI, b = (angle + (float) (i + 1) / sides) * Mth.TWO_PI;
             float ca = Mth.cos(a), sa = Mth.sin(a), cb = Mth.cos(b), sb = Mth.sin(b), shade = 0.74F + 0.2F * Mth.sin((a + b) / 2);
             // Each side shows a part of the picture, so that one can see it turn.
-            float ua = s.getU((float) (i % 4) / 4), ub = s.getU((float) (i % 4 + 1) / 4), va = s.getV(Math.min(1, 2 - ya)), vb = s.getV(Math.max(0, 2 - yb));
-            vertex(m + cb * ra, ya, m + sb * ra, ub, va, light, shade);
-            vertex(m + ca * ra, ya, m + sa * ra, ua, va, light, shade);
-            vertex(m + ca * rb, yb, m + sa * rb, ua, vb, light, shade);
-            vertex(m + cb * rb, yb, m + sb * rb, ub, vb, light, shade);
+            float ua = s.getU((float) (i % 4) / 4), ub = s.getU((float) (i % 4 + 1) / 4), va = s.getV(1 - ya + floor), vb = s.getV(Math.max(0, 1 - yb + floor));
+            vertex(mx + cb * ra, ya, mz + sb * ra, ub, va, light, shade);
+            vertex(mx + ca * ra, ya, mz + sa * ra, ua, va, light, shade);
+            vertex(mx + ca * rb, yb, mz + sa * rb, ua, vb, light, shade);
+            vertex(mx + cb * rb, yb, mz + sb * rb, ub, vb, light, shade);
             for (int end = 0; end < 2; end++) {
                 float y = end == 0 ? ya : yb, radius = end == 0 ? ra : rb;
                 if (radius < 0.05F) continue;
                 float cp = end == 0 ? ca : cb, sp = end == 0 ? sa : sb, cq = end == 0 ? cb : ca, sq = end == 0 ? sb : sa;
                 float up = end == 0 ? 0.55F : 1;
-                vertex(m, y, m, s.getU(0.5F), s.getV(0.5F), light, up);
-                vertex(m + cp * radius, y, m + sp * radius, s.getU0(), s.getV0(), light, up);
-                vertex(m + cq * radius, y, m + sq * radius, s.getU1(), s.getV0(), light, up);
-                vertex(m, y, m, s.getU(0.5F), s.getV(0.5F), light, up);
+                vertex(mx, y, mz, s.getU(0.5F), s.getV(0.5F), light, up);
+                vertex(mx + cp * radius, y, mz + sp * radius, s.getU0(), s.getV0(), light, up);
+                vertex(mx + cq * radius, y, mz + sq * radius, s.getU1(), s.getV0(), light, up);
+                vertex(mx, y, mz, s.getU(0.5F), s.getV(0.5F), light, up);
             }
         }
     }
@@ -500,9 +507,8 @@ final class BigRenderer {
         turned(1, 0.36F, 1.42F, 0.36F, 0, metal, light);
         turned(1.52F + up, 0.24F, 1.62F + up, 0.24F, 0, metal, light);
         beam(1.5F, 1.3F, 1.5F, 1.5F, 2, 1.5F, 0.06F, arm, light);
-        long roof = body.at(1, 3, 1);
-        if (!r.level.getBlockState(BlockPos.of(roof)).isAir() || !r.level.getBlockState(BlockPos.of(body.at(1, 3, 2))).isAir()) return;
-        light = r.light(roof);
+        if (!look.free(1, 3, 1) || !look.free(1, 3, 2)) return;
+        light = r.light(body.at(1, 3, 1));
         float y = 3.85F, lift = 0.24F * nod;
         for (int side = -1; side <= 1; side += 2) {
             beam(1.5F + side * 0.4F, 3, 2, 1.5F + side * 0.1F, y, 2.2F, 0.05F, arm, light);
@@ -512,6 +518,140 @@ final class BigRenderer {
         beam(1.5F, y + lift + 0.16F, 1.5F, 1.5F, y + lift - 0.22F, 1.5F, 0.12F, metal, light);
         beam(1.5F, y - lift - 0.14F, 2.8F, 1.5F, y - lift + 0.14F, 2.8F, 0.15F, arm, light);
         beam(1.5F, y + lift - 0.2F, 1.5F, 1.5F, 3, 1.5F, 0.03F, arm, light);
+    }
+
+    /** What stands on the roof of a cube, as long as nothing is in the way. Pipes may still come out of the middle of the roof. */
+    private void outside(float power, float angle) {
+        int paint = BigLook.PAINT.get(body.shape);
+        TextureAtlasSprite arm = FactoryRenderer.atlas("block/arm"), dark = FactoryRenderer.atlas("block/turbine_shaft"), glow = FactoryRenderer.atlas("block/glow");
+        int light = r.light(body.at(1, 3, 2));
+        boolean left = look.free(0, 3, 2), right = look.free(2, 3, 2), back = left && right && look.free(1, 3, 2);
+        switch (body.shape) {
+            case BOILER -> {
+                if (!left || !look.free(0, 4, 2)) return;
+                r.tint = 0xFFFFFF;
+                turned(0.5F, 2.5F, 3, 0.36F, 3.16F, 0.3F, 0, arm, light);
+                turned(0.5F, 2.5F, 3.16F, 0.23F, 4, 0.23F, 0, dark, light);
+                turned(0.5F, 2.5F, 4, 0.23F, 3 + BigLook.CHIMNEY - 0.14F, 0.23F, 0, dark, light);
+                r.tint = paint;
+                turned(0.5F, 2.5F, 3.62F, 0.27F, 3.74F, 0.27F, 0, arm, light);
+                turned(0.5F, 2.5F, 3 + BigLook.CHIMNEY - 0.14F, 0.29F, 3 + BigLook.CHIMNEY, 0.29F, 0, arm, light);
+            }
+            case OVEN -> {
+                // Where the current comes in.
+                if (!back) return;
+                TextureAtlasSprite plate = FactoryRenderer.atlas("block/insulator");
+                for (int i = 0; i < 3; i++) {
+                    float x = 0.6F + 0.9F * i;
+                    r.tint = 0xFFFFFF;
+                    beam(x, 3, 2.55F, x, 3.72F, 2.55F, 0.06F, arm, light);
+                    for (int k = 0; k < 3; k++) turned(x, 2.55F, 3.1F + 0.17F * k, 0.2F, 3.2F + 0.17F * k, 0.14F, 0, plate, light);
+                    r.tint = mix(power, 0x6A4A34, HOT);
+                    beam(x, 3.72F, 2.55F, x, 3.84F, 2.55F, 0.075F, glow, Math.max(light, light(power)));
+                }
+                r.tint = 0x3A3E46;
+                beam(0.6F, 3.78F, 2.55F, 2.4F, 3.78F, 2.55F, 0.029F, arm, light);
+            }
+            case MIXER -> {
+                if (!back) return;
+                for (int i = 0; i < 2; i++) {
+                    float x = i == 0 ? 0.55F : 2.45F, top = i == 0 ? 3.95F : 3.7F;
+                    r.tint = paint;
+                    turned(x, 2.45F, 3, 0.36F, top - 0.12F, 0.36F, 0, arm, light);
+                    turned(x, 2.45F, top - 0.12F, 0.36F, top, 0.2F, 0, arm, light);
+                    r.tint = 0xFFFFFF;
+                    turned(x, 2.45F, 3.3F, 0.385F, 3.37F, 0.385F, 0, arm, light);
+                }
+                beam(0.9F, 3.3F, 2.55F, 2.1F, 3.3F, 2.55F, 0.07F, arm, light);
+                beam(1.5F, 3, 2.55F, 1.5F, 3.36F, 2.55F, 0.09F, arm, light);
+            }
+            case STUDY -> {
+                // A dish that looks around.
+                if (!right || !look.free(2, 4, 2)) return;
+                float a = angle * Mth.TWO_PI, c = Mth.cos(a), s = Mth.sin(a), x = 2.45F, z = 2.45F, y = 3.95F;
+                r.tint = 0xFFFFFF;
+                turned(x, z, 3, 0.2F, 3.1F, 0.16F, 0, arm, light);
+                beam(x, 3.1F, z, x, y, z, 0.05F, arm, light);
+                for (int i = -2; i < 2; i++) {
+                    // Four plates, bent towards what the dish looks at.
+                    float p = i * 0.21F, q = (i + 1) * 0.21F, bp = p * p * 1.1F, bq = q * q * 1.1F;
+                    for (int k = 0; k < 3; k++) beam(x + c * p - s * bp, y + 0.02F + 0.13F * k, z + s * p + c * bp, x + c * q - s * bq, y + 0.02F + 0.13F * k, z + s * q + c * bq, 0.045F, arm, light);
+                }
+                r.tint = paint;
+                beam(x, y + 0.15F, z, x - s * 0.34F, y + 0.15F, z + c * 0.34F, 0.035F, arm, light);
+                r.tint = mix(power, 0x30506A, 0xA8F0FF);
+                beam(x - s * 0.34F, y + 0.15F, z + c * 0.34F, x - s * 0.42F, y + 0.15F, z + c * 0.42F, 0.05F, glow, Math.max(light, light(power)));
+            }
+            case CENTRIFUGE -> {
+                // Lamps that warn of the radiation.
+                float beat = power * (0.55F + 0.45F * Mth.sin((ClientFactory.INSTANCE.ticks + 1 - r.rest) * 0.18F));
+                for (int i = 0; i < 2; i++) {
+                    if (!(i == 0 ? left : right)) continue;
+                    float x = i == 0 ? 0.45F : 2.55F;
+                    r.tint = 0xFFFFFF;
+                    turned(x, 2.55F, 3, 0.24F, 3.14F, 0.2F, 0, dark, light);
+                    r.tint = mix(beat, 0x35521E, 0xC6FF6A);
+                    turned(x, 2.55F, 3.14F, 0.15F, 3.42F, 0.13F, 0, glow, Math.max(light, light(beat)));
+                    r.tint = 0xFFFFFF;
+                    turned(x, 2.55F, 3.42F, 0.18F, 3.5F, 0.1F, 0, dark, light);
+                }
+            }
+            case EXCHANGER -> {
+                if (!back) return;
+                int lit = Math.max(light, light(power * 0.7F));
+                for (int i = 0; i < 2; i++) {
+                    float z = 2.3F + 0.4F * i, y = 3.62F - 0.24F * i, a = 0.45F + 0.3F * i;
+                    r.tint = mix(power, paint, 0xFFAE66);
+                    beam(a, 3, z, a, y + 0.1F, z, 0.1F, arm, lit);
+                    beam(3 - a, 3, z, 3 - a, y + 0.1F, z, 0.1F, arm, lit);
+                    beam(a, y, z, 3 - a, y, z, 0.1F, arm, lit);
+                    r.tint = 0xFFFFFF;
+                    for (float x : new float[] {a, 3 - a}) turned(x, z, 3, 0.17F, 3.08F, 0.17F, 0, dark, light);
+                }
+            }
+            case MINE -> {
+                // A derrick over the shaft.
+                for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) if (!look.free(x, 3, z)) return;
+                if (!look.free(1, 4, 1)) return;
+                float y = 4.7F, half = 0.055F;
+                r.tint = paint;
+                for (int i = 0; i < 4; i++) {
+                    // One leg, and the crossbars to the next one.
+                    float x = i == 0 || i == 3 ? -1 : 1, z = i < 2 ? -1 : 1, nx = i < 2 ? 1 : -1, nz = i == 1 || i == 2 ? 1 : -1;
+                    beam(1.5F + x * 1.1F, 3, 1.5F + z * 1.1F, 1.5F + x * 0.2F, y, 1.5F + z * 0.2F, half, arm, light);
+                    for (float up : new float[] {3.6F, 4.2F}) {
+                        float w = Mth.lerp((up - 3) / (y - 3), 1.1F, 0.2F);
+                        beam(1.5F + x * w, up, 1.5F + z * w, 1.5F + nx * w, up, 1.5F + nz * w, 0.04F, arm, light);
+                    }
+                }
+                r.tint = 0xFFFFFF;
+                turned(y - 0.1F, 0.3F, y + 0.02F, 0.3F, 0, dark, light);
+                turned(3.55F, 0.17F, 3.85F, 0.17F, angle, dark, light);
+                turned(3, 0.08F, 3.55F, 0.08F, angle, dark, light);
+                beam(1.5F, 3.85F, 1.5F, 1.5F, y - 0.1F, 1.5F, 0.029F, arm, light);
+            }
+            case ENGINE -> flywheel(angle, paint);
+            default -> {}
+        }
+    }
+
+    /** A wheel in front of a large steam engine, above its control block. */
+    private void flywheel(float angle, int paint) {
+        if (!look.free(1, 1, -1) || !look.free(1, 2, -1)) return;
+        TextureAtlasSprite arm = FactoryRenderer.atlas("block/arm"), dark = FactoryRenderer.atlas("block/turbine_shaft");
+        int light = r.light(body.at(1, 1, -1)), sides = 16;
+        float m = 1.5F, y = 1.98F, out = 0.78F, z = -0.2F, a = angle * Mth.TWO_PI;
+        r.tint = 0xFFFFFF;
+        beam(m, y, -0.36F, m, y, 0.02F, 0.11F, dark, light);
+        for (int i = 0; i < 6; i++) {
+            float p = a + i * Mth.TWO_PI / 6;
+            beam(m, y, z, m + Mth.cos(p) * out, y + Mth.sin(p) * out, z, 0.045F, arm, light);
+        }
+        r.tint = paint;
+        for (int i = 0; i < sides; i++) {
+            float p = a + i * Mth.TWO_PI / sides, q = p + Mth.TWO_PI / sides;
+            beam(m + Mth.cos(p) * out, y + Mth.sin(p) * out, z, m + Mth.cos(q) * out, y + Mth.sin(q) * out, z, 0.085F, arm, light);
+        }
     }
 
     /** Flames behind the bars of the firebox. */

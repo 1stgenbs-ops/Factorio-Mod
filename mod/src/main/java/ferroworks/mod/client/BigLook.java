@@ -20,11 +20,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Map;
+
 /** What moves in one big machine on this client. Heat, speed and level follow the server slowly. */
 final class BigLook {
     /** Ticks that the light takes to run over a machine that has just become complete. */
     static final int SWEEP = 30;
     private static final float ROUNDS = 0.07F, FAR = 48, PLUME = 160;
+
+    /** The colours in which the edges of cubes are painted, so that one can tell them apart from afar. Small machines have the same. */
+    static final Map<Shape, Integer> PAINT = Map.of(Shape.CENTRIFUGE, 0x8CCB3C, Shape.OVEN, 0xE4DCCB, Shape.MIXER, 0x4DAF94, Shape.STUDY, 0x6FB9EE, Shape.MINE, 0xF2B91F,
+            Shape.WELL, 0xBE4030, Shape.BOILER, 0xDE952C, Shape.EXCHANGER, 0xCF6D3C, Shape.ENGINE, 0xB98D45);
+    /** How high the chimney of a large boiler is. */
+    static final float CHIMNEY = 1.55F;
 
     /** Tells where things are. It never changes. */
     final Body body;
@@ -80,6 +88,12 @@ final class BigLook {
         }
         if (alarm() && now % 24 == 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 3, 0.7F);
         if (power > 0.05F) surroundings(now);
+    }
+
+    /** True when nothing stands in this place, so that parts of the machine may stick out there. */
+    boolean free(int x, int y, int z) {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && level.getBlockState(BlockPos.of(body.at(x, y, z))).isAir();
     }
 
     /** A reactor that is too hot. */
@@ -167,7 +181,11 @@ final class BigLook {
             }
             case WELL -> hum(now, level, eye, box, "pumpjack", 43, 0.75F);
             case BOILER -> {
-                if (r.nextFloat() < power * 0.4F) puff(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, box.maxY, z, 0.6, 0.06);
+                if (r.nextFloat() < power * 0.4F) {
+                    BlockPos stack = BlockPos.of(body.at(0, 3, 2));
+                    if (free(0, 3, 2) && free(0, 4, 2)) puff(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, stack.getX() + 0.5, stack.getY() + CHIMNEY, stack.getZ() + 0.5, 0.1, 0.06);
+                    else puff(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, box.maxY, z, 0.6, 0.06);
+                }
                 hum(now, level, eye, box, "boiler", 40, 0.7F);
             }
             case EXCHANGER -> {

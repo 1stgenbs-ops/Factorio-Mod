@@ -15,6 +15,8 @@ import ferroworks.mod.swarm.SwarmLevel;
 import ferroworks.mod.worldgen.WorldRules;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -28,7 +30,8 @@ public final class Ferroworks {
     public static final String ID = "ferroworks";
     public static final Logger LOG = LogUtils.getLogger();
 
-    public Ferroworks(IEventBus bus) {
+    public Ferroworks(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, ServerOptions.SPEC);
         Content.register(bus);
         Arsenal.register(bus);
         Robots.register(bus);

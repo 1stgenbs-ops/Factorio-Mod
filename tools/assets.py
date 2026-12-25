@@ -25,6 +25,7 @@ import trains
 import rockets
 import look
 import fullpass
+import outposts
 import robots
 import small_machines
 
@@ -2051,7 +2052,7 @@ TAGS = {"iron_plate": "plates/iron", "copper_plate": "plates/copper", "tin_plate
         "raw_tin": "raw_materials/tin", "plastic": "plates/plastic", "sulfur": "dusts/sulfur", "raw_uranium": "raw_materials/uranium"}
 VANILLA_TAGS = {"minecraft:raw_iron": "raw_materials/iron", "minecraft:raw_copper": "raw_materials/copper",
                 "minecraft:iron_ingot": "ingots/iron", "minecraft:copper_ingot": "ingots/copper",
-                "minecraft:stripped_oak_log": "stripped_logs", "minecraft:blue_dye": "dyes/blue", "minecraft:red_dye": "dyes/red", "minecraft:green_dye": "dyes/green", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
+                "minecraft:stripped_oak_log": "stripped_logs", "minecraft:blue_dye": "dyes/blue", "minecraft:red_dye": "dyes/red", "minecraft:green_dye": "dyes/green", "minecraft:quartz": "gems/quartz", "minecraft:netherite_ingot": "ingots/netherite", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
 
 
 def ingredient(item, count=None):
@@ -2498,4 +2499,5 @@ if __name__ == "__main__":
     bridges.write_all(sys.modules[__name__])
     look.write_all(sys.modules[__name__])
     fullpass.write_all(sys.modules[__name__])
+    outposts.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

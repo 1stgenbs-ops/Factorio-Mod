@@ -6,6 +6,10 @@
     {
       "item": "ferroworks:solid_fuel",
       "count": 10
+    },
+    {
+      "item": "minecraft:blaze_powder",
+      "count": 1
     }
   ],
   "fluids": [

@@ -10,6 +10,10 @@
     {
       "item": "ferroworks:advanced_circuit",
       "count": 2
+    },
+    {
+      "tag": "c:gems/quartz",
+      "count": 5
     }
   ],
   "fluids": [

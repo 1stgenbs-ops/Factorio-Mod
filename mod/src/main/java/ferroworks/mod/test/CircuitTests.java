@@ -112,10 +112,8 @@ public final class CircuitTests {
         Circuits.Setup cs = f.circuits.setting(copy.pos);
         h.assertTrue(cs != null && cs.counts[0] == 8 && cs.signals[0].equals("signal:b"), "settings copied");
         h.assertTrue(f.circuits.wiresAt(copy.pos).size() == 1, "wire copied");
-        h.runAfterDelay(3, () -> {
-            h.assertTrue(f.circuits.input(copy.pos, Circuits.IN).getOrDefault("signal:b", 0) == 8, "copied combinator gives out its signal");
-            h.succeed();
-        });
+        // Other tests in the same batch join and cut wires, and a change of the wires empties the signals until the next tick.
+        h.succeedWhen(() -> h.assertTrue(f.circuits.input(copy.pos, Circuits.IN).getOrDefault("signal:b", 0) == 8, "copied combinator gives out its signal"));
     }
 
     @GameTest(template = "large")

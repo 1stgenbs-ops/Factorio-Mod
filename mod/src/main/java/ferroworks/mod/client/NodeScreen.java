@@ -315,6 +315,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private static final int MOST_DEGREES = 1200;
 
     private boolean hotSteam() {
+        if (menu.gauges.size() == 0) return false;
         int fluid = menu.data.get(NodeMenu.FLUIDS);
         return fluid > 0 && Content.FLUIDS.get(fluid - 1).equals("hot_steam");
     }

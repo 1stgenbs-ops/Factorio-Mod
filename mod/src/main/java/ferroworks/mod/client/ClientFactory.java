@@ -11,6 +11,8 @@ import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.FlameTurret;
+import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.Turret;
 import ferroworks.core.robot.Flight;
 import ferroworks.core.robot.Roboport;
@@ -22,6 +24,11 @@ import ferroworks.mod.research.Technology;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
@@ -59,6 +66,66 @@ final class ClientFactory implements ClientHooks.Receiver {
     long secondsFor(Research.Tech t) {
         long left = research.total(t) - research.progress().getOrDefault(t.name(), 0L);
         return (long) Math.ceil((double) left / Research.UNIT * t.seconds() * 1000 / (strength > 0 ? strength : 1000));
+    }
+
+    /**
+     * Flames, embers and smoke along the arc of every flamethrower turret that sprays, and sparks where a laser beam
+     * hits, once per client tick.
+     */
+    private void turretParticles() {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) return;
+        RandomSource r = level.random;
+        for (Turret t : turrets) {
+            boolean flame = t instanceof FlameTurret, laser = t instanceof LaserTurret;
+            if (!flame && !laser) continue;
+            Aim a = aims.get(t);
+            if (!FactoryRenderer.streaming(a)) continue;
+            Entity e = a.entity == 0 ? null : level.getEntity(a.entity);
+            if (e instanceof LivingEntity living && !living.isAlive()) continue;
+            Vec3 to = e == null ? a.at : e.getBoundingBox().getCenter();
+            Vec3 from = new Vec3(Pos.x(t.pos) + 0.5, Pos.y(t.pos) + 0.82, Pos.z(t.pos) + 0.5);
+            Vec3 way = to.subtract(from);
+            double far = way.length();
+            if (far < 0.8) continue;
+            if (laser) {
+                // Sparks fly off the spot where the beam hits.
+                for (int i = 0; i < 2; i++) {
+                    level.addParticle(ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, (r.nextDouble() - 0.5) * 0.25,
+                            r.nextDouble() * 0.15, (r.nextDouble() - 0.5) * 0.25);
+                }
+                continue;
+            }
+            Vec3 dir = way.scale(1 / far);
+            double flat = Math.max(1E-3, Math.sqrt(dir.x * dir.x + dir.z * dir.z));
+            double sx = -dir.z / flat, sz = dir.x / flat;
+            double lob = Math.min(1.6, 0.05 * far * far / 4 + 0.12 * far);
+            Vec3 nozzle = from.add(dir.scale(0.7));
+            // Flames travel from the nozzle towards the target, a few new ones every tick.
+            for (int i = 0; i < 7; i++) {
+                double t0 = r.nextDouble();
+                double d = 0.7 + (far - 0.7) * t0, arc = 4 * t0 * (1 - t0);
+                double off = (r.nextDouble() - 0.5) * 0.25 * t0;
+                Vec3 p = from.add(dir.scale(d)).add(sx * off, lob * arc + (r.nextDouble() - 0.5) * 0.15 * t0, sz * off);
+                double speed = 0.35 + r.nextDouble() * 0.2;
+                Vec3 v = dir.scale(speed);
+                level.addParticle(i % 3 == 0 ? ParticleTypes.SMALL_FLAME : ParticleTypes.FLAME, p.x, p.y, p.z,
+                        v.x, v.y + 0.02 + 0.08 * (1 - t0), v.z);
+            }
+            if (r.nextInt(2) == 0) {
+                double t0 = 0.3 + r.nextDouble() * 0.7, d = 0.7 + (far - 0.7) * t0;
+                Vec3 p = from.add(dir.scale(d)).add(0, lob * 4 * t0 * (1 - t0), 0);
+                level.addParticle(ParticleTypes.SMOKE, p.x, p.y + 0.1, p.z, dir.x * 0.05, 0.03, dir.z * 0.05);
+            }
+            if (r.nextInt(6) == 0) level.addParticle(ParticleTypes.LAVA, nozzle.x, nozzle.y, nozzle.z, dir.x * 0.3, 0.1, dir.z * 0.3);
+            // Flames and embers linger where the stream lands.
+            for (int i = 0; i < 3; i++) {
+                level.addParticle(i == 0 ? ParticleTypes.FLAME : ParticleTypes.SMALL_FLAME, to.x + (r.nextDouble() - 0.5) * 0.8,
+                        to.y - 0.3 + r.nextDouble() * 0.5, to.z + (r.nextDouble() - 0.5) * 0.8, (r.nextDouble() - 0.5) * 0.04, 0.03, (r.nextDouble() - 0.5) * 0.04);
+            }
+            if (r.nextInt(4) == 0) level.addParticle(ParticleTypes.LAVA, to.x, to.y, to.z, 0, 0, 0);
+            if (r.nextInt(3) == 0) level.addParticle(ParticleTypes.LARGE_SMOKE, to.x, to.y + 0.3, to.z, 0, 0.04, 0);
+        }
     }
 
     /** What a turret on this client points at. */
@@ -324,6 +391,7 @@ final class ClientFactory implements ClientHooks.Receiver {
     void tick() {
         ticks++;
         if (factory == null) return;
+        turretParticles();
         factory.belts.tick();
         for (Inserter i : inserters) i.swing();
         for (BigLook l : big.values()) l.tick(ticks);

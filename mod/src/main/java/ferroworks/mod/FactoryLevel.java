@@ -733,8 +733,8 @@ public final class FactoryLevel {
             // Furnaces that are joined burn while the whole machine works.
             Node worker = n.master() instanceof Crafter c && c.proto.shape() == Shape.JOINED ? c : n;
             boolean on = worker.status == Node.Status.WORKING || worker.status == Node.Status.LOW_POWER;
-            // A laser turret glows while its capacitor holds a shot, a flamethrower turret while it has oil.
-            if (n instanceof LaserTurret laser) on = laser.charge() >= LaserTurret.SHOT;
+            // A laser turret glows while its capacitor can start the beam, a flamethrower turret while it has oil.
+            if (n instanceof LaserTurret laser) on = laser.firing() || laser.charge() >= LaserTurret.START;
             if (n instanceof FlameTurret flame) on = flame.status != Node.Status.NO_FUEL;
             if (n instanceof ferroworks.core.rail.RailSignal rs) on = rs.green;
             if (n instanceof Combinator c) {

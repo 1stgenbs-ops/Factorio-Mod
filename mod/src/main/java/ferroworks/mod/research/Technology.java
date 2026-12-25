@@ -27,12 +27,13 @@ import java.util.stream.Stream;
  * @param damage   how much harder all turrets hit, in percent
  * @param speed    how much faster robots fly, in percent
  * @param cargo    how many more items each robot carries
+ * @param mining   how much more drills and pumpjacks get out of the ground, in percent
  * @param endless  true when it can be researched again and again, for half as much more each time
  * @param unlocks  items that cannot be made before
  * @param recipes  machine recipes that cannot be used before
  */
 public record Technology(Item icon, List<ResourceLocation> requires, Map<Item, Integer> science, int units, int seconds,
-                         int labSpeed, int damage, int speed, int cargo, boolean endless, List<Item> unlocks, List<ResourceLocation> recipes) {
+                         int labSpeed, int damage, int speed, int cargo, int mining, boolean endless, List<Item> unlocks, List<ResourceLocation> recipes) {
     public static final ResourceKey<Registry<Technology>> REGISTRY = ResourceKey.createRegistryKey(Ferroworks.id("technology"));
 
     public static final Codec<Technology> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -45,6 +46,7 @@ public record Technology(Item icon, List<ResourceLocation> requires, Map<Item, I
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("turret_damage", 0).forGetter(Technology::damage),
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("robot_speed", 0).forGetter(Technology::speed),
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("robot_cargo", 0).forGetter(Technology::cargo),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("mining", 0).forGetter(Technology::mining),
             Codec.BOOL.optionalFieldOf("endless", false).forGetter(Technology::endless),
             BuiltInRegistries.ITEM.byNameCodec().listOf().optionalFieldOf("unlocks", List.of()).forGetter(Technology::unlocks),
             ResourceLocation.CODEC.listOf().optionalFieldOf("recipes", List.of()).forGetter(Technology::recipes)
@@ -61,7 +63,7 @@ public record Technology(Item icon, List<ResourceLocation> requires, Map<Item, I
 
     private Research.Tech toCore(ResourceLocation id) {
         return new Research.Tech(id.toString(), requires.stream().map(ResourceLocation::toString).toList(),
-                Content.PACKS.stream().mapToInt(p -> science.getOrDefault(p.get(), 0)).toArray(), units, seconds, labSpeed, damage, speed, cargo, endless,
+                Content.PACKS.stream().mapToInt(p -> science.getOrDefault(p.get(), 0)).toArray(), units, seconds, labSpeed, damage, speed, cargo, mining, endless,
                 Stream.concat(unlocks.stream().map(BuiltInRegistries.ITEM::getKey), recipes.stream()).map(ResourceLocation::toString).toList());
     }
 

@@ -22,7 +22,13 @@ TECHNOLOGIES = {
     "lab_speed_4": ("Lab Speed 4", ["lab_speed_3"], 1, 1, 500, 30, [], 50, 1),
     "lab_speed_5": ("Lab Speed 5", ["lab_speed_4", "purple_science"], 1, 1, 500, 30, [], 50, 1, [], 1),
     "lab_speed_6": ("Lab Speed 6", ["lab_speed_5", "yellow_science"], 1, 1, 500, 30, [], 60, 1, [], 1, 1),
+    "mining_productivity_1": ("Mining Productivity 1", ["advanced_circuits"], 1, 1, 250, 60, [], 0),
+    "mining_productivity_2": ("Mining Productivity 2", ["mining_productivity_1", "blue_science"], 1, 1, 500, 60, [], 0, 1),
+    "richer_mines": ("Richer Mines", ["mining_productivity_2", "purple_science", "yellow_science"], 1, 1, 1000, 60, [], 0, 1, [], 1, 1),
 }
+# How much more comes out of the ground, in percent. The last one never ends.
+MINING = {"mining_productivity_1": 10, "mining_productivity_2": 10, "richer_mines": 10}
+ICONS = {k: "electric_drill" for k in MINING}
 MACHINES = {"assembler_3": "Assembler Mk 3", "beacon": "Beacon"}
 ITEMS = {
     "purple_science": "Purple Science Pack", "yellow_science": "Yellow Science Pack", "light_structure": "Light Structure", "train_rail": "Train Rail",
@@ -61,7 +67,7 @@ def language(id):
         "help.train_rail": "Goes into purple science packs. Trains come later",
         "beacon.shares": "Serves %s machines", "beacon.shares.one": "Serves one machine", "beacon.felt": "Beacons in reach",
         "beacon.no_extra": "Beacons cannot share productivity cards", "fact.beacon": "Shares its cards up to %s blocks away",
-        "upgrades.gives": "Each machine gets"}.items()}
+        "research.mining": "Drills and pumpjacks get %s%% more", "upgrades.gives": "Each machine gets"}.items()}
     return t | {f"message.{id}.card.short.{k}_card_{i}": f"{_TITLES[k]} {i}" for k in KINDS for i in (2, 3)}
 
 

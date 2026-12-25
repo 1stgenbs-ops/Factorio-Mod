@@ -133,7 +133,12 @@ public abstract class Machine extends Node {
 
     /** Saves up what the cards add for each piece of work and returns how many more are due now. */
     protected final int extra() {
-        saved += cardExtra;
+        return extra(cardExtra);
+    }
+
+    /** The same for an amount that does not only come from cards, in thousandths. */
+    protected final int extra(int each) {
+        saved += each;
         int n = saved / 1000;
         saved %= 1000;
         return n;

@@ -119,6 +119,12 @@ public final class GuideTests {
         h.assertTrue(a.research.canQueue(name) && a.research.units(t) > 2 * t.units(), "the third level costs more");
         ResearchData b = ResearchData.load(server, a.save(new CompoundTag(), server.registryAccess()));
         h.assertTrue(b.research.level(name) == 2 && b.research.damageBonus() == 2 * t.damage(), "the same after loading");
+        String mines = "ferroworks:richer_mines";
+        for (Research.Tech c : b.research.before(mines)) b.research.finish(c.name());
+        h.assertTrue(b.research.miningBonus() == 20, "two levels of mining productivity: " + b.research.miningBonus());
+        b.research.finish(mines);
+        b.research.finish(mines);
+        h.assertTrue(b.research.miningBonus() == 40, "and it never ends: " + b.research.miningBonus());
         h.succeed();
     }
 

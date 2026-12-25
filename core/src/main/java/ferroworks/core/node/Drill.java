@@ -30,7 +30,7 @@ public final class Drill extends Machine {
     private long progress;
     /** Mined item that waits for room, or 0. */
     private int held;
-    /** How many more of it cards have added. */
+    /** How many more of it cards and research have added. */
     private int more;
     private Node target;
     private Belt belt;
@@ -125,8 +125,13 @@ public final class Drill extends Machine {
     @Override
     public long rate(Factory f) {
         if (ore() == 0) return 0;
-        long made = 60L * proto.speed() * cardSpeed() / 1000 * (1000 + cardExtra()) / 1000;
+        long made = 60L * proto.speed() * cardSpeed() / 1000 * (1000 + allExtra()) / 1000;
         return ore() == f.catalog.uranium ? made / 2 : made;
+    }
+
+    /** Extra ore from cards and research, in thousandths. */
+    private int allExtra() {
+        return cardExtra() + 10 * f.research.miningBonus();
     }
 
     /** How much ore the cells below still hold. */
@@ -174,7 +179,7 @@ public final class Drill extends Machine {
             held = f.deposits.mine(cell);
             if (held == 0 || f.deposits.amount(cell) == 0) survey(f);
             else next++;
-            more = held == 0 ? 0 : extra();
+            more = held == 0 ? 0 : extra(allExtra());
             if (held != 0 && !deliver(f)) {
                 progress = 0;
                 return;

@@ -122,9 +122,9 @@ TECHNOLOGIES = {
     "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
 } | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
-ENDLESS = {"faster_labs": 0, "stronger_turrets": 20}
+ENDLESS = {"faster_labs": 0, "stronger_turrets": 20, "richer_mines": 0}
 # What stands for a technology that only gives recipes.
-ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"} | robots.ICONS
+ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"} | robots.ICONS | late.ICONS
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin", "uranium": "raw_uranium"}
 ITEMS = {
@@ -2073,7 +2073,7 @@ def technologies():
         science = {name(k): n for k, n in (("red_science", red), ("green_science", green), ("blue_science", blue), ("purple_science", purple), ("yellow_science", yellow)) if n}
         write(DATA / ID / f"{ID}/technology/{file}.json", {
             "icon": name(ICONS.get(file) or (unlocks[0] if unlocks else "lab")), "requires": [name(r) for r in requires], "science": science, "units": units,
-            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"endless": True} if file in ENDLESS else {}) | ({"turret_damage": ENDLESS[file]} if ENDLESS.get(file) else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"robot_speed": robots.SPEED[file]} if file in robots.SPEED else {}) | ({"robot_cargo": robots.CARGO[file]} if file in robots.CARGO else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
+            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"mining": late.MINING[file]} if file in late.MINING else {}) | ({"endless": True} if file in ENDLESS else {}) | ({"turret_damage": ENDLESS[file]} if ENDLESS.get(file) else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"robot_speed": robots.SPEED[file]} if file in robots.SPEED else {}) | ({"robot_cargo": robots.CARGO[file]} if file in robots.CARGO else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
 
 
 # The guide in the advancements: title, what to do, icon, what comes before, and how it is reached. "place" and "have" are followed

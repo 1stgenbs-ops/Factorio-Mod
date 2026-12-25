@@ -13,7 +13,8 @@ Every item places exactly one block. Larger machines, such as the assembly hall,
 
 **Research:** labs turn five kinds of science packs into technologies, which unlock recipes. G opens the tree. It has a search,
 shows how long a technology takes with the labs you have, and can queue a technology together with everything it needs first.
-Faster Labs and Stronger Turrets can be researched again and again, and each level costs half as much more than the one before.
+Mining Productivity and Richer Mines get 10% more out of the same ore and oil with each level.
+Faster Labs, Stronger Turrets and Richer Mines can be researched again and again, and each level costs half as much more than the one before.
 What is being researched also shows in a corner while playing. A checkbox in the tree turns that off.
 After red, green and blue come purple packs, made of rails, an electric furnace and a productivity card, and yellow ones, made of light
 structures, processing units and flying robot frames. Rails have no other use before there are trains.

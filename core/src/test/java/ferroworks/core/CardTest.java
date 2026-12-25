@@ -158,6 +158,27 @@ class CardTest {
     }
 
     @Test
+    void researchGivesExtraOre(@TempDir Path dir) throws IOException {
+        c.add(Proto.drill("good_drill", 500, 2, 90_000, false, 10_000).slots(3));
+        int ore = c.items.id("iron_ore");
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) f.deposits.set(Pos.of(x, -1, z), ore, 1000);
+        f.research.setTechs(java.util.List.of(new Research.Tech("mining", java.util.List.of(), new int[]{1, 0}, 1, 1, 0, 0, 0, 0, 10, true, java.util.List.of())));
+        Drill d = (Drill) f.place("good_drill", Pos.of(0, 0, 0), Dir.EAST);
+        Chest to = (Chest) f.place("chest", Pos.of(1, 0, 0), Dir.NORTH);
+        long before = d.rate(f);
+        f.research.restore(java.util.List.of(), java.util.Map.of(), java.util.List.of(), java.util.Map.of("mining", 2));
+        assertEquals(20, f.research.miningBonus());
+        assertEquals(before * 120 / 100, d.rate(f));
+        for (int i = 0; i < 20 * 201; i++) {
+            f.feed(d, d.intakeLimit() - d.intake());
+            f.tick();
+        }
+        long mined = 25_000 - d.left(f);
+        assertEquals(100, mined);
+        assertEquals(120, FactoryTest.count(to, ore));
+    }
+
+    @Test
     void aBulkInserterCarriesManyItems(@TempDir Path dir) throws IOException {
         f.place("bulk_inserter", Pos.of(0, 0, 0), Dir.EAST);
         Chest from = (Chest) f.place("chest", Pos.of(-1, 0, 0), Dir.NORTH), to = (Chest) f.place("chest", Pos.of(1, 0, 0), Dir.NORTH);

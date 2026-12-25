@@ -36,7 +36,12 @@ public final class Pumpjack extends FluidNode {
 
     @Override
     public long rate(Factory f) {
-        return 60L * this.yield(f) * MILLI_PER_PERCENT / PER_PERCENT * proto.speed() / 1000 * cardSpeed() / 1000 * (1000 + cardExtra()) / 1000;
+        return 60L * this.yield(f) * MILLI_PER_PERCENT / PER_PERCENT * proto.speed() / 1000 * cardSpeed() / 1000 * (1000 + allExtra(f)) / 1000;
+    }
+
+    /** Extra oil from cards and research, in thousandths. */
+    private int allExtra(Factory f) {
+        return cardExtra() + 10 * f.research.miningBonus();
     }
 
     private long seep(Factory f) {
@@ -65,7 +70,7 @@ public final class Pumpjack extends FluidNode {
         if (progress < NEEDED) return;
         progress -= NEEDED;
         f.deposits.tap(seep, FLOOR);
-        out.fill(boxes[0].only(), amount * (1000 + cardExtra()) / 1000);
+        out.fill(boxes[0].only(), amount * (1000 + allExtra(f)) / 1000);
     }
 
     @Override

@@ -689,6 +689,11 @@ public final class FactoryLevel {
         Node n = factory.masterAt(pos.asLong());
         if (n == null) return InteractionResult.PASS;
         if (n instanceof Port p && player.isSecondaryUseActive()) turn(p);
+        // Machines in the hand are for building, so the other hand holds those that make a filter.
+        if (MachineBlock.takesFilter(n.proto) && player.getOffhandItem().getItem() instanceof MachineItem) {
+            setFilter(player, pos, player.getOffhandItem());
+            return InteractionResult.CONSUME;
+        }
         if (NodeMenu.hasMenu(n.proto)) {
             NodeMenu.open(player, factory, n);
             return InteractionResult.CONSUME;
@@ -697,11 +702,6 @@ public final class FactoryLevel {
             c.turn(!c.gives());
             level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(MachineBlock.EXIT, c.gives()));
             level.invalidateCapabilities(pos);
-        }
-        // Machines in the hand are for building, so the other hand holds those that make a filter.
-        if (MachineBlock.takesFilter(n.proto) && player.getOffhandItem().getItem() instanceof MachineItem) {
-            setFilter(player, pos, player.getOffhandItem());
-            return InteractionResult.CONSUME;
         }
         if (n instanceof BeltNode b && b.isSplitter() && b.belt.paired()) {
             b.belt.setFirst(b.belt.first() + 1);

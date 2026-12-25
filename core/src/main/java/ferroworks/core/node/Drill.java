@@ -4,6 +4,7 @@ import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto;
+import ferroworks.core.Stack;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Belts;
 import ferroworks.core.fluid.Box;
@@ -113,6 +114,19 @@ public final class Drill extends Machine {
 
     public int cellCount() {
         return cells == null ? 0 : cells.length;
+    }
+
+    /** The ore that comes next, or 0. */
+    public int ore() {
+        Stack s = cells == null || cells.length == 0 ? null : f.deposits.at(cells[next % cells.length]);
+        return s == null ? 0 : s.item();
+    }
+
+    @Override
+    public long rate(Factory f) {
+        if (ore() == 0) return 0;
+        long made = 60L * proto.speed() * cardSpeed() / 1000 * (1000 + cardExtra()) / 1000;
+        return ore() == f.catalog.uranium ? made / 2 : made;
     }
 
     /** How much ore the cells below still hold. */

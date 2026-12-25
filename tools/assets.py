@@ -1601,6 +1601,40 @@ def sounds():
         {"name": f"minecraft:{event}", "type": "event", "volume": volume, "pitch": pitch} for event, volume, pitch in events]} for name, (_, events) in SOUNDS.items()})
 
 
+# What machines say about themselves, see Reason.java. %s is an item or a fluid.
+STATES = {
+    "working": "Working", "shooting": "Shooting", "watching": "Watching for enemies", "idle": "Idle", "no_input": "Waiting for ingredients",
+    "output_full": "Output is full", "no_sun": "No sunlight", "not_needed": "Ready, no power is needed", "steam_full": "Full, nobody uses the steam",
+    "fluid_full": "No room for more fluid", "nothing_to_smelt": "Nothing to smelt", "nothing_to_take": "Nothing to pick up",
+    "nothing_to_pump": "Nothing to pump", "ore_full": "No room for the ore", "missing": "Needs %s", "missing_fluid": "Needs %s",
+    "full_of": "Full of %s", "full_of_fluid": "Full of %s", "no_room": "No room for %s"}
+
+# The same for what does not pass by itself, with a hint for the player. %s in a hint is the key of the research screen.
+TROUBLES = {
+    "no_pole": ("No pole in reach", "Place a power pole near it"),
+    "no_power": ("No power", "Nothing in its network makes any"),
+    "low_power": ("Low power", "Works slowly. Make more power"),
+    "no_fuel": ("No fuel", "Put in coal, wood or other fuel"),
+    "no_recipe": ("No recipe", "Choose what it should make"),
+    "no_research": ("No research chosen", "Press %s and choose one"),
+    "no_ammo": ("No magazines", "Put in some, or use an inserter"),
+    "no_water": ("No water", "Connect an offshore pump"),
+    "no_steam": ("No steam", "Connect a boiler that works"),
+    "no_ore": ("No ore under this drill", "Move it to a deposit"),
+    "no_oil": ("No oil under this pumpjack", "Use one in the air to find some"),
+    "no_acid": ("Needs sulfuric acid", "Uranium takes it from a pipe"),
+    "no_source": ("Nothing behind it", "Place a belt, chest or machine"),
+    "no_target": ("Nothing in front of it", "Place a belt, chest or machine"),
+    "no_resources": ("Nothing left here", "Move it somewhere else"),
+    "incomplete": ("Not complete", "Click it with an empty blueprint"),
+    "no_input_block": ("Needs an input block", "Put one in its wall"),
+    "no_output_block": ("Needs an output block", "Put one in its wall"),
+    "no_input_for": ("No input block for %s", "Put another one in its wall"),
+    "no_output_for": ("No output block for %s", "Put another one in its wall"),
+    "overheated": ("Shut down, too hot", "It can start again below 800 °C"),
+    "too_cold": ("Not hot enough", "Steam comes from 500 °C on")}
+
+
 def language():
     t = {"itemGroup.ferroworks": "Ferroworks"}
     t |= {f"subtitles.{ID}.{k}": v[0] for k, v in SOUNDS.items()}
@@ -1610,12 +1644,28 @@ def language():
     t |= {f"message.{ID}.{k}": v for k, v in {
         "needs_water": "The pump has to stand on water",
         "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
-        "fluid": "%s: %s of %s", "limit": "Scroll: automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
+        "fluid": "%s: %s of %s", "limit": "Automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
         "moves": "Moves %s kW", "makes": "Makes %s kW of %s kW", "chest": "Automation fills %s of %s slots", "rounds": "%s shots left",
         "only": "Only moves %s", "makes_item": "Makes: %s", "researches": "Researches: %s", "ore_left": "Ore left: %s",
         "oil_rate": "Yield %s%%, %s crude oil per second", "draws": "Uses %s kW", "draws_part": "Wants %s kW, gets %s%% of it",
         "health": "Damaged, %s%% left", "recipe.needs": "Needs research: %s", "recipe.after": "Research: %s", "recipe.other": "Another machine makes this"}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "engine": "%s, makes %s of %s kW", "per_minute": "%s per minute", "per_minute.short": "%s/min", "uses": "uses %s", "needs_each": "needs %s",
+        "reaches": "Reaches %s blocks", "left": "%s left", "lasts": "Lasts %s", "yield": "Yield %s%%", "moves.all": "Moves everything", "moves.only": "Only moves",
+        "moves.help": "Click with an item to move only that", "moves.clear": "Click with an empty hand to move everything"}.items()}
+    t |= {f"message.{ID}.fact.{k}": v for k, v in {
+        "items": "%s items per second", "under": "Passes under up to %s blocks", "reach": "Reaches %s blocks", "slots": "%s slots", "speed": "Speed %s",
+        "ore": "%s ore per minute", "area": "Mines %s × %s blocks", "wire": "Wires up to %s blocks long", "supplies": "Power for %s × %s blocks",
+        "makes": "Makes up to %s", "holds": "Holds %s units", "fluid": "%s units per second", "uses": "Uses %s", "burns": "Burns %s of fuel",
+        "cards": "Room for %s upgrade cards", "pollution": "Pollution: %s per minute",
+        "replaces": "Right-click a simpler one to replace it"}.items()}
+    t |= {f"message.{ID}.recipes.{k}": v for k, v in {
+        "ready": "Ready to make", "none": "Nothing here before some research", "no_match": "Nothing by that name",
+        "later": "%s more after research", "show": "Show", "hide": "Hide", "search": "Search", "all": "All", "needs": "Needs %s",
+        "here": "Makes %s per minute here", "group.all": "All recipes", "group.transport": "Belts, inserters, chests and pipes",
+        "group.machines": "Machines", "group.power": "Power", "group.parts": "Parts", "group.science": "Science and upgrades",
+        "group.combat": "Combat"}.items()}
     t |= {f"recipes.{ID}.{k}": v for k, v in {"crafting": "Assembling", "smelting": "Smelting", "alloying": "Alloying",
                                               "oil_processing": "Oil Processing", "chemistry": "Chemistry",
                                               "centrifuging": "Centrifuging"}.items()}
@@ -1673,7 +1723,7 @@ def language():
     t[f"biome.{ID}.ashen_craters"] = "Ashen Craters"
     t |= {f"message.{ID}.{k}": v for k, v in {
         "uranium.by_hand": "Uranium has to be mined by an electric drill that gets sulfuric acid", "uranium.none": "No uranium found near here",
-        "uranium.near": "The nearest uranium is %s blocks away, at x %s, z %s", "needs_acid": "Uranium needs sulfuric acid. Connect a pipe to the drill",
+        "uranium.near": "The nearest uranium is %s blocks away, at x %s, z %s",
         "chance": "%s, %s of the time", "exchanger": "%s, %s °C", "temperature": "%s °C", "makes_heat": "Makes %s MW of %s MW",
         "cells": "Fuel cells: %s, used ones: %s", "cools": "Cools %s of %s steam per second", "power.heat": "Makes %s of %s as heat",
         "melted": "The nuclear reactor at %s, %s, %s has melted down",
@@ -1698,7 +1748,6 @@ def language():
         "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
         "port.alone": "Belongs in the wall of a big machine or in a corner of an assembly hall",
         "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
-        "port.no_output": "No output block for %s", "port.no_input": "No input block for %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
         "splitter.alone": "Needs a second splitter block beside it", "splitter.only": "Only %s leaves here", "splitter.both": "%s. %s",
         "splitter.0": "Both sides take turns", "splitter.1": "Fills this side first", "splitter.2": "Empties this side first",
@@ -1724,7 +1773,7 @@ def language():
         "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, then click it with an empty blueprint. Whoever breaks it pours the fluid away",
         "help.bulk_inserter": "Carries up to 8 items at once",
         "gauge.in_block": "Goes in through input blocks", "gauge.out_block": "Comes out of output blocks",
-        "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
+        "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.boiler_in": "Goes in at the back and the sides", "gauge.boiler_out": "Comes out at the top", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
         "side.north": "at the front", "side.south": "at the back", "side.down": "at the bottom", "side.up": "at the top",
         "side.east": "on the left side, seen from the front", "side.west": "on the right side, seen from the front"}.items()}
     t |= {f"message.{ID}.big.{k}": v for k, v in {
@@ -1770,10 +1819,9 @@ def language():
         "help.battery_cell": "Fills a battery bank. Each one is as good as an accumulator, and only full layers count"}.items()}
     t |= {f"biome.{ID}.rust_flats": "Rust Flats", f"biome.{ID}.tar_basin": "Tar Basin"}
     t |= {f"recipe.{ID}.{r.replace('/', '.')}": r.split("/")[1].replace("_", " ").capitalize() for v in TECHNOLOGIES.values() for r in (v[9] if len(v) > 9 else [])}
-    t |= {f"status.{ID}.{k}": v for k, v in {
-        "overheated": "Shut down, too hot", "too_cold": "Not hot enough", "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
-        "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_sun": "No sunlight", "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "no_input_block": "Needs an input block", "no_output_block": "Needs an output block", "incomplete": "Not complete. Hold a blueprint to see what is missing"}.items()}
+    t |= {f"status.{ID}.{k}": v for k, v in STATES.items()}
+    for k, (state, help) in TROUBLES.items():
+        t |= {f"status.{ID}.{k}": state, f"status.{ID}.{k}.help": help}
     write(ASSETS / "lang/en_us.json", t)
 
 

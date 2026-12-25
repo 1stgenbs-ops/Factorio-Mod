@@ -29,6 +29,10 @@ public class MachineItem extends BlockItem {
         machine = block;
     }
 
+    public Proto proto() {
+        return machine.proto;
+    }
+
     /** Pumps go on or into water, which a click would otherwise pass through, and pumpjacks on oil. */
     @Override
     public BlockPlaceContext updatePlacementContext(BlockPlaceContext c) {
@@ -89,5 +93,6 @@ public class MachineItem extends BlockItem {
             default -> null;
         };
         if (help != null) lines.add(Component.translatable("message.ferroworks.help." + help).withStyle(ChatFormatting.GRAY));
+        lines.addAll(Facts.of(machine.proto));
     }
 }

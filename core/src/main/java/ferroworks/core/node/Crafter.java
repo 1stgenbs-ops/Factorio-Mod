@@ -451,23 +451,57 @@ public final class Crafter extends Machine implements Big {
         return recipe != null && i < in.length && recipe.in()[i].item() == item;
     }
 
+    /** Counts what the recipe makes first. */
+    @Override
+    public long rate(Factory f) {
+        if (recipe == null) return 0;
+        boolean fluid = recipe.out().length == 0;
+        long made = 60_000L * speed / recipe.timeMs() * (fluid ? recipe.fluidOut() : recipe.out())[0].count();
+        if (!fluid && recipe.chance().length > 0) made = made * recipe.chance()[0] / 1000;
+        return recipe.part() ? made * (1000 + cardExtra()) / 1000 : made;
+    }
+
     private boolean outputFull() {
+        return stuck() != 0 || stuckFluid() != 0;
+    }
+
+    /** What the recipe makes and has no room for any more, or 0. */
+    public int stuck() {
         for (int i = 0; i < out.length; i++) {
             Stack s = recipe.out()[i];
             int max = isFurnace() ? f.catalog.stackSize(s.item()) : s.count() * Math.max(2, craftsPerSecond(recipe));
-            if (out[i] + s.count() > Math.max(max, s.count())) return true;
+            if (out[i] + s.count() > Math.max(max, s.count())) return s.item();
         }
-        for (int i = 0; i < recipe.fluidOut().length; i++) {
+        return 0;
+    }
+
+    /** The same for fluids. */
+    public int stuckFluid() {
+        for (int i = 0; recipe != null && i < recipe.fluidOut().length; i++) {
             Stack s = recipe.fluidOut()[i];
-            if (!Ways.take(waysOut[i], s.item(), s.count() * FluidNode.UNIT)) return true;
+            if (!Ways.take(waysOut[i], s.item(), s.count() * FluidNode.UNIT)) return s.item();
         }
-        return false;
+        return 0;
+    }
+
+    /** The first ingredient that the next craft still waits for, or 0. */
+    public int missing() {
+        for (int i = 0; i < in.length; i++) if (in[i] < recipe.in()[i].count()) return recipe.in()[i].item();
+        return 0;
+    }
+
+    /** The same for fluids. */
+    public int missingFluid() {
+        for (int i = 0; recipe != null && i < recipe.fluidIn().length; i++) {
+            Stack s = recipe.fluidIn()[i];
+            if (!Ways.hold(waysIn[i], s.count() * FluidNode.UNIT)) return s.item();
+        }
+        return 0;
     }
 
     private boolean start() {
-        for (int i = 0; i < in.length; i++) if (in[i] < recipe.in()[i].count()) return false;
+        if (missing() != 0 || missingFluid() != 0) return false;
         Stack[] fluids = recipe.fluidIn();
-        for (int i = 0; i < fluids.length; i++) if (!Ways.hold(waysIn[i], fluids[i].count() * FluidNode.UNIT)) return false;
         for (int i = 0; i < fluids.length; i++) Ways.drain(waysIn[i], fluids[i].count() * FluidNode.UNIT);
         for (int i = 0; i < in.length; i++) in[i] -= recipe.in()[i].count();
         running = true;

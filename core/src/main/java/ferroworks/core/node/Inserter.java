@@ -63,6 +63,22 @@ public final class Inserter extends Machine implements Filtered {
         return count;
     }
 
+    /** Only while there is enough to pick up and room for it. */
+    @Override
+    public long rate(Factory f) {
+        return 20L * 60 * 1000 * proto.speed() * hand() / CYCLE;
+    }
+
+    /** Whether there is anything behind it that can hold items. */
+    public boolean hasSource() {
+        return source != null || sourceBelt != null;
+    }
+
+    /** The same for the place in front of it. */
+    public boolean hasTarget() {
+        return target != null || targetBelt != null;
+    }
+
     /** How many items it can carry. */
     public int hand() {
         return Math.max(1, proto.supply());

@@ -11,6 +11,7 @@ import ferroworks.core.Stack;
 import ferroworks.core.fluid.Box;
 import ferroworks.core.fluid.Cooler;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
@@ -19,6 +20,8 @@ import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Drill;
+import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
@@ -26,8 +29,10 @@ import ferroworks.core.power.Battery;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import ferroworks.mod.MachineRecipe;
+import ferroworks.mod.Reason;
 import ferroworks.mod.card.CardItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
@@ -50,8 +55,9 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import java.util.Comparator;
 import java.util.List;
 
-/** One menu for everything that holds items: chests, furnaces, assemblers and whatever burns fuel. */
+/** One menu for everything that holds items or can be set: chests, furnaces, assemblers, inserters and whatever burns fuel. */
 public final class NodeMenu extends AbstractContainerMenu {
+    /** The status is one of {@link Reason}. */
     public static final int PROGRESS = 0, FUEL = 1, STATUS = 2, RECIPE = 3, LIMIT = 4;
     /**
      * Only for big machines: the size, how many small machines it is worth, what is wrong with it, and where that is,
@@ -59,7 +65,7 @@ public final class NodeMenu extends AbstractContainerMenu {
      */
     public static final int WIDTH = 5, HEIGHT = 6, DEPTH = 7, UNITS = 8, FAULT = 9, FAULT_CELL = 10, MISSING = 11, FAULT_X = 12, FAULT_Y = 13, FAULT_Z = 14;
     /** The two halves of a number that is too large for one: units in a tank, kilowatts from a turbine, or kilojoules in a battery. */
-    private static final int LARGE = 15;
+    public static final int LARGE = 15;
     /** How many cards fit in, and what those inside do in thousandths. */
     public static final int CARD_SLOTS = 17, SPEED = 18, POWER = 19, POLLUTION = 20, EXTRA = 21;
     /**
@@ -71,20 +77,41 @@ public final class NodeMenu extends AbstractContainerMenu {
     public static final int CURRENT = 27;
     /** How many there are of each of {@link Content#CARDS}. */
     public static final int CARDS = 28;
+    /** The item or fluid that the status is about. */
+    public static final int ABOUT = CARDS + 9;
+    /**
+     * Large numbers in two halves: tenths of an item per minute at full power, watts in hundreds, how fast a crafter is
+     * in thousandths, and what is left in the ground.
+     */
+    public static final int RATE = ABOUT + 1, USES = RATE + 2, STRENGTH = USES + 2, LEFT = STRENGTH + 2;
+    /** The registry number of an item, or 0: the ore under a drill, or the only thing that an inserter moves. */
+    public static final int WHAT = LEFT + 2;
     /** Two numbers for each gauge: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
-    public static final int FLUIDS = CARDS + 9;
+    public static final int FLUIDS = WHAT + 1;
 
     /** Buttons that change the size of a big machine, pour a tank out and take cards out. Lower ones choose recipes. */
     private static final int SIZE_BUTTON = 1 << 20, EMPTY_BUTTON = SIZE_BUTTON + 100, CARD_BUTTON = SIZE_BUTTON + 200;
     /** Buttons of reactors. The last one is the first of 101 that hold the rods at a height in percent. */
     public static final int AUTO_BUTTON = SIZE_BUTTON + 300, RESTART_BUTTON = AUTO_BUTTON + 1, ROD_BUTTON = AUTO_BUTTON + 10;
+    /** The first of the buttons that make an inserter move only one item. The registry number of the item is added to it. */
+    public static final int FILTER_BUTTON = SIZE_BUTTON + (1 << 17);
     /** Where the slot for cards is, to the right of the window. */
-    public static final int CARD_X = 182, CARD_Y = 20;
+    public static final int CARD_Y = 20;
     /** Height of the lines about the size of a big machine. */
     public static final int STRIP = 44;
 
-    /** Rows of recipes on the screen at once. */
-    public static final int ROWS = 5;
+    /** Recipes in one row, and the size of each. */
+    public static final int COLUMNS = 11, CELL = 18;
+    /** Height of the lines above and between the recipes. */
+    public static final int HEADING = 11, FOLD = 14;
+    /** Where the tabs of the groups are, or the list without them, and how much higher the tabs are. */
+    private static final int HEAD = 50, TABS = 22;
+    /** So many recipes that groups and a search field help. */
+    private static final int MANY = 4 * COLUMNS;
+    /** The window has to fit on the smallest screen, which is 240 high. */
+    private static final int LOWEST = 156;
+    /** Width of the bar of a crafter and of a gauge beside it, with the gap. */
+    public static final int BAR = 22, GAUGE = 14;
 
     /** Slots are in this order: inputs or chest slots, outputs, fuel. {@code fuel} is -1 when there is none. */
     public record Layout(int in, int out, int fuel) {
@@ -113,6 +140,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
 
         static Gauges of(Proto p) {
+            if (p.kind() == Kind.BOILER) return new Gauges(1, 1);
             if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
             return switch (p.shape()) {
                 case FURNACE, BANK -> new Gauges(0, 0);
@@ -135,8 +163,14 @@ public final class NodeMenu extends AbstractContainerMenu {
     public final ContainerData data;
     /** Recipes an assembler can be set to, in the same order on both sides. */
     public final List<RecipeHolder<MachineRecipe>> recipes;
-    /** Height of the part above the player's inventory. */
-    public final int top;
+    /** Width of the window, and height of the part above the player's inventory. */
+    public final int width, top;
+    /** Where the list of recipes begins and how much of it is seen at once. Only crafters have one. */
+    public final int listY, listHeight;
+    /** True when there are tabs and a search field above the list. */
+    public final boolean tabs;
+    /** Crafters: where the bar and the free space to the right of the products begin. */
+    public final int barX, sideX;
     private final Level level;
     private final Container container;
     private final Factory factory;
@@ -144,7 +178,12 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     public static boolean hasMenu(Proto p) {
         return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
-                || p.shape() != null || p.slots() > 0 || p.burner() && p.kind() != Kind.INSERTER;
+                || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.shape() != null || p.slots() > 0 || p.burner();
+    }
+
+    /** Machines whose window tells about one item: the ore below, or what is moved. */
+    public static boolean tells(Proto p) {
+        return p.kind() == Kind.DRILL || p.kind() == Kind.PUMPJACK || p.kind() == Kind.INSERTER;
     }
 
     /** False for a recipe with more fluids than the machine has openings. */
@@ -154,7 +193,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     /** True when the machine holds items, even if it has no screen. */
     public static boolean hasSlots(Proto p) {
-        return (hasMenu(p) || p.burner()) && Layout.of(p).size() > 0;
+        return hasMenu(p) && Layout.of(p).size() > 0;
     }
 
     /** Client side. */
@@ -189,29 +228,42 @@ public final class NodeMenu extends AbstractContainerMenu {
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable() && hasRoom(proto, h.value()))
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
 
-        if (proto.kind() == Kind.CHEST) {
-            int rows = (layout.in + 8) / 9;
-            top = 18 + rows * 18 + 14;
+        boolean crafter = proto.kind() == Kind.CRAFTER, big = proto.shape() != null;
+        width = crafter ? 214 : 176;
+        tabs = crafter && recipes.size() > MANY;
+        listY = HEAD + (tabs ? TABS : 0);
+        int rows = (recipes.size() + COLUMNS - 1) / COLUMNS, strip = big ? STRIP : 0;
+        listHeight = !crafter ? 0 : Math.min(LOWEST - 2 - strip - listY, HEADING + rows * CELL + 1 + FOLD);
+        if (crafter) {
+            top = listY + listHeight + 2 + strip;
+            int x = 8 + layout.in * CELL;
+            for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 8 + i * CELL, 18));
+            // The gauges are in between, see gaugeX.
+            barX = x + (gauges.in > 0 ? 2 + gauges.in * GAUGE : 4);
+            x = barX + BAR + 4;
+            for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, x + i * CELL, 18));
+            x += layout.out * CELL + gauges.out * GAUGE;
+            if (layout.fuel >= 0) addSlot(new NodeSlot(layout.fuel, x + 4, 18));
+            sideX = Math.max(128, x + (layout.fuel >= 0 ? CELL + 8 : 4));
+        } else if (proto.kind() == Kind.CHEST) {
+            top = 18 + (layout.in + 8) / 9 * 18 + 18;
             for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 8 + i % 9 * 18, 18 + i / 9 * 18));
+            barX = sideX = 0;
         } else {
-            // Below the slots of a crafter is a grid with nine recipes in a row.
-            top = (proto.kind() == Kind.CRAFTER ? 60 + Math.min(ROWS, (recipes.size() + 8) / 9) * 18 : 84) + (proto.shape() == null ? 0 : STRIP);
+            top = big ? 84 + STRIP : 96;
+            barX = sideX = 72;
             if (proto.kind() == Kind.REACTOR) {
                 addSlot(new NodeSlot(0, 8, 20));
                 addSlot(new NodeSlot(1, 8, 46));
             } else {
-                for (int i = 0; i < layout.in; i++) {
-                    addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 22));
-                }
-                for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 31));
+                for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 44 + i * 18, 22));
+                for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124 + i * 18, 22));
             }
-            if (layout.fuel >= 0) {
-                boolean picks = proto.kind() == Kind.CRAFTER;
-                addSlot(new NodeSlot(layout.fuel, picks ? 150 : 44, picks ? 20 : layout.in == 0 ? 31 : 53));
-            }
+            if (layout.fuel >= 0) addSlot(tells(proto) ? new NodeSlot(layout.fuel, 151, 26) : new NodeSlot(layout.fuel, 44, layout.in == 0 ? 31 : 53));
         }
-        for (int i = 0; i < 27; i++) addSlot(new Slot(inv, 9 + i, 8 + i % 9 * 18, top + i / 9 * 18));
-        for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, 8 + i * 18, top + 58));
+        int left = (width - 9 * 18) / 2 + 1;
+        for (int i = 0; i < 27; i++) addSlot(new Slot(inv, 9 + i, left + i % 9 * 18, top + i / 9 * 18));
+        for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, left + i * 18, top + 58));
         if (proto.slots() > 0) addSlot(new CardSlot());
         addDataSlots(data);
     }
@@ -225,11 +277,13 @@ public final class NodeMenu extends AbstractContainerMenu {
                         : node instanceof Cooler c && c.most() > 0 ? (int) (c.cooled() * 1000 / c.most()) : 0;
                 case FUEL -> node instanceof Machine m && m.burner != null && m.burner.energyMax > 0
                         ? (int) (m.burner.energy * 1000 / m.burner.energyMax) : 0;
-                case STATUS -> node.status.ordinal();
+                case STATUS -> Reason.of(factory, node).why().ordinal();
+                case ABOUT -> Reason.of(factory, node).what();
                 case RECIPE -> node instanceof Crafter c ? recipeIndex(c.recipe()) + 1 : 0;
                 case LIMIT -> node instanceof Chest c ? c.limit : 0;
-                case LARGE -> (int) (large() >> 15);
-                case LARGE + 1 -> (int) (large() & 0x7FFF);
+                case LARGE, RATE, USES, STRENGTH, LEFT -> (int) (Math.min(wide(i), MOST) >> 15);
+                case LARGE + 1, RATE + 1, USES + 1, STRENGTH + 1, LEFT + 1 -> (int) (Math.min(wide(i - 1), MOST) & 0x7FFF);
+                case WHAT -> what();
                 case CARD_SLOTS -> node instanceof Machine m ? m.cardSlots() : 0;
                 case SPEED -> node instanceof Machine m ? m.cardSpeed() : 0;
                 case POWER -> node instanceof Machine m ? m.cardPower() : 0;
@@ -243,6 +297,23 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case TRIPPED -> node instanceof Reactor r && r.tripped() ? 1 : 0;
                 default -> i < CARDS ? body(i) : i < FLUIDS ? cards(i - CARDS) : fluid((i - FLUIDS) / 2, (i - FLUIDS) % 2 == 0);
             };
+        }
+
+        private static final long MOST = (1L << 30) - 1;
+
+        private long wide(int which) {
+            return switch (which) {
+                case RATE -> node instanceof Machine m ? m.rate(factory) / 100 : 0;
+                case USES -> node instanceof Machine m ? m.watts() / 100 : 0;
+                case STRENGTH -> node instanceof Crafter c ? c.speed() : 0;
+                case LEFT -> node instanceof Drill d ? d.left(factory) : node instanceof Pumpjack p ? p.yield(factory) / Pumpjack.PER_PERCENT : 0;
+                default -> large();
+            };
+        }
+
+        private int what() {
+            int item = node instanceof Drill d ? d.ore() : node instanceof Inserter i ? i.filter() : 0;
+            return item == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(factory.catalog, item));
         }
 
         private long large() {
@@ -327,7 +398,26 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     /** The units in a tank, the kilowatts that a turbine or reactor makes, the units of steam that a tower cools, or the kilojoules in a battery. */
     public int largeNumber() {
-        return (data.get(LARGE) << 15) + data.get(LARGE + 1);
+        return number(LARGE);
+    }
+
+    /** One of the numbers that are sent in two halves. */
+    public int number(int which) {
+        return (data.get(which) << 15) + data.get(which + 1);
+    }
+
+    /** What the machine is doing, or what keeps it from working. */
+    public Reason reason() {
+        return Reason.values()[data.get(STATUS)];
+    }
+
+    public Component status() {
+        return reason().text(data.get(ABOUT) & 0xFFFF);
+    }
+
+    /** The item that the window tells about, or air. */
+    public Item what() {
+        return BuiltInRegistries.ITEM.byId(data.get(WHAT) & 0xFFFF);
     }
 
     public Shape.Size size() {
@@ -369,7 +459,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     /** Whatever is put in here goes to the cards of the machine, so this slot is always empty. */
     private final class CardSlot extends Slot {
         CardSlot() {
-            super(new SimpleContainer(1), 0, CARD_X, CARD_Y);
+            super(new SimpleContainer(1), 0, width + 6, CARD_Y);
         }
 
         private int room() {
@@ -423,6 +513,11 @@ public final class NodeMenu extends AbstractContainerMenu {
     }
 
     private boolean special(Player player, int button) {
+        if (button >= FILTER_BUTTON) {
+            if (!(node instanceof Inserter i) || button - FILTER_BUTTON >= BuiltInRegistries.ITEM.size()) return false;
+            i.setFilter(Content.id(factory.catalog, BuiltInRegistries.ITEM.byId(button - FILTER_BUTTON)));
+            return true;
+        }
         if (button >= AUTO_BUTTON) {
             if (!(node instanceof Reactor r)) return false;
             if (button == RESTART_BUTTON) return r.restart();

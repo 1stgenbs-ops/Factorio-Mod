@@ -43,6 +43,15 @@ public final class Lab extends Machine {
         return (int) (max * 1000 / Research.UNIT);
     }
 
+    /** A science pack that the current technology needs and that is not here, or 0. */
+    public int missing() {
+        Research.Tech t = f.research.current();
+        for (int i = 0; t != null && i < count.length; i++) {
+            if (t.packs()[i] > 0 && (opened[i] + count[i] * Research.UNIT) / t.packs()[i] == 0) return f.catalog.packs[i];
+        }
+        return 0;
+    }
+
     @Override
     public int accepts(int item) {
         for (int i = 0; i < count.length; i++) if (f.catalog.packs[i] == item) return Math.max(0, WANTED - count[i]);

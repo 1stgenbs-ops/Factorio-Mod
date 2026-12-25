@@ -52,7 +52,9 @@ public class MachineBlock extends Block {
 
     private static final VoxelShape BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
             INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), TUNNEL = box(3, 0, 3, 13, 12, 13), POLE = box(6, 0, 6, 10, 16, 10),
-            CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), INNER = box(1, 1, 1, 15, 15, 15), WALL = box(0, 0, 0, 16, 24, 16);
+            CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), INNER = box(1, 1, 1, 15, 15, 15), WALL = box(0, 0, 0, 16, 24, 16),
+            // The arm can be clicked, too.
+            ARM = Shapes.or(INSERTER, box(5, 5, 5, 11, 14, 11));
 
     /** How a belt looks. The names tell where the items come from, or which way it slopes. */
     public enum BeltShape implements StringRepresentable {
@@ -147,7 +149,7 @@ public class MachineBlock extends Block {
         return switch (proto.kind()) {
             case BELT -> BELT;
             case SPLITTER, UNDERGROUND, PUMP, SOLAR -> LOW;
-            case INSERTER -> INSERTER;
+            case INSERTER -> ARM;
             case PIPE, HEAT_PIPE -> PIPE;
             case TUNNEL -> TUNNEL;
             case POLE -> proto.supply() > 9 ? CHEST : POLE;
@@ -158,10 +160,10 @@ public class MachineBlock extends Block {
         };
     }
 
-    /** Like fences, walls are too high to jump over. */
+    /** Like fences, walls are too high to jump over. Arms of inserters stop nobody. */
     @Override
     protected VoxelShape getCollisionShape(BlockState s, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return proto.kind() == Kind.WALL ? WALL : super.getCollisionShape(s, level, pos, context);
+        return proto.kind() == Kind.WALL ? WALL : proto.kind() == Kind.INSERTER ? INSERTER : super.getCollisionShape(s, level, pos, context);
     }
 
     @Override

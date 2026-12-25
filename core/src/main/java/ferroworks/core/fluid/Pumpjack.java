@@ -34,6 +34,11 @@ public final class Pumpjack extends FluidNode {
         return seep == Long.MIN_VALUE ? 0 : f.deposits.amount(seep);
     }
 
+    @Override
+    public long rate(Factory f) {
+        return 60L * this.yield(f) * MILLI_PER_PERCENT / PER_PERCENT * proto.speed() / 1000 * cardSpeed() / 1000 * (1000 + cardExtra()) / 1000;
+    }
+
     private long seep(Factory f) {
         for (int y = 1; y <= DEPTH; y++) {
             long cell = Pos.add(pos, 0, -y, 0);

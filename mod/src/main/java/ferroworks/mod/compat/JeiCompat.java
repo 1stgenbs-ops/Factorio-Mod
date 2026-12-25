@@ -17,10 +17,12 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
@@ -112,6 +114,28 @@ public final class JeiCompat implements IModPlugin {
             public List<Rect2i> getGuiExtraAreas(NodeScreen s) {
                 return s.sides();
             }
+        });
+        // Items can be dragged from the list into the filter of an inserter.
+        r.addGhostIngredientHandler(NodeScreen.class, new IGhostIngredientHandler<>() {
+            @Override
+            public <I> List<Target<I>> getTargetsTyped(NodeScreen s, ITypedIngredient<I> what, boolean start) {
+                ItemStack stack = what.getItemStack().orElse(ItemStack.EMPTY);
+                if (s.filterArea() == null || stack.isEmpty()) return List.of();
+                return List.of(new Target<>() {
+                    @Override
+                    public Rect2i getArea() {
+                        return s.filterArea();
+                    }
+
+                    @Override
+                    public void accept(I dropped) {
+                        s.setFilter(stack.getItem());
+                    }
+                });
+            }
+
+            @Override
+            public void onComplete() {}
         });
     }
 

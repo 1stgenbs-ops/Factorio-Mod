@@ -9,6 +9,7 @@ import ferroworks.core.fluid.Engine;
 import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Heat;
+import ferroworks.core.fluid.Mover;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Segment;
@@ -54,17 +55,19 @@ public final class Readout {
             case Pole p when p.net != null -> power(p);
             case Coupler c -> coupler(c);
             case Battery b -> battery(b);
-            case Solar s -> s.status == Status.WORKING ? text("makes", s.output * 20 / 1000, s.proto.watts() / 1000) : status(s.status);
+            case Solar s -> s.status == Status.WORKING ? text("makes", s.output * 20 / 1000, s.proto.watts() / 1000) : why(f, s);
             case Port p when p.control() == null -> text("port.alone");
-            case Port p when p.filter() == 0 && p.box().only() > 0 -> text(p.gives() ? "port.gives" : "port.takes", fluidName(f, p.box().only()), status(p.control().status));
+            case Port p when p.filter() == 0 && p.box().only() > 0 -> text(p.gives() ? "port.gives" : "port.takes", fluidName(f, p.box().only()), why(f, p.control()));
             case Part p -> text(p.cell == null ? "part.wall" : "part.inner");
             case BeltNode b -> b.isSplitter() ? splitter(f, b) : null;
             case Filtered i -> {
-                Status s = n instanceof Port p ? p.control().status : n.status;
-                yield i.filter() == 0 ? status(s) : text("filter", item(f, i.filter()), status(s));
+                Reason.Found s = Reason.of(f, n instanceof Port p ? p.control() : n);
+                yield i.filter() == 0 ? s.text() : text("filter", item(f, i.filter()), s.text());
             }
-            case Pumpjack p -> text("pumpjack", status(n.status), p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f))));
-            case Exchanger e -> text("exchanger", status(e.status), e.degrees());
+            case Pumpjack p -> text("pumpjack", why(f, n), p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f))));
+            case Exchanger e -> text("exchanger", why(f, e), e.degrees());
+            case Engine e -> text("engine", why(f, e), e.output * 20 / 1000, e.proto.watts() / 1000);
+            case Mover m -> why(f, m);
             case FluidNode p -> fluid(f, p.boxes()[p.boxes().length - 1].segment);
             default -> null;
         };
@@ -78,7 +81,7 @@ public final class Readout {
         // The parts of a larger machine speak for the whole, except for its ports.
         Node n = block.master();
         switch (n) {
-            case Pole p when p.net == null -> lines.add(status(Status.NO_POWER));
+            case Pole p when p.net == null -> lines.add(Reason.NO_POWER.text(0));
             case Pole p -> {
                 lines.add(power(p));
                 if (!p.net.solars.isEmpty()) lines.add(text("network.sun", p.net.sunlight * 20 / 1000));
@@ -96,58 +99,56 @@ public final class Readout {
                 if (c.net != null) lines.add(text("moves", c.moved * 20 / 1000));
             }
             case BeltNode b when b.isSplitter() -> lines.add(b.belt.paired() ? order(b) : splitter(f, b));
-            case Frame p -> lines.add(colored(Status.INCOMPLETE));
+            case Frame p -> lines.add(new Reason.Found(Reason.INCOMPLETE, 0).colored());
             case Port p -> {
-                lines.add(p.control() == null ? text("port.alone").withStyle(ChatFormatting.GOLD) : colored(p.control().status));
+                if (p.control() == null) lines.add(text("port.alone").withStyle(ChatFormatting.GOLD));
+                else state(lines, f, p.control());
                 if (p.box().only() > 0) lines.add(text(p.gives() ? "port.gives_only" : "port.takes_only", fluidName(f, p.box().only())));
             }
             case Part p -> lines.add(text(p.cell == null ? "part.wall" : "part.inner").withStyle(ChatFormatting.GRAY));
             case Big b when b.body() != null && !b.body().complete() -> lines.add(Bodies.fault(b.body()).copy().withStyle(ChatFormatting.GOLD));
             case Turbine t -> {
-                lines.add(colored(t.status));
+                state(lines, f, t);
                 lines.add(text("makes", t.output * 20 / 1000, t.most() * 20 / 1000));
             }
             case Reactor r -> {
-                lines.add(colored(r.status));
+                state(lines, f, r);
                 lines.add(text("temperature", r.degrees()));
                 lines.add(text("makes_heat", tenths(r.made() * 20 / 1e6), r.most() * 20 / 1_000_000));
                 lines.add(text(r.mode() == Reactor.AUTO ? "rods.auto" : "rods.held", r.rods() / 10));
                 lines.add(text("cells", r.cells(), r.used()));
             }
             case Cooler c -> {
-                lines.add(colored(c.status));
+                state(lines, f, c);
                 lines.add(text("cools", c.cooled() * 20 / FluidNode.UNIT, c.most() * 20 / FluidNode.UNIT));
             }
-            case Exchanger e -> lines.add(colored(e.status));
+            case Exchanger e -> state(lines, f, e);
             case Vat v -> lines.add(text("fluid", fluidName(f, v.fluid()), v.amount() / FluidNode.UNIT, v.capacity() / FluidNode.UNIT));
             case Battery b -> {
                 lines.add(battery(b));
-                if (b.status == Status.NO_POWER) lines.add(colored(b.status));
+                if (b.status == Status.NO_POWER) state(lines, f, b);
             }
             case Solar s -> {
-                lines.add(colored(s.status));
+                state(lines, f, s);
                 lines.add(text("makes", s.output * 20 / 1000, s.proto.watts() / 1000));
             }
-            case Engine e -> lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
+            case Engine e -> {
+                state(lines, f, e);
+                lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
+            }
             case Chest c -> {
                 if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
             }
             case Turret t -> {
-                lines.add(colored(t.status));
+                state(lines, f, t);
                 if (t.rounds() > 0) lines.add(text("rounds", t.rounds()));
             }
             // Pipes and tanks have nothing to do.
             case FluidNode p when p.getClass() == FluidNode.class -> {}
-            case Machine m -> lines.add(colored(m.status));
+            case Machine m -> state(lines, f, m);
             default -> {}
         }
         if (n instanceof Big b && b.body() != null && b.body().complete()) lines.add(Bodies.worth(b.body().shape, b.body().units(), n.proto.supply()));
-        if (n instanceof Crafter c && c.status == Status.NO_OUTPUT_BLOCK && c.fluidWithoutPort(true) != 0) {
-            lines.add(text("port.no_output", fluidName(f, c.fluidWithoutPort(true))).withStyle(ChatFormatting.GOLD));
-        }
-        if (n instanceof Crafter c && c.status == Status.NO_INPUT_BLOCK && c.fluidWithoutPort(false) != 0) {
-            lines.add(text("port.no_input", fluidName(f, c.fluidWithoutPort(false))).withStyle(ChatFormatting.GOLD));
-        }
         if (n instanceof Filtered i && i.filter() != 0) lines.add(text(n instanceof BeltNode ? "splitter.only" : "only", item(f, i.filter())));
         if (n instanceof Crafter c && c.recipe() != null) lines.add(text("makes_item", c.recipe().out().length > 0 ? item(f, c.recipe().out()[0].item())
                 : MachineRecipe.Fluid.title(f.catalog.fluids.name(c.recipe().fluidOut()[0].item()))));
@@ -157,7 +158,6 @@ public final class Readout {
         }
         if (n instanceof Drill d) {
             lines.add(text("ore_left", d.left(f)));
-            if (d.needsAcid() && d.status == Status.NO_INPUT) lines.add(text("needs_acid").withStyle(ChatFormatting.GOLD));
         }
         if (n instanceof Pumpjack p) lines.add(text("oil_rate", p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f)))));
         if (n instanceof Machine m && m.needsElectricity() && m.net != null) {
@@ -187,16 +187,16 @@ public final class Readout {
         return s.item() == f.catalog.oil ? text("oil_rate", s.count() / Pumpjack.PER_PERCENT, tenths(oilPerSecond(s.count()))) : text("ore_left", s.count());
     }
 
-    public static MutableComponent status(Status s) {
-        return Component.translatable("status.ferroworks." + s.name().toLowerCase(Locale.ROOT));
+    /** What the machine is doing, or what keeps it from working. */
+    private static Component why(Factory f, Node n) {
+        return Reason.of(f, n).text();
     }
 
-    private static Component colored(Status s) {
-        return status(s).withStyle(switch (s) {
-            case WORKING -> ChatFormatting.GREEN;
-            case IDLE, NO_INPUT, OUTPUT_FULL, NO_SUN -> ChatFormatting.YELLOW;
-            default -> ChatFormatting.GOLD;
-        });
+    /** The same in colour, and what the player can do about it. */
+    private static void state(List<Component> lines, Factory f, Node n) {
+        Reason.Found found = Reason.of(f, n);
+        lines.add(found.colored());
+        if (found.why().help() != null) lines.add(found.why().help().copy().withStyle(ChatFormatting.GRAY));
     }
 
     private static Component power(Pole p) {

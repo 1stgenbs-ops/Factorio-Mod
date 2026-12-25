@@ -1,25 +1,34 @@
 package ferroworks.mod.test;
 
+import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
+import ferroworks.core.node.Drill;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.MachineRecipe;
+import ferroworks.mod.Reason;
 import ferroworks.mod.block.Handling;
 import ferroworks.mod.block.MachineBlock;
+import ferroworks.mod.menu.NodeMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -31,6 +40,7 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static ferroworks.mod.test.FactoryTests.ROOM;
@@ -179,6 +189,68 @@ public final class HandlingTests {
         Handling.act(p, BlockPos.of(chest.pos), Handling.Deed.PASTE);
         Handling.act(p, BlockPos.of(b.pos), Handling.Deed.PASTE);
         h.assertTrue(b.recipe() == a.recipe() && b.cards.total() == 1 && p.getInventory().countItem(ours("speed_card")) == 0, "the same recipe, and as many cards as there were");
+        h.succeed();
+    }
+
+    private static String key(Component c) {
+        return ((TranslatableContents) c.getContents()).getKey();
+    }
+
+    /** Machines tell what exactly is wrong, and there are words for all of it. */
+    @GameTest(template = ROOM)
+    public static void machinesNameTheRealProblem(GameTestHelper h) {
+        Language words = Language.getInstance();
+        for (Reason r : Reason.values()) {
+            h.assertTrue(words.has(key(r.text(0))), "no words for " + r);
+            h.assertTrue(r.help() == null || words.has(key(r.help())), "no help for " + r);
+        }
+        Factory f = factory(h);
+        Crafter a = (Crafter) put(h, "assembler", 1, 2, 1, Direction.NORTH), furnace = (Crafter) put(h, "stone_furnace", 3, 2, 1, Direction.NORTH);
+        Inserter arm = (Inserter) put(h, "inserter", 6, 2, 1, Direction.EAST);
+        Node drill = put(h, "burner_drill", 1, 2, 5, Direction.NORTH), engine = put(h, "steam_engine", 6, 2, 5, Direction.NORTH);
+        a.setRecipe(f.catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
+        h.runAfterDelay(10, () -> {
+            h.assertTrue(Reason.of(f, a).why() == Reason.NO_POLE, "no pole near the assembler, but " + Reason.of(f, a));
+            h.assertTrue(Reason.of(f, furnace).why() == Reason.NOTHING_TO_SMELT, "an empty furnace, but " + Reason.of(f, furnace));
+            h.assertTrue(Reason.of(f, drill).why() == Reason.NO_ORE, "no ore, but " + Reason.of(f, drill));
+            h.assertTrue(Reason.of(f, engine).why() == Reason.NO_POLE, "an engine alone, but " + Reason.of(f, engine));
+            put(h, "small_pole", 3, 2, 3, Direction.NORTH);
+            put(h, "small_pole", 5, 2, 4, Direction.NORTH);
+        });
+        h.runAfterDelay(20, () -> {
+            h.assertTrue(Reason.of(f, a).why() == Reason.NO_POWER, "a pole without power, but " + Reason.of(f, a));
+            h.assertTrue(Reason.of(f, engine).why() == Reason.NO_STEAM, "no steam, but " + Reason.of(f, engine));
+            h.assertTrue(Reason.of(f, arm).why() == Reason.NO_POLE || Reason.of(f, arm).why() == Reason.NO_POWER || Reason.of(f, arm).why() == Reason.NO_SOURCE, "an arm without anything, but " + Reason.of(f, arm));
+            h.assertTrue(a.missing() == id(h, ours("iron_plate")), "plates are missing");
+            h.succeed();
+        });
+    }
+
+    /** The window of an inserter sets its filter, that of a drill tells what comes out and how long it lasts. */
+    @GameTest(template = ROOM)
+    public static void windowsOfInsertersAndDrills(GameTestHelper h) {
+        Factory f = factory(h);
+        Inserter arm = (Inserter) put(h, "inserter", 2, 2, 2, Direction.EAST);
+        ServerPlayer p = player(h, arm);
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), f, arm);
+        h.assertTrue(menu.clickMenuButton(p, NodeMenu.FILTER_BUTTON + BuiltInRegistries.ITEM.getId(Items.COAL)) && arm.filter() == id(h, Items.COAL), "only coal");
+        h.assertTrue(menu.what() == Items.COAL, "the window shows it");
+        h.assertTrue(menu.clickMenuButton(p, NodeMenu.FILTER_BUTTON) && arm.filter() == 0 && menu.what() == Items.AIR, "and anything again");
+        Drill drill = (Drill) put(h, "burner_drill", 5, 2, 2, Direction.NORTH);
+        h.assertTrue(new NodeMenu(1, p.getInventory(), f, drill).what() == Items.AIR, "no ore below");
+        h.succeed();
+    }
+
+    /** Descriptions of machines only use words that exist. */
+    @GameTest(template = ROOM)
+    public static void descriptionsAreComplete(GameTestHelper h) {
+        Language words = Language.getInstance();
+        for (var b : Content.MACHINES.values()) {
+            List<Component> lines = new ArrayList<>();
+            ItemStack s = new ItemStack(b.get());
+            s.getItem().appendHoverText(s, Item.TooltipContext.of(h.getLevel()), lines, TooltipFlag.NORMAL);
+            for (var line : lines) h.assertTrue(!(line.getContents() instanceof TranslatableContents t) || words.has(t.getKey()), "no words for " + line);
+        }
         h.succeed();
     }
 }

@@ -138,6 +138,16 @@ public abstract class Machine extends Node {
         intake += joules;
     }
 
+    /** What it uses while it works, with its cards. */
+    public final long watts() {
+        return perTick * 20;
+    }
+
+    /** Thousandths of an item, or of a unit of fluid, that it makes or moves per minute at full power. 0 if it makes nothing. */
+    public long rate(Factory f) {
+        return 0;
+    }
+
     /** Uses up to this much of what the cable has brought and returns how much there was. */
     public final long useIntake(long joules) {
         long n = Math.min(intake, joules);

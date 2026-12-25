@@ -56,6 +56,22 @@ public final class CircuitTests {
         });
     }
 
+    /** A machine may hold more of an item than one stack of the game, but a larger stack in a hand could not be saved. */
+    @GameTest(template = "large")
+    public static void aWindowHandsOutNoMoreThanAStack(GameTestHelper h) {
+        Chest chest = (Chest) put(h, "iron_chest", 1, 2, 1, Direction.NORTH);
+        int plate = FactoryTests.id(h, FactoryTests.ours("iron_plate"));
+        chest.set(0, plate, 1000);
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), factory(h), chest);
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, p);
+        ItemStack held = menu.getCarried();
+        h.assertTrue(held.getCount() == held.getMaxStackSize(), "one stack in the hand, not " + held.getCount());
+        h.assertTrue(chest.count[0] == 1000 - held.getCount(), "the rest stays: " + chest.count[0]);
+        held.save(h.getLevel().registryAccess());
+        h.succeed();
+    }
+
     @GameTest(template = "large", timeoutTicks = 400)
     public static void combinatorChainControlsAnInserter(GameTestHelper h) {
         Factory f = factory(h);

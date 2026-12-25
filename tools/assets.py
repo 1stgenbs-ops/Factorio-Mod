@@ -1362,7 +1362,7 @@ def circuits():
                    # Input at the back, output at the front.
                    box((6, 3, 14), (10, 6, 15.5), mark),
                    box((6, 3, 0.5), (10, 6, 2), "arrow"),
-                   look.glow(box((12, 10, 3), (13.5, 11, 4.5), led)) if suffix else box((12, 10, 3), (13.5, 11, 4.5), led),
+                   look.glow(box((12, 10, 3), (13.5, 11, 4.5), "led")) if suffix else box((12, 10, 3), (13.5, 11, 4.5), "led"),
                    box((3, 10, 4), (8, 11, 12), "screen")]
             model("block/" + kind + suffix, {"base": "combinator", "top": "combinator_top", "screen": "combinator_screen", "arrow": "combinator_arrow",
                                              "led": led, mark: mark}, els)
@@ -2002,7 +2002,7 @@ def language():
         "wire.cannot": "Circuit wires do not join this block", "wire.cut": "Took away %s wires", "wire.none": "No wires of this colour here",
         "circuit.title": "Circuit Network", "circuit.on": "On", "circuit.off": "Off", "circuit.input": "If", "circuit.output": "Out",
         "circuit.number": "Number", "circuit.signal": "Signal", "circuit.count": "Count", "circuit.one": "1",
-        "circuit.choose": "Choose", "circuit.pick": "Choose a signal", "circuit.clear": "Clear",
+        "circuit.choose": "Choose", "circuit.search": "Type to search", "circuit.clear": "Clear",
         "circuit.condition.on": "Circuit condition: on", "circuit.condition.off": "Circuit condition: off",
         "circuit.enabled": "Circuit condition met", "circuit.disabled": "Switched off by the circuit",
         "circuit.signals.in": "Input signals", "circuit.signals.out": "Output signals", "circuit.signals.none": "None", "circuit.signals.more": "and %s more",

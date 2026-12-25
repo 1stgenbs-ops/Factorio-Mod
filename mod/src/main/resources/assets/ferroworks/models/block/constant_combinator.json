@@ -296,7 +296,7 @@
       ],
       "faces": {
         "north": {
-          "texture": "#combinator_led_off",
+          "texture": "#led",
           "uv": [
             2.5,
             5,
@@ -305,7 +305,7 @@
           ]
         },
         "south": {
-          "texture": "#combinator_led_off",
+          "texture": "#led",
           "uv": [
             12,
             5,
@@ -314,7 +314,7 @@
           ]
         },
         "east": {
-          "texture": "#combinator_led_off",
+          "texture": "#led",
           "uv": [
             11.5,
             5,
@@ -323,7 +323,7 @@
           ]
         },
         "west": {
-          "texture": "#combinator_led_off",
+          "texture": "#led",
           "uv": [
             3,
             5,
@@ -332,7 +332,7 @@
           ]
         },
         "up": {
-          "texture": "#combinator_led_off",
+          "texture": "#led",
           "uv": [
             12,
             3,
@@ -341,7 +341,7 @@
           ]
         },
         "down": {
-          "texture": "#combinator_led_off",
+          "texture": "#led",
           "uv": [
             12,
             11.5,

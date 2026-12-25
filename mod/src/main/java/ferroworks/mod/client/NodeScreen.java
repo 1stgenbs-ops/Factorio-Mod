@@ -7,6 +7,7 @@ import ferroworks.core.Shape;
 import ferroworks.core.node.Body;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
+import ferroworks.mod.Ferroworks;
 import ferroworks.mod.MachineRecipe;
 import ferroworks.mod.Reason;
 import ferroworks.mod.blueprint.Blueprint;
@@ -49,6 +50,9 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     /** Whether the player wants to see the upgrades. It stays that way for the next machine. */
     private static boolean open;
 
+    /** Whether the player wants to see the circuit network. Only one of the two lists is open at a time, because both need the same room. */
+    private static boolean wires;
+
     /** Only for machines with recipes to choose from. */
     private RecipeList list;
     /** Only for chests that robots use. */
@@ -76,6 +80,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         describeSize(more, mouseX, mouseY);
         describeRods(more, mouseX, mouseY);
         describeCards(more, mouseX, mouseY);
+        describeCircuits(more, mouseX, mouseY);
         describeState(more, mouseX, mouseY);
         if (list != null) list.describe(more, mouseX, mouseY);
         if (robots != null) robots.describe(more, mouseX, mouseY);
@@ -91,8 +96,12 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         super.init();
         menu.cardsShown = (open || isBeacon()) && menu.proto.slots() > 0;
         if (menu.showsCircuits() && circuits == null) circuits = new CircuitPanel(menu, font);
-        // The list of upgrades must fit on the screen, too.
-        if (menu.cardsShown || menu.role() != null) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - SIDE - 4));
+        // What stands beside the window must fit on the screen, too.
+        int beside = besideWidth();
+        if (circuits != null) beside = circuitsShown() ? beside + 2 + CircuitPanel.W : Math.max(beside, TAB);
+        if (beside > 0) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - beside - 4));
+        // On a very narrow screen it lies over what else is there until it is closed again.
+        if (circuits != null) circuits.place(Math.min(leftPos + imageWidth + besideWidth() + 2, width - CircuitPanel.W - 2), topPos + 2);
         if (menu.role() != null) {
             if (robots == null) robots = new RobotPanel(menu, font, this::press);
             EditBox amount = robots.place(leftPos + imageWidth, topPos + 2);
@@ -681,6 +690,50 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         g.drawString(font, auto, AUTO_X + (AUTO_W - font.width(auto)) / 2, RODS_Y - 1, INK, false);
     }
 
+    // ---- Circuit network ----
+
+    /** How much room the upgrades or the orders to robots take on the right of the window. */
+    private int besideWidth() {
+        if (menu.role() != null || menu.cardsShown) return SIDE;
+        return menu.proto.slots() > 0 ? TAB : 0;
+    }
+
+    /** A combinator is all about its signals, so they are always shown. */
+    private boolean circuitsShown() {
+        return circuits != null && (wires || menu.proto.kind() == Kind.COMBINATOR);
+    }
+
+    /** The tab that opens the circuit network, under whatever else is on the right of the window. */
+    private Rect2i circuitTab() {
+        int y = robots != null ? robots.area().getY() + robots.area().getHeight() + 2
+                : menu.cardsShown ? topPos + 2 + sideHeight() + 2 : menu.proto.slots() > 0 ? topPos + 4 + TAB + 2 : topPos + 4;
+        return new Rect2i(leftPos + imageWidth, y, TAB, TAB);
+    }
+
+    private void circuits(GuiGraphics g, int mouseX, int mouseY) {
+        if (circuits == null) return;
+        if (circuitsShown()) {
+            circuits.render(g, mouseX, mouseY);
+            return;
+        }
+        Rect2i tab = circuitTab();
+        panel(g, tab.getX() - 2, tab.getY(), TAB + 2, TAB);
+        g.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(Ferroworks.id("red_wire"))), tab.getX() + 1, tab.getY() + 3);
+        circuits.lamps(g, tab.getX() + TAB - 7, tab.getY() + 4);
+    }
+
+    /** Whether a click here opens or closes the circuit network. */
+    private boolean circuitToggleAt(double mouseX, double mouseY) {
+        if (circuits == null || menu.proto.kind() == Kind.COMBINATOR) return false;
+        return circuitsShown() ? circuits.titleAt(mouseX, mouseY) : circuitTab().contains(Mth.floor(mouseX), Mth.floor(mouseY));
+    }
+
+    private void describeCircuits(List<Component> to, double mouseX, double mouseY) {
+        if (!circuitToggleAt(mouseX, mouseY)) return;
+        to.add(Component.translatable("message.ferroworks.circuit.title"));
+        to.add(Component.translatable("message.ferroworks.upgrades." + (circuitsShown() ? "close" : "open")).withStyle(ChatFormatting.GRAY));
+    }
+
     // ---- Upgrades ----
 
     private boolean tabAt(double mouseX, double mouseY) {
@@ -708,6 +761,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (ports != null) sides.add(ports);
         if (robots != null) sides.add(robots.area());
         else if (menu.proto.slots() > 0) sides.add(menu.cardsShown ? new Rect2i(leftPos + imageWidth, topPos + 2, SIDE, sideHeight()) : new Rect2i(leftPos + imageWidth, topPos + 4, TAB, TAB));
+        if (circuits != null) sides.add(circuitsShown() ? circuits.area() : circuitTab());
         return sides;
     }
 
@@ -860,7 +914,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private Rect2i portsPanel() {
         if (!hasSidePorts()) return null;
         if (leftPos >= PORTS_W + 4) return new Rect2i(leftPos - PORTS_W - 2, topPos + 18, PORTS_W, PORTS_H);
-        boolean rightUsed = robots != null || menu.proto.slots() > 0;
+        boolean rightUsed = robots != null || circuits != null || menu.proto.slots() > 0;
         if (!rightUsed && width - leftPos - imageWidth >= PORTS_W + 4) return new Rect2i(leftPos + imageWidth + 2, topPos + 18, PORTS_W, PORTS_H);
         return null;
     }
@@ -955,10 +1009,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         int x = leftPos, y = topPos;
         cards(g, mouseX, mouseY);
         if (robots != null) robots.render(g, mouseX, mouseY);
-        if (circuits != null) {
-            circuits.place(x + imageWidth + 4, y);
-            circuits.render(g, mouseX, mouseY);
-        }
+        circuits(g, mouseX, mouseY);
         panel(g, x, y, imageWidth, imageHeight);
         energy(g);
         ports(g, mouseX, mouseY);
@@ -1069,7 +1120,14 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (search != null && !search.isMouseOver(mouseX, mouseY)) setFocused(null);
-        if (circuits != null && circuits.click(mouseX, mouseY, button)) return true;
+        if (circuitToggleAt(mouseX, mouseY)) {
+            wires = !wires;
+            if (wires) open = false;
+            click();
+            rebuildWidgets();
+            return true;
+        }
+        if (circuitsShown() && circuits.click(mouseX, mouseY, button)) return true;
         if (robots != null) {
             if (super.getChildAt(mouseX, mouseY).isEmpty()) {
                 robots.commit();
@@ -1079,6 +1137,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         }
         if (tabAt(mouseX, mouseY)) {
             open = !open;
+            if (open) wires = false;
             click();
             rebuildWidgets();
             return true;
@@ -1117,10 +1176,15 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
         if (list != null && list.scroll(mouseX, mouseY, dy) || robots != null && robots.scroll(mouseX, mouseY, dy)) return true;
-        if (circuits != null && circuits.scroll(mouseX, mouseY, dy)) return true;
+        if (circuitsShown() && circuits.scroll(mouseX, mouseY, dy)) return true;
         if (menu.proto.kind() != Kind.CHEST || dy == 0) return super.mouseScrolled(mouseX, mouseY, dx, dy);
         changeLimit(dy > 0 ? 1 : -1);
         return true;
+    }
+
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        return circuitsShown() && circuits.typed(c) || super.charTyped(c, modifiers);
     }
 
     /** While something is typed, keys such as that of the inventory are only letters. */
@@ -1130,6 +1194,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             search.keyPressed(key, scan, modifiers);
             return true;
         }
+        if (circuitsShown() && circuits.key(key)) return true;
         if (robots != null && robots.key(key, scan, modifiers)) return true;
         return super.keyPressed(key, scan, modifiers);
     }

@@ -262,12 +262,12 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             lines.add(menu.faultText().copy().withColor(BAD & 0xFFFFFF));
         } else {
             // The next line says the same for these two.
-            if (shape != Shape.REACTOR && shape != Shape.COOLER) lines.add(Bodies.worth(shape, units, menu.proto.supply()));
+            if (shape != Shape.REACTOR && shape != Shape.COOLER) lines.add(Bodies.worth(shape, hotSteam() ? units * 97 / 30 : units, menu.proto.supply()));
             long watts = menu.proto.watts() * (long) units;
             if (shape == Shape.REACTOR) lines.add(Component.translatable("message.ferroworks.power.heat", power(menu.largeNumber() * 1000L), power(watts)));
             else if (shape == Shape.COOLER) lines.add(Component.translatable("message.ferroworks.cools", String.format(Locale.ROOT, "%,d", menu.largeNumber()),
                     String.format(Locale.ROOT, "%,d", units * menu.proto.speed())));
-            else if (shape == Shape.TURBINE) lines.add(Component.translatable("message.ferroworks.power.makes", power(menu.largeNumber() * 1000L), power(watts)));
+            else if (shape == Shape.TURBINE) lines.add(Component.translatable("message.ferroworks.power.makes", power(menu.largeNumber() * 1000L), power(hotSteam() ? watts * 97 / 30 : watts)));
             else if (shape != Shape.TANK) lines.add(Component.translatable("message.ferroworks.power.uses", power(watts * menu.data.get(NodeMenu.POWER) / 1000)));
             lines.add(status());
         }
@@ -297,7 +297,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     // ---- Reactors ----
 
     /** Where the bars for the temperature and the rods are, and the buttons beside the latter. */
-    private static final int CORE_X = 31, HEAT_Y = 30, RODS_Y = 49, CORE_W = 104, ROD_W = 52, LESS_X = 87, MORE_X = 100, AUTO_X = 113, AUTO_W = 22;
+    private static final int CORE_X = 31, HEAT_Y = 30, RODS_Y = 49, CORE_W = 104, ROD_W = 47, LESS_X = 81, MORE_X = 94, AUTO_X = 107, AUTO_W = 28;
     private static final int MOST_DEGREES = 1200;
 
     private boolean hotSteam() {

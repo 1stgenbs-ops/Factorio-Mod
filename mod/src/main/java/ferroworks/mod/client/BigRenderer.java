@@ -279,7 +279,7 @@ final class BigRenderer {
         int fuel = Shape.fuel(size), light = light(0.45F + 0.55F * power);
         TextureAtlasSprite glow = FactoryRenderer.atlas("block/fuel_channel_glow"), rod = FactoryRenderer.atlas("block/control_rod_bar");
         float e = 0.004F, beat = 1 - 0.05F * Mth.sin((ClientFactory.INSTANCE.ticks + 1 - r.rest) * 0.2F);
-        int lit = mix(Mth.sqrt(power) * beat, STILL, BRIGHT);
+        int lit = mix(shine(power) * beat, STILL, BRIGHT);
         for (int x = 2; x < size.width() - 1; x += 2) {
             for (int z = 2; z < size.depth() - 1; z += 2) {
                 boolean full = is("control_rod", x, size.height() - 2, z);
@@ -298,16 +298,21 @@ final class BigRenderer {
         }
     }
 
+    /** Fuel shines brightly even when it burns slowly. */
+    private static float shine(float power) {
+        return Math.min(1, power * 12) * (0.45F + 0.55F * Mth.sqrt(power));
+    }
+
     /** Blue light fills the room behind the glass. */
     private void haze(float power) {
-        if (power < 0.02F) return;
+        if (power < 0.01F) return;
         TextureAtlasSprite s = FactoryRenderer.atlas("block/glow");
         float a = 1.02F, w = size.width() - 1.02F, d = size.depth() - 1.02F, top = size.height() - 1.02F;
         r.tint = HAZE;
         // The far walls first. They are seen from the inside.
-        r.alpha = (int) (70 * power);
+        r.alpha = (int) (120 * shine(power));
         around(w, a, a, d, 1, top, s, LightTexture.FULL_BRIGHT);
-        r.alpha = (int) (44 * power);
+        r.alpha = (int) (64 * shine(power));
         around(a, a, w, d, 1, top, s, LightTexture.FULL_BRIGHT);
     }
 

@@ -3,6 +3,7 @@ package ferroworks.mod.block;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Proto;
+import ferroworks.core.Shape;
 import ferroworks.core.Proto.Kind;
 import ferroworks.mod.FactoryLevel;
 import net.minecraft.core.BlockPos;
@@ -99,6 +100,10 @@ public class MachineBlock extends Block {
                 for (Direction d : Direction.values()) b.add(side(d));
                 // Heat pipes glow.
                 if (BUILDING.get().kind() == Kind.HEAT_PIPE) b.add(ACTIVE);
+            }
+            // Fuel lights up the reactor.
+            case INNER -> {
+                if (BUILDING.get().category().equals(Shape.Cell.FUEL.name())) b.add(ACTIVE);
             }
             default -> {}
         }

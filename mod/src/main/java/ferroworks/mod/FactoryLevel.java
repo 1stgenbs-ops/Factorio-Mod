@@ -6,6 +6,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
+import ferroworks.core.Shape;
 import ferroworks.core.Stack;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Line;
@@ -485,11 +486,12 @@ public final class FactoryLevel {
         List<Node> nodes = factory.nodes();
         for (int i = (int) (factory.time() % 20); i < nodes.size(); i += 20) {
             Node n = nodes.get(i);
-            boolean heat = n.proto.kind() == Kind.HEAT_PIPE;
-            if (!(n instanceof Machine || n instanceof Exchanger || n instanceof Reactor || n instanceof Cooler || heat) || !loaded.contains(chunk(n))) continue;
+            boolean heat = n.proto.kind() == Kind.HEAT_PIPE, fuel = n instanceof Part p && p.cell == Shape.Cell.FUEL;
+            if (!(n instanceof Machine || n instanceof Reactor || n instanceof Cooler || fuel) || !loaded.contains(chunk(n))) continue;
             BlockPos pos = BlockPos.of(n.pos);
             BlockState s = level.getBlockState(pos);
             boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
+            if (fuel) on = ((Part) n).control() instanceof Reactor r && r.made() > 0;
             if (heat) {
                 factory.segments();
                 on = Heat.degrees(n.boxes()[0].segment) >= Heat.BOILING;

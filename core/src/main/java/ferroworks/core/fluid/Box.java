@@ -28,6 +28,8 @@ public final class Box {
     private int only;
     /** Two fluids of which either may enter, or 0. */
     private int first, second;
+    /** Fluids of which any may enter, or null. */
+    private int[] some;
 
     public Segment segment;
     /** What this box held when its segment was last taken apart. */
@@ -65,6 +67,11 @@ public final class Box {
 
     /** Whether this fluid may enter. */
     public boolean allows(int fluid) {
+        if (some != null) {
+            boolean found = false;
+            for (int id : some) found |= id == fluid;
+            if (!found) return false;
+        }
         return (only == 0 || only == fluid) && (first == 0 || fluid == first || fluid == second);
     }
 
@@ -92,8 +99,13 @@ public final class Box {
         amount = 0;
     }
 
+    /** Lets any of these fluids in. */
+    public void anyOf(int... fluids) {
+        some = fluids.clone();
+    }
+
     boolean choosy() {
-        return first != 0;
+        return first != 0 || some != null;
     }
 
     /** What it held when the segments were last taken apart, or 0. */

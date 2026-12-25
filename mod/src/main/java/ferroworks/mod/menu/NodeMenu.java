@@ -157,7 +157,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                         : p.category().equals("centrifuging") ? new Layout(2, 2, -1) : new Layout(4, 1, p.burner() ? 5 : -1);
                 case REACTOR -> new Layout(1, 1, -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
-                case TURRET -> new Layout(1, 0, -1);
+                case TURRET -> new Layout(p.category().isEmpty() ? 1 : 0, 0, -1);
                 case ROBOPORT -> new Layout(Roboport.ROBOTS + Roboport.KITS, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
                 default -> new Layout(0, 0, p.burner() ? 0 : -1);
@@ -173,6 +173,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         static Gauges of(Proto p) {
             if (p.kind() == Kind.BOILER || p.kind() == Kind.EXCHANGER) return new Gauges(1, 1);
+            if (p.kind() == Kind.TURRET && p.category().equals(ferroworks.core.node.Turret.FLAME)) return new Gauges(1, 0);
             if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
             return switch (p.shape()) {
                 case LINE, TANK, ENGINE -> new Gauges(1, 0);
@@ -462,6 +463,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (!(node instanceof Big b) || b.body() == null) {
                 Box box = node.boxes()[gauge];
                 if (box.only() == Box.CLOSED) return 0;
+                // A flamethrower turret takes any of three oils, so its gauge shows the one that is in it.
+                if (node instanceof ferroworks.core.node.FlameTurret) return which ? number(box.segment.fluid) : (int) (box.segment.amount * 1000 / box.segment.capacity);
                 return which ? number(box.only()) : (int) (box.segment.amount * 1000 / box.segment.capacity);
             }
             boolean gives = gauge >= gauges.in;

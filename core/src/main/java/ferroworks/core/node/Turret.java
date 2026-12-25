@@ -8,8 +8,16 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 
-/** Shoots at enemies by itself, as long as it has magazines. */
-public final class Turret extends Node {
+/**
+ * Shoots at enemies by itself, as long as it has magazines. Laser turrets and flamethrower turrets are turrets too, see
+ * {@link LaserTurret} and {@link FlameTurret}; they are told apart by the category of their type.
+ */
+public class Turret extends Machine {
+    /** The category of a laser turret, which shoots with power from the electric network. */
+    public static final String LASER = "laser";
+    /** The category of a flamethrower turret, which burns oil from a pipe. */
+    public static final String FLAME = "flame";
+
     /** Shots in one magazine. */
     public static final int ROUNDS = 10;
     /** Inserters stop here; players can put in more. */
@@ -21,7 +29,7 @@ public final class Turret extends Node {
     public int item, count;
     /** Shots left in the opened magazine, and the damage of each. */
     private int rounds, power;
-    private int foe, wait;
+    protected int foe, wait;
 
     public Turret(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
@@ -37,8 +45,14 @@ public final class Turret extends Node {
         return rounds;
     }
 
+    /** True for a turret that takes magazines. */
+    public boolean usesAmmo() {
+        return true;
+    }
+
     @Override
     public int accepts(int id) {
+        if (!usesAmmo()) return 0;
         return f.catalog.ammo(id) == 0 || count > 0 && item != id ? 0 : Math.max(0, WANTED - count);
     }
 
@@ -89,6 +103,7 @@ public final class Turret extends Node {
 
     @Override
     public void save(Factory f, DataOutput out) throws IOException {
+        super.save(f, out);
         saveItem(f, out, item);
         out.writeInt(count);
         out.writeInt(rounds);
@@ -97,6 +112,8 @@ public final class Turret extends Node {
 
     @Override
     public void load(Factory f, DataInput in, int version) throws IOException {
+        // Before format 11 turrets were no machines and saved nothing of one.
+        if (version >= 11) super.load(f, in, version);
         item = loadItem(f, in);
         count = in.readInt();
         rounds = in.readInt();

@@ -53,6 +53,8 @@
     "ferroworks:medium_pole",
     "ferroworks:power_coupler",
     "ferroworks:gun_turret",
+    "ferroworks:laser_turret",
+    "ferroworks:flamethrower_turret",
     "ferroworks:wall",
     "ferroworks:bulk_inserter",
     "ferroworks:steel_casing",

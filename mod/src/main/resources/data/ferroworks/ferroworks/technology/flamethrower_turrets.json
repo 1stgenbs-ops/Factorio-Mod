@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:flamethrower_turret",
+  "requires": [
+    "ferroworks:gun_turrets",
+    "ferroworks:flamethrower",
+    "ferroworks:engines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:flamethrower_turret"
+  ]
+}

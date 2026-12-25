@@ -49,7 +49,7 @@ MACHINES = {
     "chemical_plant": "Chemical Plant", "electric_furnace": "Electric Furnace",
     "lab": "Lab",
     "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole", "power_coupler": "Power Coupler",
-    "gun_turret": "Gun Turret", "wall": "Reinforced Wall", "bulk_inserter": "Bulk Inserter",
+    "gun_turret": "Gun Turret", "laser_turret": "Laser Turret", "flamethrower_turret": "Flamethrower Turret", "wall": "Reinforced Wall", "bulk_inserter": "Bulk Inserter",
     "steel_casing": "Steel Casing", "firebrick_casing": "Firebrick Casing", "machine_glass": "Machine Glass",
     "blast_furnace": "Blast Furnace Control", "heating_coil": "Heating Coil",
     "distillation_tower": "Distillation Tower Control", "distillation_tray": "Distillation Tray",
@@ -123,6 +123,8 @@ TECHNOLOGIES = {
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
     "faster_labs": ("Faster Labs", ["lab_speed_2"], 1, 1, 400, 30, [], 15, 1),
     "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
+    "laser_turrets": ("Laser Turrets", ["gun_turrets", "batteries", "advanced_circuits"], 1, 1, 150, 30, ["laser_turret"], 0, 1),
+    "flamethrower_turrets": ("Flamethrower Turrets", ["gun_turrets", "flamethrower", "engines"], 1, 1, 100, 30, ["flamethrower_turret"], 0, 1),
 } | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20, "richer_mines": 0}
@@ -1335,6 +1337,70 @@ def defence():
     item_model("wall", "wall")
 
 
+def special_turrets():
+    """Laser turrets and flamethrower turrets: a base, a ring that turns, and the part that shoots is drawn by the game."""
+    steel = (70, 76, 86)
+    base = look.frame(steel, 60, 2)
+    look.rect(base, 3, 12, 12, 13, (60, 150, 210))
+    save(base, "block/laser_turret")
+    top = look.frame((58, 64, 76), 61, 1, rivets=False)
+    d = ImageDraw.Draw(top)
+    d.ellipse((3, 3, 12, 12), (40, 70, 100), (30, 40, 56))
+    d.ellipse((5, 5, 10, 10), (90, 190, 240), (50, 110, 160))
+    save(top, "block/laser_turret_top")
+    body = [box((1, 0, 1), (15, 3, 15), {"up": "top", "*": "base"}),
+            box((3, 3, 3), (13, 6, 13), {"up": "top", "*": "base"}),
+            box((4, 6, 4), (12, 9, 12), {"up": "lens", "*": "base"}),
+            # Capacitor cells on the corners.
+            box((1.5, 3, 1.5), (4, 8, 4), "cell"), box((12, 3, 1.5), (14.5, 8, 4), "cell"),
+            box((1.5, 3, 12), (4, 8, 14.5), "cell"), box((12, 3, 12), (14.5, 8, 14.5), "cell")]
+    for suffix, lens in (("", "laser_lens_off"), ("_on", "laser_lens")):
+        tex = {"base": "laser_turret", "top": "laser_turret_top", "lens": lens, "cell": "laser_cell"}
+        els = [look.glow(e) if suffix and e["faces"].get("up", {}).get("texture") == "#lens" else e for e in body]
+        model("block/laser_turret" + suffix, tex, els)
+    variants("laser_turret", {"active=false": "laser_turret", "active=true": "laser_turret_on"})
+    model("block/laser_turret_item", {"base": "laser_turret", "top": "laser_turret_top", "lens": "laser_lens", "cell": "laser_cell", "arm": "arm"},
+          body + [box((5.5, 9, 5.5), (10.5, 13, 10.5), "base"), box((6.5, 10, 1), (9.5, 12.5, 6), "arm"),
+                  look.glow(box((6.8, 10.3, 0.4), (9.2, 12.2, 1.1), "lens"))])
+    item_model("laser_turret", "laser_turret_item")
+
+    tank = look.frame((120, 72, 40), 62, 2)
+    for y in (5, 9):
+        look.rect(tank, 2, y, 13, y, (70, 42, 26))
+    save(tank, "block/flamethrower_turret")
+    top = look.frame((104, 64, 38), 63, 1, rivets=False)
+    ImageDraw.Draw(top).ellipse((4, 4, 11, 11), (60, 60, 64), (40, 40, 42))
+    save(top, "block/flamethrower_turret_top")
+    body = [box((1, 0, 1), (15, 2, 15), {"up": "top", "*": "frame"}),
+            # The tank of oil.
+            box((2, 2, 4), (14, 10, 14), {"up": "top", "*": "tank"}),
+            box((1.5, 3, 3.5), (14.5, 4, 14.5), "frame"), box((1.5, 8, 3.5), (14.5, 9, 14.5), "frame"),
+            # Pipe collars on every side, where pipes connect.
+            box((6, 3, 0), (10, 7, 2), "collar"), box((6, 3, 14), (10, 7, 16), "collar"),
+            box((0, 3, 6), (2, 7, 10), "collar"), box((14, 3, 6), (16, 7, 10), "collar"),
+            # The swivel.
+            box((5, 10, 5), (11, 12, 11), {"up": "top", "*": "frame"})]
+    for suffix, flame in (("", "pilot_off"), ("_on", "pilot_flame")):
+        tex = {"tank": "flamethrower_turret", "top": "flamethrower_turret_top", "frame": "machine_frame", "collar": "pipe", "pilot": flame}
+        els = body + [box((7, 12, 6), (9, 13.5, 8), "pilot")]
+        if suffix:
+            els[-1] = look.glow(els[-1])
+        model("block/flamethrower_turret" + suffix, tex, els)
+    variants("flamethrower_turret", {"active=false": "flamethrower_turret", "active=true": "flamethrower_turret_on"})
+    model("block/flamethrower_turret_item", {"tank": "flamethrower_turret", "top": "flamethrower_turret_top", "frame": "machine_frame",
+                                            "collar": "pipe", "pilot": "pilot_flame", "arm": "arm"},
+          body + [box((6, 12, 5), (10, 14.5, 10), "frame"), box((6.8, 12.4, 0.5), (9.2, 14, 5), "arm"),
+                  look.glow(box((7.2, 14, 1), (8.8, 15.2, 2.2), "pilot"))])
+    item_model("flamethrower_turret", "flamethrower_turret_item")
+
+    for name, c in (("laser_lens", (120, 220, 255)), ("laser_lens_off", (40, 70, 96)), ("laser_beam", (150, 225, 255)),
+                    ("pilot_flame", (255, 170, 50)), ("pilot_off", (70, 50, 40)), ("laser_cell", (48, 96, 150))):
+        img = Image.new("RGBA", (16, 16), c + (255,))
+        look.rect(img, 0, 0, 15, 0, look.shade(c, 1.3))
+        look.rect(img, 0, 15, 15, 15, look.shade(c, 0.7))
+        save(img, f"block/{name}")
+
+
 def deposits():
     """Nuggets with a lit top and a shadow, in dark rock, so that the ore stands out from far away."""
     colors = {"iron": (212, 178, 158), "copper": (222, 116, 66), "coal": (34, 33, 38), "stone": (214, 196, 156), "tin": (216, 226, 220), "uranium": (122, 220, 70)}
@@ -1691,7 +1757,7 @@ def language():
         "network": "Using %s kW of %s kW, demand met: %s%%", "filter": "Only moves %s (%s)",
         "fluid": "%s: %s of %s", "limit": "Automation fills %s of %s", "recipe": "%s s at speed 1"}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
-        "moves": "Moves %s kW", "makes": "Makes %s kW of %s kW", "chest": "Automation fills %s of %s slots", "rounds": "%s shots left",
+        "moves": "Moves %s kW", "makes": "Makes %s kW of %s kW", "chest": "Automation fills %s of %s slots", "rounds": "%s shots left", "charge": "Capacitor: %s%%",
         "only": "Only moves %s", "makes_item": "Makes: %s", "researches": "Researches: %s", "ore_left": "Ore left: %s",
         "oil_rate": "Yield %s%%, %s crude oil per second", "draws": "Uses %s kW", "draws_part": "Wants %s kW, gets %s%% of it",
         "health": "Damaged, %s%% left", "recipe.needs": "Needs research: %s", "recipe.after": "Research: %s", "recipe.other": "Another machine makes this"}.items()}
@@ -1944,7 +2010,7 @@ BY_HAND = {}
 SECONDS = {"iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
            "burner_inserter": 0.5, "inserter": 0.5, "long_inserter": 0.5, "wooden_chest": 0.5, "iron_chest": 0.5, "stone_furnace": 0.5, "burner_drill": 2, "electric_drill": 2,
            "alloy_kiln": 2, "assembler": 0.5, "lab": 2, "red_science": 5, "alloy_frame": 1, "blueprint": 1, "assembly_hall": 5, "boiler": 0.5, "steam_engine": 0.5,
-           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS, **large_machines.SECONDS}
+           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "laser_turret": 10, "flamethrower_turret": 10, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS, **large_machines.SECONDS}
 
 
 def by_hand(result, count, parts):
@@ -2093,6 +2159,8 @@ def recipes():
     table_recipe("lab", 1, ["CGC", "GBG", "CGC"], C=c, G=g, B="transport_belt")
     table_recipe("magazine", 1, ["PP", "PP"], P=p)
     table_recipe("gun_turret", 1, ["PCP", "GPG", "GCG"], P=p, G=g, C="copper_plate")
+    table_recipe("laser_turret", 1, ["BAB", "SCS", "SSS"], B="battery", A="advanced_circuit", S="steel_plate", C="circuit")
+    table_recipe("flamethrower_turret", 1, ["GPG", "SES", "SPS"], G=g, P="pipe", S="steel_plate", E="engine_unit")
     table_recipe("wall", 1, ["BBB", "BB "], B="stone_brick")
     table_recipe("repair_kit", 1, ["CGC"], C=c, G=g)
     table_recipe("pollution_meter", 1, [" S ", "PCP", " P "], S="iron_stick", P=p, C=c)
@@ -2197,7 +2265,10 @@ def enemies():
     tags = DATA / ID / "tags/block"
     write(tags / "enemies_break.json", {"values": [f"#minecraft:{t}" for t in (
         "planks", "wooden_stairs", "wooden_slabs", "wooden_doors", "wooden_fences", "fence_gates", "wooden_trapdoors", "doors", "walls", "wool", "beds")]
-        + ["#c:glass_blocks", "#c:glass_panes", "#c:chests", "#c:player_workstations/crafting_tables", "#c:player_workstations/furnaces", "#c:barrels"]})
+        # Not #c:chests or #c:barrels: those hold the storage of other mods too, which enemies should not grief.
+        + ["#c:glass_blocks", "#c:glass_panes", "#c:player_workstations/crafting_tables", "#c:player_workstations/furnaces"]
+        + [name(c) for c in ("wooden_chest", "iron_chest", "steel_chest", "passive_provider_chest", "active_provider_chest",
+                             "logistic_storage_chest", "buffer_chest", "requester_chest")]})
     write(tags / "nest_ground.json", {"values": [f"#minecraft:{t}" for t in ("dirt", "sand", "terracotta", "base_stone_overworld", "snow")]
                                       + ["minecraft:gravel", "minecraft:sandstone", "minecraft:red_sandstone", name("ash"), name("ash_rock"), name("rust_rock"), name("oily_ground")]})
     write(DATA / ID / "damage_type/bullet.json", {"message_id": f"{ID}.bullet", "scaling": "never", "exhaustion": 0.1})
@@ -2213,6 +2284,10 @@ def links():
             write(DATA / f"c/tags/fluid/{fluid}.json", {"values": [f"{ID}:{fluid}"]})
     # Mekanism makes 75 times as much of its steam from the same heat. One for one, our engines would run on nothing.
     write(DATA / ID / "tags/fluid/not_ours.json", {"values": [{"id": "mekanism:steam", "required": False}]})
+    # Mineral deposits count as ores for the scanners and machines of other mods.
+    write(DATA / "c/tags/block/ores.json", {"values": [f"#c:ores/{d}" for d in DEPOSITS]})
+    for d in DEPOSITS:
+        write(DATA / f"c/tags/block/ores/{d}.json", {"values": [f"{ID}:{d}_deposit"]})
     write(DATA / "c/tags/fluid/gaseous.json", {"values": [f"{ID}:{gas}" for gas in ("steam", "hot_steam", "used_steam", "petroleum_gas")]})
 
 
@@ -2327,7 +2402,7 @@ def test_rooms():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, deposits, items, sounds, language, recipes, technologies, guide, tags_and_loot, enemies, links, worldgen, test_rooms):
+    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, special_turrets, deposits, items, sounds, language, recipes, technologies, guide, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
     small_machines.write_all(sys.modules[__name__])
     enemies_look.write_all(sys.modules[__name__])

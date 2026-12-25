@@ -35,6 +35,8 @@ final class TestCatalog {
         c.packs = new int[]{c.items.id("red"), c.items.id("green")};
         c.add(Proto.pole("pole", 30, 5));
         c.add(Proto.turret("turret", 2, 18));
+        c.add(Proto.turret("laser_turret", 12, 24).category(ferroworks.core.node.Turret.LASER).power(800_000, 24_000).health(1000));
+        c.add(Proto.turret("flamethrower_turret", 6, 12).category(ferroworks.core.node.Turret.FLAME).health(1400));
         c.add(Proto.wall("wall"));
         c.ammo(c.items.id("magazine"), 5);
         c.add(Proto.fluid("pipe", Proto.Kind.PIPE, 0, false, 0));

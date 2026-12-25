@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:battery",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:laser_turret",
+      "count": 1
+    }
+  ]
+}

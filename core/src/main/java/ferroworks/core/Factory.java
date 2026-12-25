@@ -30,6 +30,8 @@ import ferroworks.core.node.Node;
 import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
+import ferroworks.core.node.LaserTurret;
+import ferroworks.core.node.FlameTurret;
 import ferroworks.core.node.Turret;
 import ferroworks.core.node.Wall;
 import ferroworks.core.power.Battery;
@@ -272,7 +274,11 @@ public final class Factory {
             case LAB -> new Lab(this, id, p, pos, dir);
             case FRAME -> new Frame(id, p, pos, dir);
             case WALL -> new Wall(id, p, pos, dir);
-            case TURRET -> new Turret(this, id, p, pos, dir);
+            case TURRET -> switch (p.category()) {
+                case Turret.LASER -> new LaserTurret(this, id, p, pos, dir);
+                case Turret.FLAME -> new FlameTurret(this, id, p, pos, dir);
+                default -> new Turret(this, id, p, pos, dir);
+            };
             case PIPE, TUNNEL, TANK, HEAT_PIPE -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
             case PUMPJACK -> new Pumpjack(this, id, p, pos, dir);
@@ -338,7 +344,7 @@ public final class Factory {
 
     /** True for what changes the electric networks when it comes or goes. */
     private static boolean matters(Node n) {
-        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port || n instanceof Part);
+        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret t && !t.needsElectricity() || n instanceof Wall || n instanceof Port || n instanceof Part);
     }
 
     private void loosenBodies(long pos) {

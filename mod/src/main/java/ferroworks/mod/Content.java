@@ -8,6 +8,7 @@ import ferroworks.core.Proto.Kind;
 import ferroworks.core.Shape;
 import ferroworks.core.robot.LogisticChest.Role;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Turret;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Worm;
 import ferroworks.mod.block.DepositBlock;
@@ -321,6 +322,9 @@ public final class Content {
         machine(Proto.inner("battery_cell", Shape.Cell.CELL).health(300));
         machine(Proto.coupler("power_coupler", 10_000_000).health(200));
         machine(Proto.turret("gun_turret", 2, 18).health(400));
+        // 800 kW while it charges its capacitor, 24 kW while it waits, and 800 kJ for each shot.
+        machine(Proto.turret("laser_turret", 12, 24).category(Turret.LASER).power(800_000, 24_000).health(1000));
+        machine(Proto.turret("flamethrower_turret", 6, 12).category(Turret.FLAME).health(1400));
         machine(Proto.wall("wall").health(350));
         for (Role role : Role.values()) machine(Proto.chest(Robots.chest(role), 48, role).health(350));
         // Areas of 50 and 110 blocks across. The four pads together give 2 MW.
@@ -438,6 +442,7 @@ public final class Content {
     private static int light(Proto p, BlockState s) {
         if (!s.hasProperty(MachineBlock.ACTIVE) || !s.getValue(MachineBlock.ACTIVE)) return 0;
         if (p.burner() || p.kind() == Kind.FURNACE) return 13;
+        if (p.kind() == Kind.TURRET) return p.category().equals(Turret.FLAME) ? 10 : 7;
         return switch (p.kind()) {
             case INNER -> 15;
             case HEAT_PIPE, LAB, CRAFTER -> 6;

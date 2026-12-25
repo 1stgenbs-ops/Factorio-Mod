@@ -5,6 +5,7 @@ import ferroworks.core.Pos;
 import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.node.Crafter;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
@@ -45,6 +46,8 @@ final class ClientFactory implements ClientHooks.Receiver {
     final Set<BeltNode> splitters = new LinkedHashSet<>();
     final Set<Turret> turrets = new LinkedHashSet<>();
     final Set<Pumpjack> pumpjacks = new LinkedHashSet<>();
+    /** Small centrifuges, whose hub turns while they work. */
+    final Set<Crafter> centrifuges = new LinkedHashSet<>();
 
     /** What the server last told about research. */
     final Research research = new Research();
@@ -188,6 +191,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         splitters.clear();
         turrets.clear();
         pumpjacks.clear();
+        centrifuges.clear();
         aims.clear();
         big.clear();
         robots.clear();
@@ -216,6 +220,7 @@ final class ClientFactory implements ClientHooks.Receiver {
             byChunk.computeIfAbsent(chunk(n), k -> new LinkedHashSet<>()).add(n);
             if (n instanceof Turret t) turrets.add(t);
             if (n instanceof Pumpjack j && !j.proto.isControl()) pumpjacks.add(j);
+            if (n instanceof Crafter k && k.proto.name().equals("centrifuge")) centrifuges.add(k);
             if (n instanceof Roboport r) roboports.add(r);
             if (n instanceof Inserter arm) {
                 arm.show(i.held(), i.phase());
@@ -246,6 +251,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         if (n instanceof Inserter arm) inserters.remove(arm);
         if (n instanceof BeltNode b) splitters.remove(b);
         if (n instanceof Pumpjack j) pumpjacks.remove(j);
+        if (n instanceof Crafter k) centrifuges.remove(k);
         if (n instanceof Roboport r) roboports.remove(r);
         if (n instanceof Turret t) {
             turrets.remove(t);

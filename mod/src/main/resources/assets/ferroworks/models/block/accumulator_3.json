@@ -5,7 +5,8 @@
     "side": "ferroworks:block/accumulator_3",
     "top": "ferroworks:block/accumulator_top",
     "post": "ferroworks:block/stirrer_hub",
-    "particle": "ferroworks:block/accumulator_3"
+    "particle": "ferroworks:block/accumulator_3",
+    "bars": "ferroworks:block/accumulator_3"
   },
   "elements": [
     {
@@ -210,6 +211,79 @@
             10
           ]
         }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        2.5,
+        -0.25
+      ],
+      "to": [
+        10.5,
+        12.5,
+        0.05
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bars",
+          "uv": [
+            6,
+            3,
+            10,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#bars",
+          "uv": [
+            6,
+            3,
+            10,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#bars",
+          "uv": [
+            6,
+            3,
+            10,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#bars",
+          "uv": [
+            6,
+            3,
+            10,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#bars",
+          "uv": [
+            6,
+            3,
+            10,
+            13
+          ]
+        },
+        "down": {
+          "texture": "#bars",
+          "uv": [
+            6,
+            3,
+            10,
+            13
+          ]
+        }
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
       }
     }
   ]

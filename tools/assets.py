@@ -420,14 +420,13 @@ def machines():
     item_model("alloy_frame", "alloy_frame")
 
     # The same colours stand for the input and output of a splitter that go first.
-    for name, c, rows in (("splitter_in", (92, 176, 236), ["########", "...##...", "..####..", ".######.", "...##...", "...##...", "...##...", "...##..."]),
-                          ("splitter_out", (244, 150, 52), ["...##...", "..####..", ".######.", "...##...", "...##...", "...##...", "...##...", "########"])):
-        img = Image.new("RGBA", (16, 16))
+    for name, c, rows in (("splitter_in", (92, 176, 236), ["########", "...##...", "..####..", ".######.", "########", "...##...", "...##...", "...##..."]),
+                          ("splitter_out", (244, 150, 52), ["...##...", "..####..", ".######.", "########", "...##...", "...##...", "...##...", "########"])):
+        img = Image.new("RGBA", (16, 16), (30, 32, 38, 255))
         for y, row in enumerate(rows):
             for x, p in enumerate(row):
-                for i in range(4):
-                    if p == "#":
-                        img.putpixel((2 * x + i % 2, 2 * y + i // 2), c + (255,))
+                if p == "#":
+                    ImageDraw.Draw(img).rectangle((x * 3 // 2 + 2, y * 3 // 2 + 2, x * 3 // 2 + 3, y * 3 // 2 + 3), c + (255,))
         save(img, f"block/{name}")
 
     # An arrow into a tray, and one out of it.

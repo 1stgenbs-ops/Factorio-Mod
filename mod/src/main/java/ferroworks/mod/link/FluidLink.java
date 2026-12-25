@@ -4,6 +4,7 @@ import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.fluid.Box;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Heat;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.node.Node;
 import net.minecraft.world.level.material.Fluid;
@@ -38,9 +39,14 @@ final class FluidLink implements IFluidHandler {
         if (n == null || n.boxes().length == 0) return null;
         // Also builds the segments, if an edit has taken them apart.
         f.segments();
-        if (side != null) return Box.at(n, side);
-        for (Box b : n.boxes()) if (b.only() != Box.CLOSED) return b;
+        if (side != null) return pipes(Box.at(n, side));
+        for (Box b : n.boxes()) if (b.only() != Box.CLOSED) return pipes(b);
         return null;
+    }
+
+    /** Heat is no fluid for other mods. */
+    private Box pipes(Box b) {
+        return b == null || b.only() == f.catalog.fluids.id(Heat.NAME) ? null : b;
     }
 
     private FluidStack stack(int fluid, long amount) {

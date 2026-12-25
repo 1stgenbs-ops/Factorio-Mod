@@ -18,6 +18,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
@@ -42,6 +43,8 @@ public final class FerroworksClient {
         bus.addListener((RegisterMenuScreensEvent e) -> e.register(Content.MENU.get(), NodeScreen::new));
 
         bus.addListener(HullModel::wrap);
+
+        bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(Content.PLUME.get(), PlumeParticle::provider));
 
         bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> e.registerLayerDefinition(SkitterRenderer.LAYER, SkitterRenderer.Model::create));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> Content.SKITTERS.forEach((s, t) -> e.registerEntityRenderer(t.get(), c -> new SkitterRenderer(c, s))));

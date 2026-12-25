@@ -22,12 +22,16 @@ import ferroworks.mod.swarm.MeterItem;
 import ferroworks.mod.swarm.NestBlock;
 import ferroworks.mod.swarm.RepairItem;
 import ferroworks.mod.swarm.Skitter;
+import ferroworks.mod.worldgen.CraterFeature;
 import ferroworks.mod.worldgen.DepositFeature;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ColorRGBA;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
@@ -39,6 +43,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ColoredFallingBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -79,6 +84,8 @@ public final class Content {
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ferroworks.ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Ferroworks.ID);
 
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Ferroworks.ID);
+
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Ferroworks.ID);
 
     private static final DeferredRegister<FluidType> FLUID_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, Ferroworks.ID);
@@ -91,6 +98,11 @@ public final class Content {
     private static final List<DeferredItem<?>> TAB = new ArrayList<>();
 
     private static final DeferredItem<Item> RAW_TIN = ITEMS.registerSimpleItem("raw_tin");
+    /** Electric drills need sulfuric acid to get it out of the ground. */
+    public static final DeferredItem<Item> RAW_URANIUM = ITEMS.registerSimpleItem("raw_uranium");
+    /** What reactors burn, and what is left of it. */
+    public static final DeferredItem<Item> FUEL_CELL = ITEMS.registerSimpleItem("fuel_cell", new Item.Properties().stacksTo(50)),
+            USED_CELL = ITEMS.registerSimpleItem("used_fuel_cell", new Item.Properties().stacksTo(50));
 
     public static final Supplier<DataComponentType<Blueprint>> BLUEPRINT_DATA = COMPONENTS.registerComponentType("blueprint",
             b -> b.persistent(Blueprint.CODEC).networkSynchronized(Blueprint.STREAM).cacheEncoding());
@@ -108,16 +120,23 @@ public final class Content {
 
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
     /** Fluids in the order of their numbers on machine screens. New ones go at the end. */
-    public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas");
+    public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas",
+            "hot_steam", "used_steam", "sulfuric_acid");
     /** The same fluids for pipes of other mods, except for water, which Minecraft has itself. */
     public static final Map<String, Supplier<Fluid>> PIPE_FLUIDS = new LinkedHashMap<>();
     /** Their colours on screens and in tanks. */
     public static final Map<String, Integer> FLUID_COLORS = Map.of("steam", 0xFFDEE0E6, "crude_oil", 0xFF221E22, "heavy_oil", 0xFFB24A22,
-            "light_oil", 0xFFE8B43E, "petroleum_gas", 0xFF9654BE);
+            "light_oil", 0xFFE8B43E, "petroleum_gas", 0xFF9654BE, "hot_steam", 0xFFF6FBFF, "used_steam", 0xFFB4BCC8, "sulfuric_acid", 0xFFD8E04A);
     public static final DeferredBlock<OilSeepBlock> OIL_SEEP = BLOCKS.register("oil_seep", () -> new OilSeepBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1, 3_600_000).sound(SoundType.MUD).noLootTable().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<Block> OILY_GROUND = BLOCKS.registerSimpleBlock("oily_ground",
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6F).sound(SoundType.MUD));
+
+    /** The ground of the Ashen Craters. */
+    public static final DeferredBlock<ColoredFallingBlock> ASH = BLOCKS.register("ash", () -> new ColoredFallingBlock(new ColorRGBA(0x55504E),
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.4F).sound(SoundType.SAND)));
+    public static final DeferredBlock<Block> ASH_ROCK = BLOCKS.registerSimpleBlock("ash_rock",
+            BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_GRAY).strength(1.5F, 6).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE));
 
     public static final DeferredBlock<NestBlock> NEST = BLOCKS.register("nest", () -> new NestBlock(nestProperties().strength(15, 20).lightLevel(s -> 5)));
     public static final DeferredBlock<Block> NEST_CRUST = BLOCKS.registerSimpleBlock("nest_crust", nestProperties().strength(1.5F, 6));
@@ -129,9 +148,15 @@ public final class Content {
     static {
         for (String name : FLUIDS) {
             if (name.equals("water")) continue;
-            boolean gas = name.equals("steam") || name.equals("petroleum_gas");
+            boolean gas = name.endsWith("steam") || name.equals("petroleum_gas");
+            int kelvin = switch (name) {
+                case "steam" -> 438;
+                case "hot_steam" -> 773;
+                case "used_steam" -> 373;
+                default -> 300;
+            };
             Supplier<FluidType> type = FLUID_TYPES.register(name, () -> new FluidType(FluidType.Properties.create()
-                    .descriptionId("fluid." + Ferroworks.ID + "." + name).density(gas ? -100 : 900).temperature(name.equals("steam") ? 438 : 300)));
+                    .descriptionId("fluid." + Ferroworks.ID + "." + name).density(gas ? -100 : 900).temperature(kelvin)));
             PIPE_FLUIDS.put(name, PIPED.register(name, () -> new PipeFluid(type)));
         }
         TAB.add(BLUEPRINT);
@@ -186,6 +211,16 @@ public final class Content {
         machine(Proto.inner("turbine_shaft", Shape.Cell.SHAFT).health(300));
         machine(Proto.inner("turbine_blade", Shape.Cell.BLADE).health(300));
         machine(Proto.vat("big_tank", 25_000).health(500));
+        // One column of four channels makes 40 MW, and as much again for each column beside it.
+        machine(Proto.shield("reactor_casing").health(1000));
+        machine(Proto.reactor("nuclear_reactor", 10_000_000).health(1000));
+        machine(Proto.inner("fuel_channel", Shape.Cell.FUEL).health(500));
+        machine(Proto.inner("control_rod", Shape.Cell.ROD).health(500));
+        machine(Proto.fluid("heat_pipe", Kind.HEAT_PIPE, 0, false, 0).health(200));
+        machine(Proto.fluid("heat_exchanger", Kind.EXCHANGER, 10_000_000, false, 0).health(200));
+        machine(Proto.casing("concrete_casing", false).health(600));
+        machine(Proto.cooler("cooling_tower", 60).health(600));
+        machine(Proto.inner("cooling_fins", Shape.Cell.FIN).health(300));
         machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0).health(150));
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0).health(100));
         machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000).health(200));
@@ -197,6 +232,7 @@ public final class Content {
                 .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.EAST, Dir.NORTH, Dir.WEST)));
         machine(Proto.crafter("chemical_plant", 1000, 210_000, false, "chemistry", 4_000).slots(3).health(300)
                 .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.UP)));
+        machine(Proto.crafter("centrifuge", 1000, 350_000, false, "centrifuging", 4_000).health(350).slots(2));
         machine(Proto.lab("lab", 1000, 60_000).health(150).slots(2));
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5).health(100));
@@ -215,12 +251,20 @@ public final class Content {
         deposit("coal_deposit", () -> Items.COAL, MapColor.COLOR_BLACK);
         deposit("stone_deposit", () -> Items.COBBLESTONE, MapColor.SAND);
         deposit("tin_deposit", () -> RAW_TIN.get(), MapColor.COLOR_LIGHT_GRAY);
+        deposit("uranium_deposit", RAW_URANIUM, MapColor.COLOR_LIGHT_GREEN);
         TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
         TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
-                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit")) {
+                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "uranium_235", "uranium_238")) {
             TAB.add(ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(99)));
         }
+        TAB.addAll(List.of(RAW_URANIUM, FUEL_CELL, USED_CELL));
+        // As fast to walk on as in the game that this one follows: 40% and 50% more than on other ground.
+        floor("concrete", 1.2375F);
+        floor("hazard_concrete", 1.2375F);
+        floor("refined_concrete", 1.277F);
+        floor("refined_hazard_concrete", 1.277F);
+        for (DeferredBlock<?> b : List.of(ASH, ASH_ROCK)) TAB.add(ITEMS.registerSimpleBlockItem(b));
     }
 
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
@@ -228,6 +272,9 @@ public final class Content {
     public static final Supplier<RecipeSerializer<MachineRecipe>> RECIPE_SERIALIZER = SERIALIZERS.register("machine", MachineRecipe.Serializer::new);
     public static final Supplier<RecipeSerializer<ResearchedRecipe>> RESEARCHED_SERIALIZER = SERIALIZERS.register("researched", ResearchedRecipe.Serializer::new);
     public static final Supplier<DepositFeature> DEPOSIT_FEATURE = FEATURES.register("deposits", () -> new DepositFeature(NoneFeatureConfiguration.CODEC));
+    public static final Supplier<CraterFeature> CRATER_FEATURE = FEATURES.register("crater", () -> new CraterFeature(NoneFeatureConfiguration.CODEC));
+    /** The large white clouds over a cooling tower. */
+    public static final Supplier<SimpleParticleType> PLUME = PARTICLES.register("plume", () -> new SimpleParticleType(true));
 
     static {
         TABS.register("main", () -> CreativeModeTab.builder()
@@ -265,16 +312,22 @@ public final class Content {
         TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0x2A1D1A, new Item.Properties())));
     }
 
-    private static void deposit(String name, Supplier<Item> gives, MapColor color) {
-        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives,
+    private static void floor(String name, float speed) {
+        TAB.add(ITEMS.registerSimpleBlockItem(BLOCKS.registerSimpleBlock(name,
+                BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(2, 9).requiresCorrectToolForDrops().speedFactor(speed))));
+    }
+
+    private static void deposit(String name, Supplier<? extends Item> gives, MapColor color) {
+        boolean glows = gives == RAW_URANIUM;
+        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get,
                 BlockBehaviour.Properties.of().mapColor(color).strength(2, 6).sound(SoundType.STONE).noLootTable()
-                        .pushReaction(PushReaction.BLOCK)));
-        DEPOSITS.put(b, gives);
+                        .pushReaction(PushReaction.BLOCK).lightLevel(s -> glows ? 5 : 0)));
+        DEPOSITS.put(b, gives::get);
         TAB.add(ITEMS.register(name, () -> new BlockItem(b.get(), new Item.Properties())));
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, PARTICLES, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
     }
 
@@ -284,6 +337,9 @@ public final class Content {
         for (DeferredBlock<MachineBlock> b : MACHINES.values()) c.add(b.get().proto);
         c.packs = PACKS.stream().mapToInt(p -> id(c, p.get())).toArray();
         c.oil = id(c, OIL_SEEP.asItem());
+        c.uranium = id(c, RAW_URANIUM.get());
+        c.fuelCell = id(c, FUEL_CELL.get());
+        c.usedCell = id(c, USED_CELL.get());
         AMMO.forEach((item, damage) -> c.ammo(id(c, item.get()), damage));
         CARDS.forEach((item, card) -> c.cards.put(id(c, item.get()), card));
         return c;

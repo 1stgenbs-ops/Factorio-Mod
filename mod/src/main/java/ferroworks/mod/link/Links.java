@@ -17,8 +17,18 @@ public final class Links {
 
     private static boolean hasFluids(Proto p) {
         return switch (p.kind()) {
-            case PIPE, TUNNEL, TANK, PUMP, PUMPJACK, BOILER, ENGINE, PORT -> true;
+            case PIPE, TUNNEL, TANK, PUMP, PUMPJACK, BOILER, ENGINE, EXCHANGER, PORT -> true;
+            // For the acid that uranium needs.
+            case DRILL -> !p.burner();
             default -> p.ports().size() > 0;
+        };
+    }
+
+    private static boolean usesPower(Proto p) {
+        return switch (p.kind()) {
+            case ENGINE, TURBINE, REACTOR, EXCHANGER -> false;
+            case CASING -> true;
+            default -> p.isHall() || p.watts() > 0 && !p.burner();
         };
     }
 
@@ -32,7 +42,7 @@ public final class Links {
                 e.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? new ItemLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
             }
-            if (p.watts() > 0 && !p.burner() && p.kind() != Proto.Kind.ENGINE && p.kind() != Proto.Kind.TURBINE || p.isHall() || p.kind() == Proto.Kind.CASING) {
+            if (usesPower(p)) {
                 e.registerBlock(Capabilities.EnergyStorage.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel s ? new EnergyLink(FactoryLevel.get(s).factory, pos.asLong()) : null, b.get());
             }

@@ -6,6 +6,9 @@ import ferroworks.core.Factory;
 import ferroworks.core.Research;
 import ferroworks.core.Shape;
 import ferroworks.core.belt.Line;
+import ferroworks.core.fluid.Cooler;
+import ferroworks.core.fluid.Heat;
+import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
 import ferroworks.core.node.BeltNode;
@@ -43,7 +46,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("4");
+        PayloadRegistrar r = event.registrar("5");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -124,8 +127,9 @@ public final class Packets {
          * @param control where the control block is
          * @param on      true while it works
          * @param load    how hard it works, up to {@link #STEPS}
-         * @param fluid   what is inside of a tank, as a place in {@link Content#FLUIDS} from 1, or 0
-         * @param level   how full a tank is, up to {@link #STEPS}
+         * @param fluid   what is inside of a tank, as a place in {@link Content#FLUIDS} from 1, or 0. For a reactor 1
+         *                while it is too hot
+         * @param level   how full a tank is, or how far up the rods of a reactor are, up to {@link #STEPS}
          * @param fault   where the first thing is that keeps it from being complete
          */
         public record Info(long control, Shape.Size size, boolean complete, boolean on, int load, int fluid, int level, long fault) {}
@@ -162,6 +166,12 @@ public final class Packets {
             int load = 0, fluid = 0, level = 0;
             if (n instanceof Turbine t && t.most() > 0) load = share(t.output, t.most());
             else if (on && n instanceof Machine m) load = m.net == null ? 0 : share(m.net.satisfaction, Machine.FULL);
+            if (n instanceof Cooler c && c.most() > 0) load = share(c.cooled(), c.most());
+            if (n instanceof Reactor r && b.complete()) {
+                load = share(r.made(), r.most());
+                level = share(r.rods(), Reactor.UP);
+                fluid = r.tripped() || r.degrees() >= Heat.MOST ? 1 : 0;
+            }
             if (n instanceof Vat v && v.fluid() != 0 && v.capacity() > 0) {
                 fluid = Content.FLUIDS.indexOf(f.catalog.fluids.name(v.fluid())) + 1;
                 level = share(v.amount(), v.capacity());

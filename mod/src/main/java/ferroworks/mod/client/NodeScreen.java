@@ -62,6 +62,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (gauge >= 0) g.renderComponentTooltip(font, describeGauge(gauge), mouseX, mouseY);
         List<Component> more = new ArrayList<>();
         describeSize(more, mouseX, mouseY);
+        describeRods(more, mouseX, mouseY);
         describeCards(more, mouseX, mouseY);
         if (!more.isEmpty()) g.renderComponentTooltip(font, more, mouseX, mouseY);
         int r = recipeAt(mouseX, mouseY);
@@ -100,7 +101,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     }
 
     private static Component line(MachineRecipe.Part p) {
-        return Component.literal(p.count() + " × ").append(p.stack().getHoverName());
+        Component c = Component.literal(p.count() + " × ").append(p.stack().getHoverName());
+        return p.percent().isEmpty() ? c : Component.translatable("message.ferroworks.chance", c, p.percent());
     }
 
     private static Component line(MachineRecipe.Fluid p) {
@@ -117,7 +119,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private int gaugeX(int box) {
         int in = menu.gauges.in();
         if (isTank()) return 8;
-        if (menu.proto.shape() == Shape.TURBINE) return 44;
+        if (menu.proto.shape() == Shape.REACTOR) return 142 + 14 * box;
+        if (menu.proto.shape() == Shape.TURBINE || menu.proto.shape() == Shape.COOLER) return box < in ? 44 : 156;
         if (box < in) return 80 - 14 * (in - box) - 2;
         return (menu.layout.out() > 0 ? 146 : 124) + 14 * (box - in);
     }
@@ -127,7 +130,13 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     }
 
     private int gaugeHeight() {
-        return isTank() ? 29 : menu.proto.shape() == Shape.TURBINE ? 34 : 18;
+        if (menu.proto.shape() == null) return 18;
+        return switch (menu.proto.shape()) {
+            case TANK -> 29;
+            case TURBINE, COOLER -> 34;
+            case REACTOR -> 52;
+            default -> 18;
+        };
     }
 
     private int gaugeAt(double mouseX, double mouseY) {
@@ -181,7 +190,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private boolean canChoose(int axis) {
         Shape s = menu.proto.shape();
         // A turbine is round, so its height follows its width.
-        return number(s.least, axis) != number(s.most, axis) && !(s == Shape.TURBINE && axis == 1);
+        return number(s.least, axis) != number(s.most, axis) && !(s == Shape.TURBINE && axis == 1) && !(s.square() && axis == 2);
     }
 
     /** The button of a size under the mouse: twice the direction, and one more for the larger size. -1 for none. */
@@ -252,9 +261,13 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (menu.fault() != Body.Fault.NONE) {
             lines.add(menu.faultText().copy().withColor(BAD & 0xFFFFFF));
         } else {
-            lines.add(Bodies.worth(shape, units, menu.proto.supply()));
+            // The next line says the same for these two.
+            if (shape != Shape.REACTOR && shape != Shape.COOLER) lines.add(Bodies.worth(shape, units, menu.proto.supply()));
             long watts = menu.proto.watts() * (long) units;
-            if (shape == Shape.TURBINE) lines.add(Component.translatable("message.ferroworks.power.makes", power(menu.largeNumber() * 1000L), power(watts)));
+            if (shape == Shape.REACTOR) lines.add(Component.translatable("message.ferroworks.power.heat", power(menu.largeNumber() * 1000L), power(watts)));
+            else if (shape == Shape.COOLER) lines.add(Component.translatable("message.ferroworks.cools", String.format(Locale.ROOT, "%,d", menu.largeNumber()),
+                    String.format(Locale.ROOT, "%,d", units * menu.proto.speed())));
+            else if (shape == Shape.TURBINE) lines.add(Component.translatable("message.ferroworks.power.makes", power(menu.largeNumber() * 1000L), power(watts)));
             else if (shape != Shape.TANK) lines.add(Component.translatable("message.ferroworks.power.uses", power(watts * menu.data.get(NodeMenu.POWER) / 1000)));
             lines.add(status());
         }
@@ -279,6 +292,81 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private boolean emptyAt(double mouseX, double mouseY) {
         double x = mouseX - leftPos - 118, y = mouseY - topPos - 51;
         return isTank() && x >= 0 && y >= 0 && x < 50 && y < 13;
+    }
+
+    // ---- Reactors ----
+
+    /** Where the bars for the temperature and the rods are, and the buttons beside the latter. */
+    private static final int CORE_X = 31, HEAT_Y = 30, RODS_Y = 49, CORE_W = 104, ROD_W = 52, LESS_X = 87, MORE_X = 100, AUTO_X = 113, AUTO_W = 22;
+    private static final int MOST_DEGREES = 1200;
+
+    private boolean hotSteam() {
+        int fluid = menu.data.get(NodeMenu.FLUIDS);
+        return fluid > 0 && Content.FLUIDS.get(fluid - 1).equals("hot_steam");
+    }
+
+    /** The button for the rods under the mouse, or -1. */
+    private int rodsAt(double mouseX, double mouseY, boolean fast) {
+        if (menu.proto.shape() != Shape.REACTOR) return -1;
+        double x = mouseX - leftPos, y = mouseY - topPos - RODS_Y + 3;
+        if (y < 0 || y >= 11) return -1;
+        if (menu.data.get(NodeMenu.TRIPPED) == 1) return x >= CORE_X && x < CORE_X + CORE_W ? NodeMenu.RESTART_BUTTON : -1;
+        if (x >= AUTO_X && x < AUTO_X + AUTO_W) return NodeMenu.AUTO_BUTTON;
+        if (x >= CORE_X && x < CORE_X + ROD_W) return NodeMenu.ROD_BUTTON + (int) Math.round((x - CORE_X) * 100 / (ROD_W - 1));
+        int mode = menu.data.get(NodeMenu.MODE), now = Math.round((mode < 0 ? menu.data.get(NodeMenu.RODS) : mode) / 10F), step = fast ? 1 : 5;
+        if (x >= LESS_X && x < LESS_X + 11) return NodeMenu.ROD_BUTTON + Math.max(0, now - step);
+        return x >= MORE_X && x < MORE_X + 11 ? NodeMenu.ROD_BUTTON + Math.min(100, now + step) : -1;
+    }
+
+    private void describeRods(List<Component> to, double mouseX, double mouseY) {
+        if (menu.proto.shape() != Shape.REACTOR) return;
+        double x = mouseX - leftPos, y = mouseY - topPos;
+        if (x >= CORE_X && x < CORE_X + CORE_W && y >= 19 && y < HEAT_Y + 6) {
+            for (String line : new String[] {"boils", "stops"}) to.add(Component.translatable("message.ferroworks.temperature." + line).withStyle(ChatFormatting.GRAY));
+        }
+        int at = rodsAt(mouseX, mouseY, false);
+        if (at < 0) return;
+        String what = at == NodeMenu.RESTART_BUTTON ? "restart" : at == NodeMenu.AUTO_BUTTON ? "auto" : "hold";
+        to.add(Component.translatable("message.ferroworks.rods.help." + what));
+        if (what.equals("hold")) to.add(Component.translatable("message.ferroworks.rods.help.fine").withStyle(ChatFormatting.GRAY));
+    }
+
+    /** The bars and buttons of a reactor. */
+    private void core(GuiGraphics g, int mouseX, int mouseY) {
+        int x = leftPos, y = topPos, degrees = menu.data.get(NodeMenu.DEGREES), under = rodsAt(mouseX, mouseY, false);
+        bar(g, x + 7, y + 39, 18, menu.data.get(NodeMenu.BURNING), 0xFF7CE04A);
+        bar(g, x + CORE_X, y + HEAT_Y, CORE_W, degrees * 1000 / MOST_DEGREES, degrees >= 950 ? 0xFFE53935 : degrees >= 500 ? 0xFFFF9800 : 0xFF4FA3E0);
+        // Steam comes from the first mark on, and the reactor stops at the second.
+        for (int mark : new int[] {500, 1000}) {
+            int at = x + CORE_X + 1 + (CORE_W - 2) * mark / MOST_DEGREES;
+            g.fill(at, y + HEAT_Y - 1, at + 1, y + HEAT_Y + 6, mark == 500 ? 0xFFE0E0E0 : 0xFFFF6A60);
+        }
+        if (menu.data.get(NodeMenu.TRIPPED) == 1) {
+            button(g, x + CORE_X, y + RODS_Y - 3, CORE_W, 11, under >= 0);
+            return;
+        }
+        bar(g, x + CORE_X, y + RODS_Y, ROD_W, menu.data.get(NodeMenu.RODS), 0xFF62C8F0);
+        for (int i = 0; i < 2; i++) {
+            int bx = x + (i == 0 ? LESS_X : MORE_X);
+            button(g, bx, y + RODS_Y - 3, 11, 11, mouseX >= bx && mouseX < bx + 11 && under >= 0);
+            sign(g, bx, y + RODS_Y - 3, i == 1, 0xFF202020);
+        }
+        button(g, x + AUTO_X, y + RODS_Y - 3, AUTO_W, 11, under == NodeMenu.AUTO_BUTTON);
+        if (menu.data.get(NodeMenu.MODE) < 0) g.fill(x + AUTO_X + 1, y + RODS_Y + 6, x + AUTO_X + AUTO_W - 1, y + RODS_Y + 7, GOOD);
+    }
+
+    private void coreText(GuiGraphics g) {
+        int degrees = menu.data.get(NodeMenu.DEGREES), mode = menu.data.get(NodeMenu.MODE);
+        g.drawString(font, Component.translatable("message.ferroworks.temperature", degrees), CORE_X, 20, degrees >= 950 ? BAD & 0xFFFFFF : INK, false);
+        if (menu.data.get(NodeMenu.TRIPPED) == 1) {
+            Component restart = Component.translatable("message.ferroworks.rods.restart");
+            g.drawString(font, Component.translatable("message.ferroworks.rods.tripped"), CORE_X, 37, BAD & 0xFFFFFF, false);
+            g.drawString(font, restart, CORE_X + (CORE_W - font.width(restart)) / 2, RODS_Y - 1, INK, false);
+            return;
+        }
+        g.drawString(font, Component.translatable("message.ferroworks.rods." + (mode < 0 ? "auto" : "held"), menu.data.get(NodeMenu.RODS) / 10), CORE_X, 37, INK, false);
+        Component auto = Component.translatable("message.ferroworks.rods.button");
+        g.drawString(font, auto, AUTO_X + (AUTO_W - font.width(auto)) / 2, RODS_Y - 1, INK, false);
     }
 
     // ---- Upgrades ----
@@ -382,6 +470,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     /** Where a machine that makes things shows how far it is, or null for others. */
     public Rect2i progressBar() {
         if (menu.layout.out() == 0 && menu.gauges.out() == 0) return null;
+        if (menu.proto.shape() == Shape.REACTOR || menu.proto.shape() == Shape.COOLER || menu.proto.shape() == Shape.TURBINE) return null;
         return menu.proto.kind() == Kind.CRAFTER ? new Rect2i(84, 26, 34, 5) : new Rect2i(72, 37, 44, 5);
     }
 
@@ -394,9 +483,12 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         for (int i = 0; i < menu.gauges.size(); i++) gauge(g, i);
         if (menu.proto.shape() != null) sizeButtons(g, mouseX, mouseY);
         if (menu.proto.shape() == Shape.TURBINE) {
-            int most = menu.proto.watts() / 1000 * menu.data.get(NodeMenu.UNITS);
-            bar(g, x + 64, y + 33, 104, most == 0 ? 0 : (int) (menu.largeNumber() * 1000L / most), 0xFFFFC107);
+            // More than three times as much with superheated steam.
+            double most = menu.proto.watts() / 1000.0 * menu.data.get(NodeMenu.UNITS) * (hotSteam() ? 97 / 30.0 : 1);
+            bar(g, x + 62, y + 33, 88, most == 0 ? 0 : (int) (menu.largeNumber() * 1000L / most), 0xFFFFC107);
         }
+        if (menu.proto.shape() == Shape.COOLER) bar(g, x + 62, y + 33, 88, menu.data.get(NodeMenu.PROGRESS), 0xFFB8D8F0);
+        if (menu.proto.shape() == Shape.REACTOR) core(g, mouseX, mouseY);
         if (isTank()) button(g, x + 118, y + 51, 50, 13, emptyAt(mouseX, mouseY));
         Rect2i work = progressBar();
         if (work != null) bar(g, x + work.getX(), y + work.getY(), work.getWidth(), menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
@@ -464,6 +556,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
                 g.drawString(font, String.format(Locale.ROOT, "%,d", menu.largeNumber()), 8, 60, INK, false);
             }
         }
+        if (menu.proto.shape() == Shape.REACTOR) coreText(g);
         if (menu.proto.shape() != null) {
             sizeText(g);
             return;
@@ -498,6 +591,11 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             open = !open;
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
             rebuildWidgets();
+            return true;
+        }
+        int rods = rodsAt(mouseX, mouseY, hasShiftDown());
+        if (rods >= 0) {
+            press(rods);
             return true;
         }
         int size = sizeAt(mouseX, mouseY), take = takeAt(mouseX, mouseY);

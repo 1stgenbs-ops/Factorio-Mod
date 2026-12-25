@@ -94,9 +94,11 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE -> b.add(ACTIVE);
-            case PIPE -> {
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER -> b.add(ACTIVE);
+            case PIPE, HEAT_PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
+                // Heat pipes glow.
+                if (BUILDING.get().kind() == Kind.HEAT_PIPE) b.add(ACTIVE);
             }
             default -> {}
         }
@@ -106,7 +108,7 @@ public class MachineBlock extends Block {
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
             case FURNACE -> !proto.isControl();
-            case CHEST, FRAME, POLE, PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER -> true;
+            case CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER -> true;
             case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
             default -> false;
         };
@@ -135,7 +137,7 @@ public class MachineBlock extends Block {
             case BELT -> BELT;
             case SPLITTER, UNDERGROUND, PUMP -> LOW;
             case INSERTER -> INSERTER;
-            case PIPE -> PIPE;
+            case PIPE, HEAT_PIPE -> PIPE;
             case TUNNEL -> TUNNEL;
             case POLE -> POLE;
             case CHEST -> CHEST;
@@ -180,7 +182,7 @@ public class MachineBlock extends Block {
         Direction ahead = c.getHorizontalDirection();
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
         boolean front = switch (proto.kind()) {
-            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, TURBINE, VAT -> true;
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, TURBINE, VAT, REACTOR, COOLER -> true;
             default -> false;
         };
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);

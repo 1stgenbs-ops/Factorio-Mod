@@ -58,7 +58,7 @@ final class FactoryRenderer {
     /** How much of the current tick is still to come. */
     float rest;
     /** The colour of everything that is drawn next. */
-    int tint = 0xFFFFFF;
+    int tint = 0xFFFFFF, alpha = 255;
     /** Items drawn in the last frame and the time it took, for measuring. */
     int items;
     long nanos;
@@ -98,6 +98,11 @@ final class FactoryRenderer {
         BigRenderer.render(this, view);
         f.nets();
         for (Node n : f.nodes()) if (n instanceof Pole p) wires(p, wire, view);
+        buffers.endBatch(type);
+        // What one can see through comes last.
+        type = RenderType.translucentMovingBlock();
+        out = buffers.getBuffer(type);
+        BigRenderer.renderClear(this, view);
         buffers.endBatch(type);
         out = null;
         nanos = System.nanoTime() - t0;
@@ -188,7 +193,7 @@ final class FactoryRenderer {
 
     void vertex(float x, float y, float z, float u, float v, int light, float shade) {
         int r = (int) ((tint >> 16 & 255) * shade), g = (int) ((tint >> 8 & 255) * shade), b = (int) ((tint & 255) * shade);
-        out.addVertex(x, y, z, 0xFF000000 | r << 16 | g << 8 | b, u, v, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
+        out.addVertex(x, y, z, alpha << 24 | r << 16 | g << 8 | b, u, v, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
     }
 
     /** On the hood of half a splitter: its filter in the middle, and arrows for the output and the input that go first. */

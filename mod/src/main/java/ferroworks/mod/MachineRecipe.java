@@ -43,16 +43,21 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
                             List<Fluid> fluidResults, boolean part)
         implements net.minecraft.world.item.crafting.Recipe<SingleRecipeInput> {
 
-    /** An amount of one item, or of any item with a tag. Results are always one item. */
-    public record Part(Either<TagKey<Item>, Item> what, int count) {
+    /**
+     * An amount of one item, or of any item with a tag. Results are always one item.
+     *
+     * @param chance only for results: how often it comes out, up to 1
+     */
+    public record Part(Either<TagKey<Item>, Item> what, int count, float chance) {
         static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.mapEither(TagKey.codec(Registries.ITEM).fieldOf("tag"), BuiltInRegistries.ITEM.byNameCodec().fieldOf("item"))
                         .forGetter(Part::what),
-                ExtraCodecs.POSITIVE_INT.optionalFieldOf("count", 1).forGetter(Part::count)).apply(i, Part::new));
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("count", 1).forGetter(Part::count),
+                Codec.floatRange(0.001F, 1).optionalFieldOf("chance", 1F).forGetter(Part::chance)).apply(i, Part::new));
         static final StreamCodec<RegistryFriendlyByteBuf, Part> STREAM = StreamCodec.composite(
                 ByteBufCodecs.either(ResourceLocation.STREAM_CODEC.map(id -> TagKey.create(Registries.ITEM, id), TagKey::location),
                         ByteBufCodecs.registry(Registries.ITEM)), Part::what,
-                ByteBufCodecs.VAR_INT, Part::count, Part::new);
+                ByteBufCodecs.VAR_INT, Part::count, ByteBufCodecs.FLOAT, Part::chance, Part::new);
 
         /** All items that will do, the one that stands for the others first: ours, then vanilla, then by name. */
         public List<Item> items() {
@@ -78,6 +83,15 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
             int main = Content.id(c, all.get(0));
             for (Item other : all.subList(1, all.size())) c.standsFor(Content.id(c, other), main);
             return new Stack(main, count);
+        }
+
+        private int thousandths() {
+            return Math.max(1, Math.round(chance * 1000));
+        }
+
+        /** Such as "0.7%", or empty when it always comes out. */
+        public String percent() {
+            return chance == 1 ? "" : thousandths() % 10 == 0 ? thousandths() / 10 + "%" : thousandths() / 10.0 + "%";
         }
 
         public ItemStack stack() {
@@ -132,7 +146,8 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
         return new Recipe(name, category, Math.max(1, Math.round(seconds * 1000)),
                 ingredients.stream().map(p -> p.toCore(c)).toArray(Stack[]::new),
                 results.stream().map(p -> p.toCore(c)).toArray(Stack[]::new),
-                fluids.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), fluidResults.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), part);
+                fluids.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), fluidResults.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), part,
+                results.stream().allMatch(p -> p.chance == 1) ? new int[0] : results.stream().mapToInt(Part::thousandths).toArray());
     }
 
     @Override

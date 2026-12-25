@@ -278,14 +278,15 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         Shape.Size size = body.size();
         AABB box = Bodies.box(body);
         BlockPos min = BlockPos.containing(box.getMinPosition());
-        boolean in = false, out = body.shape == Shape.TURBINE;
+        // Reactors need two of each, for the fluids and for the cells.
+        int in = body.shape == Shape.REACTOR ? 2 : 1, out = body.shape == Shape.TURBINE ? 0 : body.shape == Shape.REACTOR ? 2 : 1;
         for (int y = 0; y < size.height(); y++) {
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
                     if (body.shape.cell(size, x, y, z) != Cell.WALL || !(level.getBlockState(BlockPos.of(body.at(x, y, z))).getBlock() instanceof MachineBlock m)) continue;
                     if (m.proto.kind() != Proto.Kind.PORT) continue;
-                    if (m == Content.MACHINES.get("input_block").get()) in = true;
-                    else out = true;
+                    if (m == Content.MACHINES.get("input_block").get()) in--;
+                    else out--;
                 }
             }
         }
@@ -294,12 +295,12 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
                     Cell cell = body.shape.cell(size, x, y, z);
-                    if (cell == Cell.OPEN) continue;
+                    if (cell == Cell.OPEN || cell == Cell.OUTSIDE) continue;
                     BlockPos pos = BlockPos.of(body.at(x, y, z));
                     BlockState there = level.getBlockState(pos), wanted = there;
-                    if (!fits(there, cell)) {
+                    if (!fits(body, there, cell)) {
                         String port = cell == Cell.WALL ? port(body.shape, size, x, y, z) : "";
-                        boolean needed = port.equals("input_block") && !in || port.equals("output_block") && !out;
+                        boolean needed = port.equals("input_block") && in > 0 || port.equals("output_block") && out > 0;
                         wanted = machine(needed ? port : part(body.shape, size, cell, x, y, z));
                     }
                     blocks.add(new Entry(pos.subtract(min), cell == Cell.CONTROL ? asBuilt(there) : wanted, Settings.NONE));
@@ -312,12 +313,12 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     }
 
     /** True when this block may stay in the cell. */
-    private static boolean fits(BlockState s, Cell cell) {
+    private static boolean fits(Body body, BlockState s, Cell cell) {
         if (cell == Cell.CONTROL) return true;
         if (!(s.getBlock() instanceof MachineBlock m)) return false;
         return switch (m.proto.kind()) {
-            case CASING -> cell == Cell.EDGE || cell == Cell.WALL;
-            case GLASS, PORT -> cell == Cell.WALL;
+            case CASING, GLASS -> (cell == Cell.EDGE || cell == Cell.WALL) && body.isWall(m.proto, cell);
+            case PORT -> cell == Cell.WALL;
             case INNER -> m.proto.category().equals(cell.name());
             default -> false;
         };
@@ -331,6 +332,8 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case FURNACE -> front && x == middle - 1;
             case TOWER -> front && Math.abs(x - middle) == 1;
             case TURBINE, TANK -> front && x == middle;
+            case REACTOR -> front && (x == middle - 1 || x == middle - 2);
+            case COOLER -> front && x == middle - 1;
         };
         boolean out = switch (shape) {
             case FURNACE -> front && x == middle + 1;
@@ -338,6 +341,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case TOWER -> back && (y == 1 || y == s.height() / 2 || y == s.height() - 2);
             case TURBINE -> false;
             case TANK -> back && y == 1;
+            // Steam at the top of the back, and used cells beside the new ones.
+            case REACTOR -> back && y == s.height() - 2 || front && x == middle + 1;
+            case COOLER -> front && x == middle + 1;
         };
         return in ? "input_block" : out ? "output_block" : "";
     }
@@ -349,6 +355,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case TRAY -> "distillation_tray";
             case SHAFT -> "turbine_shaft";
             case BLADE -> "turbine_blade";
+            case FUEL -> "fuel_channel";
+            case ROD -> "control_rod";
+            case FIN -> "cooling_fins";
             default -> {
                 // Across the front and back, or along the sides.
                 boolean front = z == 0 || z == s.depth() - 1;
@@ -360,8 +369,15 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                     case TOWER -> y % 4 != 0 && at >= margin && at < length - margin;
                     case TURBINE -> !front && Math.abs(y - s.height() / 2) <= s.height() / 2 - 2;
                     case TANK -> at >= margin && at < length - margin;
+                    case REACTOR -> y > 1 && y < s.height() - 2;
+                    case COOLER -> false;
                 };
-                yield cell == Cell.WALL && window ? "machine_glass" : shape == Shape.FURNACE ? "firebrick_casing" : "steel_casing";
+                yield cell == Cell.WALL && window ? "machine_glass" : switch (shape) {
+                    case FURNACE -> "firebrick_casing";
+                    case REACTOR -> "reactor_casing";
+                    case COOLER -> "concrete_casing";
+                    default -> "steel_casing";
+                };
             }
         };
     }
@@ -372,7 +388,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         List<BlockPos> found = new ArrayList<>();
         if (body == null) return found;
         Shape.Size size = body.size();
-        for (int y = 1; y < size.height() - 1; y++) {
+        for (int y = 1; y < size.height(); y++) {
             for (int z = 1; z < size.depth() - 1; z++) {
                 for (int x = 1; x < size.width() - 1; x++) {
                     BlockPos pos = BlockPos.of(body.at(x, y, z));

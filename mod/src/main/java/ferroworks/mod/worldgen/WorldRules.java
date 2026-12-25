@@ -17,6 +17,10 @@ public final class WorldRules {
     /** Blocks around the start without nests, and the chance of nests outside of it in percent. */
     public static final GameRules.Key<GameRules.IntegerValue> NEST_DISTANCE = rule("NestDistance", 250), NEST_FREQUENCY = rule("NestFrequency", 100);
 
+    /** Whether a reactor melts when a player lets it run too hot. Otherwise all of them shut down before that. */
+    public static final GameRules.Key<GameRules.BooleanValue> MELTDOWN = GameRules.register("ferroworksMeltdown", GameRules.Category.MISC,
+            GameRules.BooleanValue.create(false));
+
     public static final List<GameRules.Key<GameRules.IntegerValue>> ALL = List.of(ORE_FREQUENCY, OIL_FREQUENCY, ORE_SIZE, OIL_RICHNESS, ORE_RICHNESS,
             NEST_FREQUENCY, NEST_DISTANCE);
 

@@ -1,7 +1,9 @@
 package ferroworks.mod.client;
 
+import ferroworks.core.Shape;
 import ferroworks.core.node.Body;
 import ferroworks.mod.Bodies;
+import ferroworks.mod.Content;
 import ferroworks.mod.net.Packets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -18,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 final class BigLook {
     /** Ticks that the light takes to run over a machine that has just become complete. */
     static final int SWEEP = 30;
-    private static final float ROUNDS = 0.07F, FAR = 48;
+    private static final float ROUNDS = 0.07F, FAR = 48, PLUME = 160;
 
     /** Tells where things are. It never changes. */
     final Body body;
@@ -68,7 +70,18 @@ final class BigLook {
             angle--;
             lastAngle--;
         }
+        if (alarm() && now % 24 == 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 3, 0.7F);
         if (power > 0.05F) surroundings(now);
+    }
+
+    /** A reactor that is too hot. */
+    private boolean alarm() {
+        return body.shape == Shape.REACTOR && info.complete() && info.fluid() == 1;
+    }
+
+    private void sound(SoundEvent sound, float volume, float pitch) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) play(level, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), Bodies.box(body), sound, volume, pitch);
     }
 
     /** Smoke, steam and sounds. */
@@ -77,7 +90,9 @@ final class BigLook {
         ClientLevel level = mc.level;
         AABB box = Bodies.box(body);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        if (level == null || box.distanceToSqr(eye) > FAR * FAR) return;
+        // The cloud over a cooling tower is seen from far away.
+        double far = body.shape == Shape.COOLER ? PLUME : FAR;
+        if (level == null || box.distanceToSqr(eye) > far * far) return;
         RandomSource r = level.random;
         double x = box.getCenter().x, z = box.getCenter().z;
         switch (body.shape) {
@@ -97,6 +112,18 @@ final class BigLook {
                     puff(level, ParticleTypes.CLOUD, box.minX + r.nextDouble() * box.getXsize(), box.maxY, box.minZ + r.nextDouble() * box.getZsize(), 0, 0.15);
                 }
                 if (now % 40 == 0) play(level, eye, box, SoundEvents.BEACON_AMBIENT, power * 1.5F, 0.5F + power * 0.9F);
+            }
+            case REACTOR -> {
+                if (now % 40 == 0) play(level, eye, box, SoundEvents.BEACON_AMBIENT, 0.5F + power, 0.5F);
+            }
+            case COOLER -> {
+                float wide = body.size().width() * 0.55F;
+                if (r.nextFloat() < power * (0.35F + wide * 0.09F)) {
+                    double spread = wide * 0.7;
+                    level.addAlwaysVisibleParticle(Content.PLUME.get(), true, x + (r.nextDouble() - 0.5) * spread, box.maxY - 1, z + (r.nextDouble() - 0.5) * spread,
+                            0, 0.10 + 0.05 * power, 0);
+                }
+                if (now % 60 == 0) play(level, eye, box, SoundEvents.WEATHER_RAIN_ABOVE, power * 0.6F, 0.7F);
             }
             case TANK -> {}
         }

@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Where ore deposits lie and how rich they are. Everything follows from the world seed and the position, so
@@ -32,6 +33,10 @@ public final class DepositMap {
     /** The guaranteed patches around the centre, one of each kind. */
     private final List<Patch> starts = new ArrayList<>();
     public final OilFields oil;
+    private final BiomeSource biomes;
+    private final Climate.Sampler climate;
+    /** Patches of uranium by their square, because looking for the right place takes longer. */
+    private final Map<Long, Patch> uranium = new ConcurrentHashMap<>();
 
     /** From {@link WorldRules}: the size of a square, and factors for the radius of patches and what is in them. */
     private final int region;
@@ -43,10 +48,10 @@ public final class DepositMap {
         region = (int) Math.round(REGION / Math.sqrt(WorldRules.factor(rules, WorldRules.ORE_FREQUENCY)));
         size = Math.sqrt(WorldRules.factor(rules, WorldRules.ORE_SIZE));
         richness = WorldRules.factor(rules, WorldRules.ORE_RICHNESS);
-        Climate.Sampler climate = level.getChunkSource().randomState().sampler();
+        climate = level.getChunkSource().randomState().sampler();
         centre = climate.findSpawnPosition();
-        BiomeSource biomes = level.getChunkSource().getGenerator().getBiomeSource();
-        for (int kind = 0; kind < KINDS; kind++) starts.add(start(kind, biomes, climate));
+        biomes = level.getChunkSource().getGenerator().getBiomeSource();
+        for (int kind = 0; kind < STARTS; kind++) starts.add(start(kind, biomes, climate));
         oil = new OilFields(seed, centre, rules, (x, z) -> onLand(new Patch(x, z, 13, 0), biomes, climate)
                 && starts.stream().noneMatch(o -> overlap(o, new Patch(x, z, 13, 0))));
     }
@@ -67,8 +72,12 @@ public final class DepositMap {
 
     /** One patch of each resource per square of this size, unless the rules say something else. */
     private static final int REGION = 256;
-    /** One for each of {@link Content#DEPOSITS}, in the same order. */
-    private static final int KINDS = 5, TIN = 4;
+    /** One for each of {@link Content#DEPOSITS}, in the same order. All but the last lie around the start, too. */
+    private static final int KINDS = 6, STARTS = 5, TIN = 4, URANIUM = 5;
+    /** Uranium lies in larger squares, this far from the start, and in the Ashen Craters when there are some in its square. */
+    private static final int RARE = 2, FAR = 600, URANIUM_TRIES = 12;
+    /** Squares in each direction in which uranium is searched. */
+    private static final int SEARCH = 12;
     private static final int MIN_RADIUS = 9, MAX_RADIUS = 22;
     /** Patches in the starting area lie this far from the centre, or a little further when there is water. */
     private static final int START_DISTANCE = 72, START_TRIES = 40;
@@ -82,12 +91,62 @@ public final class DepositMap {
         return h ^ h >>> 31;
     }
 
+    private int square(int kind) {
+        return kind == URANIUM ? region * RARE : region;
+    }
+
+    /** The patch in a square, or null when there is none of this kind. */
     private Patch patch(int rx, int rz, int kind) {
+        if (kind == URANIUM) {
+            Patch p = uranium.computeIfAbsent((long) rx << 32 | rz & 0xFFFFFFFFL, k -> uranium(rx, rz));
+            return p.radius == 0 ? null : p;
+        }
         long h = hash(seed, rx, rz, kind);
         int radius = MIN_RADIUS + (int) (h >>> 48) % (MAX_RADIUS - MIN_RADIUS + 1);
         if (kind == TIN) radius = Math.max(MIN_RADIUS, radius * 2 / 3);
         int x = rx * region + (int) ((h & 0xFFFFFF) % region), z = rz * region + (int) ((h >>> 24 & 0xFFFFFF) % region);
         return new Patch(x, z, sized(radius), kind);
+    }
+
+    /** Has the radius 0 when the square is too close to the start or all water. */
+    private Patch uranium(int rx, int rz) {
+        Patch best = new Patch(0, 0, 0, URANIUM);
+        int square = square(URANIUM);
+        for (int i = 0; i < URANIUM_TRIES; i++) {
+            long h = hash(seed, rx, rz, URANIUM + 100 * i);
+            int x = rx * square + (int) ((h & 0xFFFFFF) % square), z = rz * square + (int) ((h >>> 24 & 0xFFFFFF) % square);
+            if (Math.hypot(x - centre.getX(), z - centre.getZ()) < FAR) continue;
+            Patch p = new Patch(x, z, sized(MIN_RADIUS + (int) (h >>> 48) % 6), URANIUM);
+            boolean ashen = ashen(x, z);
+            if (!ashen && best.radius > 0 || !onLand(p, biomes, climate)) continue;
+            best = p;
+            if (ashen) break;
+        }
+        return best;
+    }
+
+    private boolean ashen(int x, int z) {
+        return biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(64), QuartPos.fromBlock(z), climate).is(AshenCraters.BIOME);
+    }
+
+    /** The middle of the patch of uranium that is nearest to a place, or null. */
+    public BlockPos uranium(BlockPos from) {
+        int square = square(URANIUM), rx = Math.floorDiv(from.getX(), square), rz = Math.floorDiv(from.getZ(), square);
+        BlockPos best = null;
+        // A patch that is one ring further out can be nearer.
+        for (int ring = 0, last = SEARCH; ring <= last; ring++) {
+            for (int i = -ring; i <= ring; i++) {
+                for (int j = -ring; j <= ring; j++) {
+                    if (Math.max(Math.abs(i), Math.abs(j)) != ring) continue;
+                    Patch p = patch(rx + i, rz + j, URANIUM);
+                    if (p == null) continue;
+                    BlockPos at = new BlockPos(p.x, from.getY(), p.z);
+                    if (best == null || at.distSqr(from) < best.distSqr(from)) best = at;
+                    last = Math.min(last, ring + 1);
+                }
+            }
+        }
+        return best;
     }
 
     private int sized(int radius) {
@@ -125,6 +184,7 @@ public final class DepositMap {
 
     /** From 0 at the ragged edge to 1 in the middle, or negative outside. */
     private double depth(Patch p, int x, int z) {
+        if (p == null) return -1;
         double dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz;
         // Very small and very large patches have an edge to match.
         double ragged = p.radius < MIN_RADIUS ? (double) p.radius / MIN_RADIUS : p.radius > MAX_RADIUS ? (double) p.radius / MAX_RADIUS : 1;
@@ -142,9 +202,9 @@ public final class DepositMap {
 
     private Hit find(int x, int z) {
         Hit best = null;
-        int rx = Math.floorDiv(x, region), rz = Math.floorDiv(z, region);
         for (int kind = 0; kind < KINDS; kind++) {
-            double d = depth(starts.get(kind), x, z);
+            int rx = Math.floorDiv(x, square(kind)), rz = Math.floorDiv(z, square(kind));
+            double d = kind < STARTS ? depth(starts.get(kind), x, z) : -1;
             for (int i = -1; i <= 1; i++) {
                 for (int j = -1; j <= 1; j++) d = Math.max(d, depth(patch(rx + i, rz + j, kind), x, z));
             }
@@ -156,16 +216,16 @@ public final class DepositMap {
     /** True when some patch may reach into this chunk. Cheap, because most chunks have none. */
     boolean near(int chunkX, int chunkZ) {
         int x = chunkX * 16 + 8, z = chunkZ * 16 + 8, reach = (int) (Math.max(1, size) * (MAX_RADIUS + 4)) + 13;
-        int rx = Math.floorDiv(x, region), rz = Math.floorDiv(z, region);
         for (int kind = 0; kind < KINDS; kind++) {
-            if (close(starts.get(kind), x, z, reach)) return true;
+            int rx = Math.floorDiv(x, square(kind)), rz = Math.floorDiv(z, square(kind));
+            if (kind < STARTS && close(starts.get(kind), x, z, reach)) return true;
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (close(patch(rx + i, rz + j, kind), x, z, reach)) return true;
         }
         return false;
     }
 
     private static boolean close(Patch p, int x, int z, int reach) {
-        return Math.abs(p.x - x) <= reach && Math.abs(p.z - z) <= reach;
+        return p != null && Math.abs(p.x - x) <= reach && Math.abs(p.z - z) <= reach;
     }
 
     /** The deposit block for a column, or null. */
@@ -180,6 +240,7 @@ public final class DepositMap {
         // A deposit from before a change of the rules counts as average.
         double depth = h == null ? 0.3 : h.depth;
         double distance = Math.hypot(p.getX() - centre.getX(), p.getZ() - centre.getZ());
-        return Math.max(1, (int) (100 * richness * (1 + 3 * depth) * Math.min(20, 1 + distance / 500)));
+        double here = h != null && h.kind == URANIUM && ashen(p.getX(), p.getZ()) ? 2 : 1;
+        return Math.max(1, (int) (100 * here * richness * (1 + 3 * depth) * Math.min(20, 1 + distance / 500)));
     }
 }

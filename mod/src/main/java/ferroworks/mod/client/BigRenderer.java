@@ -21,6 +21,9 @@ final class BigRenderer {
     private static final int HOT = 0xFF9A3C, COLD = 0x5A2A20, SWEEP = 0xBFE8FF, FAULT = 0xFF4038;
     /** What the liquid looks like from the bottom to the top of a tower. */
     private static final int HEAVY = 0x3A2218, MIDDLE = 0xC0702A, LIGHT = 0xF2D88A;
+    /** Fuel that rests and fuel at work, and the light around it. */
+    private static final int STILL = 0x12283C, BRIGHT = 0xA4F2FF, HAZE = 0x2E9CFF;
+    private static final int WATER = 0x4A86C8;
 
     private final FactoryRenderer r;
     private final BigLook look;
@@ -46,10 +49,23 @@ final class BigRenderer {
         z0 = (float) (Pos.z(first) - r.cz) + 0.5F - rz / 2 - dz / 2;
     }
 
+    private static boolean seen(BigLook l, Frustum view) {
+        AABB box = Bodies.box(l.body);
+        return box.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) <= RANGE * RANGE && view.isVisible(box);
+    }
+
+    /** The parts that one can see through. */
+    static void renderClear(FactoryRenderer r, Frustum view) {
+        for (BigLook l : ClientFactory.INSTANCE.big.values()) {
+            if (l.body.shape == Shape.REACTOR && l.info.complete() && seen(l, view)) new BigRenderer(r, l).haze(l.power(r.rest));
+        }
+        r.tint = 0xFFFFFF;
+        r.alpha = 255;
+    }
+
     static void render(FactoryRenderer r, Frustum view) {
         for (BigLook l : ClientFactory.INSTANCE.big.values()) {
-            AABB box = Bodies.box(l.body);
-            if (box.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > RANGE * RANGE || !view.isVisible(box)) continue;
+            if (!seen(l, view)) continue;
             BigRenderer b = new BigRenderer(r, l);
             if (l.info.complete()) b.inside();
             else b.fault();
@@ -116,6 +132,8 @@ final class BigRenderer {
             case TOWER -> tower(look.power(r.rest));
             case TURBINE -> turbine(look.angle(r.rest));
             case TANK -> tank(look.level(r.rest));
+            case REACTOR -> reactor(look.power(r.rest), look.level(r.rest));
+            case COOLER -> basin(look.power(r.rest));
         }
         float t = (ClientFactory.INSTANCE.ticks - look.since - r.rest) / BigLook.SWEEP;
         if (t > 1 || t < 0) return;
@@ -250,6 +268,60 @@ final class BigRenderer {
         int light = light(0.4F);
         surface(1 + e, 1 + e, w, d, top, s, light);
         around(1 + e, 1 + e, w, d, 1 + e, top, s, light);
+    }
+
+    private boolean is(String machine, int x, int y, int z) {
+        return r.level.getBlockState(BlockPos.of(body.at(x, y, z))).getBlock() == Content.MACHINES.get(machine).get();
+    }
+
+    /** Fuel glows as much as it burns, and a rod hangs in the middle of each column. */
+    private void reactor(float power, float up) {
+        int fuel = Shape.fuel(size), light = light(0.45F + 0.55F * power);
+        TextureAtlasSprite glow = FactoryRenderer.atlas("block/fuel_channel_glow"), rod = FactoryRenderer.atlas("block/control_rod_bar");
+        float e = 0.004F, beat = 1 - 0.05F * Mth.sin((ClientFactory.INSTANCE.ticks + 1 - r.rest) * 0.2F);
+        int lit = mix(Mth.sqrt(power) * beat, STILL, BRIGHT);
+        for (int x = 2; x < size.width() - 1; x += 2) {
+            for (int z = 2; z < size.depth() - 1; z += 2) {
+                boolean full = is("control_rod", x, size.height() - 2, z);
+                for (int y = 1; y <= fuel; y++) full &= is("fuel_channel", x, y, z);
+                if (!full) continue;
+                r.tint = lit;
+                for (int i = 0; i < 4; i++) {
+                    float a = x + (i % 2 == 0 ? 2 : 10) / 16F - e, c = z + (i / 2 == 0 ? 2 : 10) / 16F - e, w = 4 / 16F + 2 * e;
+                    around(a, c, a + w, c + w, 1, 1 + fuel, glow, light);
+                }
+                r.tint = 0xFFFFFF;
+                float low = 1 + up * fuel, top = low + fuel, half = 1.6F / 16;
+                around(x + 0.5F - half, z + 0.5F - half, x + 0.5F + half, z + 0.5F + half, low, top, rod, light);
+                if (top < size.height() - 2) beam(x + 0.5F, top, z + 0.5F, x + 0.5F, size.height() - 2, z + 0.5F, 0.03F, rod, light);
+            }
+        }
+    }
+
+    /** Blue light fills the room behind the glass. */
+    private void haze(float power) {
+        if (power < 0.02F) return;
+        TextureAtlasSprite s = FactoryRenderer.atlas("block/glow");
+        float a = 1.02F, w = size.width() - 1.02F, d = size.depth() - 1.02F, top = size.height() - 1.02F;
+        r.tint = HAZE;
+        // The far walls first. They are seen from the inside.
+        r.alpha = (int) (70 * power);
+        around(w, a, a, d, 1, top, s, LightTexture.FULL_BRIGHT);
+        r.alpha = (int) (44 * power);
+        around(a, a, w, d, 1, top, s, LightTexture.FULL_BRIGHT);
+    }
+
+    /** Water collects at the foot of a cooling tower. */
+    private void basin(float power) {
+        if (power < 0.02F) return;
+        TextureAtlasSprite s = FactoryRenderer.atlas("block/pipe_fluid");
+        int light = light(0);
+        r.tint = WATER;
+        for (int x = 1; x < size.width() - 1; x++) {
+            for (int z = 1; z < size.depth() - 1; z++) {
+                if (body.shape.cell(size, x, 1, z) == Shape.Cell.OPEN) surface(x, z, x + 1, z + 1, 1.2F + 0.5F * power, s, light);
+            }
+        }
     }
 
     /** Shows the player who looks at the control block where the first fault is. */

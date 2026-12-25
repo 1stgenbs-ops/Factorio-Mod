@@ -57,6 +57,11 @@ public final class Turbine extends Machine implements Big, Generator {
         return flow() * joules(superheated ? hot : steam);
     }
 
+    /** The kind of steam that it gets. */
+    public int steam() {
+        return superheated ? hot : steam;
+    }
+
     /** Most steam in one tick, in thousandths of a unit. It is the same for both kinds. */
     private long flow() {
         return proto.watts() / 20 / Boiler.JOULES_PER_MILLI * body.units();

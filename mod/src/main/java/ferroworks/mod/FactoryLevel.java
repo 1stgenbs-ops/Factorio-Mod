@@ -9,7 +9,11 @@ import ferroworks.core.Proto.Kind;
 import ferroworks.core.Stack;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Line;
+import ferroworks.core.fluid.Cooler;
+import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Heat;
+import ferroworks.core.fluid.Reactor;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
@@ -22,6 +26,8 @@ import ferroworks.core.node.Part;
 import ferroworks.core.node.Port;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.save.RegionStore;
+import ferroworks.core.swarm.Cell;
+import ferroworks.core.swarm.Pollution;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
@@ -34,6 +40,7 @@ import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.swarm.SwarmLevel;
 import ferroworks.mod.worldgen.DepositMap;
+import ferroworks.mod.worldgen.WorldRules;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -41,6 +48,7 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -53,6 +61,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -60,6 +69,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -92,6 +102,8 @@ public final class FactoryLevel {
     private static final int LINE_REFRESH = 100;
     /** Ticks between two looks at the blocks of a big machine that is not complete. */
     private static final int RECHECK = 40;
+    /** Pollution from a reactor that melts, in units. */
+    private static final long MELTDOWN_DIRT = 5_000;
 
     public final Factory factory;
     public final SwarmLevel swarm;
@@ -121,6 +133,8 @@ public final class FactoryLevel {
     private final Map<Long, Packets.Big.Info> shown = new HashMap<>();
     /** Big machines that are complete. */
     private final Set<Body> finished = new HashSet<>();
+    /** Reactors that have just become too hot. */
+    private final Set<Reactor> melting = new LinkedHashSet<>();
     /** False until the first tick, while machines from the save find their blocks again. */
     private boolean started;
 
@@ -143,6 +157,11 @@ public final class FactoryLevel {
             public void portsChanged(Node n) {
                 if (n instanceof Big b && b.body() != null) b.body().ports().forEach(FactoryLevel.this::opened);
                 else opened(n);
+            }
+
+            @Override
+            public void melted(Reactor r) {
+                melting.add(r);
             }
 
             @Override
@@ -438,7 +457,7 @@ public final class FactoryLevel {
 
     private void restyle(long cell) {
         Node n = factory.at(cell);
-        if (n == null || n.proto.kind() != Kind.BELT && n.proto.kind() != Kind.PIPE) return;
+        if (n == null || n.proto.kind() != Kind.BELT && n.proto.kind() != Kind.PIPE && n.proto.kind() != Kind.HEAT_PIPE) return;
         BlockPos pos = BlockPos.of(cell);
         if (!level.hasChunkAt(pos)) return;
         BlockState s = level.getBlockState(pos), now = s;
@@ -466,10 +485,15 @@ public final class FactoryLevel {
         List<Node> nodes = factory.nodes();
         for (int i = (int) (factory.time() % 20); i < nodes.size(); i += 20) {
             Node n = nodes.get(i);
-            if (!(n instanceof Machine) || !loaded.contains(chunk(n))) continue;
+            boolean heat = n.proto.kind() == Kind.HEAT_PIPE;
+            if (!(n instanceof Machine || n instanceof Exchanger || n instanceof Reactor || n instanceof Cooler || heat) || !loaded.contains(chunk(n))) continue;
             BlockPos pos = BlockPos.of(n.pos);
             BlockState s = level.getBlockState(pos);
             boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
+            if (heat) {
+                factory.segments();
+                on = Heat.degrees(n.boxes()[0].segment) >= Heat.BOILING;
+            }
             if (s.hasProperty(MachineBlock.ACTIVE) && s.getValue(MachineBlock.ACTIVE) != on) {
                 level.setBlock(pos, s.setValue(MachineBlock.ACTIVE, on), Block.UPDATE_CLIENTS);
             }
@@ -499,8 +523,11 @@ public final class FactoryLevel {
             if (factory.time() % RECHECK == 0) {
                 for (Body b : factory.bodies()) if (!b.complete() && loaded.contains(chunk(b.control))) factory.recheck(b);
             }
+            factory.meltdown = level.getGameRules().getBoolean(WorldRules.MELTDOWN);
             factory.tick();
             started = true;
+            melting.forEach(this::melt);
+            melting.clear();
             wiring.tick();
             swarm.tick();
         }
@@ -520,6 +547,22 @@ public final class FactoryLevel {
         }
         showActivity();
         sync();
+    }
+
+    /** Nothing is left of the core, and around it not much. */
+    private void melt(Reactor r) {
+        Vec3 middle = Bodies.box(r.body()).getCenter();
+        BlockPos control = BlockPos.of(r.pos);
+        int width = r.body().size().width();
+        // Nobody finds the fuel again.
+        r.setCells(0);
+        r.setUsed(0);
+        for (ServerPlayer p : level.getPlayers(p -> p.position().closerThan(middle, 128))) {
+            p.sendSystemMessage(Component.translatable("message.ferroworks.melted", control.getX(), control.getY(), control.getZ()).withStyle(ChatFormatting.RED));
+        }
+        factory.pollution.add(Cell.at(r.pos), MELTDOWN_DIRT * Pollution.UNIT);
+        level.destroyBlock(control, false);
+        level.explode(null, middle.x, middle.y, middle.z, Math.min(16, width + 3), true, Level.ExplosionInteraction.BLOCK);
     }
 
     // ---- Clients ----

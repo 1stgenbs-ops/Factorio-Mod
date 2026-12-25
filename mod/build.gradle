@@ -16,15 +16,18 @@ repositories {
 
 dependencies {
     implementation project(':core')
-    // Both are optional. Without them the classes in ferroworks.mod.compat are never loaded.
+    // All three are optional. Without them the classes in ferroworks.mod.compat are never loaded.
     compileOnly "maven.modrinth:jei:$jei_version"
     compileOnly "maven.modrinth:jade:$jade_version"
+    compileOnly "maven.modrinth:terrablender:$terrablender_version"
     // To try the game together with other mods: ./gradlew :mod:runClient -PwithMods
     if (project.hasProperty('withMods')) {
         runtimeOnly "maven.modrinth:jei:$jei_version"
         runtimeOnly "maven.modrinth:mezzconfig:$mezzconfig_version"
         runtimeOnly "maven.modrinth:jade:$jade_version"
     }
+    // To see the biomes: ./gradlew :mod:runClient -PwithBiomes
+    if (project.hasProperty('withBiomes')) runtimeOnly "maven.modrinth:terrablender:$terrablender_version"
     // To test the connections to them: ./gradlew :mod:runGameTestServer -PwithTechMods
     if (project.hasProperty('withTechMods')) {
         runtimeOnly "maven.modrinth:mekanism:$mekanism_version"

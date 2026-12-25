@@ -136,9 +136,9 @@ public final class Reactor extends Node implements Big {
         return (int) ((left * 1000 + CELL - 1) / CELL);
     }
 
-    /** Enough cells for a few minutes. */
+    /** Enough cells for a few minutes, but no more than a stack. */
     private int limit() {
-        return Math.max(5, fuel() / 2);
+        return Math.max(5, Math.min(50, fuel() / 2));
     }
 
     // ---- Ports ----

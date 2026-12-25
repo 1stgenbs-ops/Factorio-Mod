@@ -9,7 +9,9 @@ import ferroworks.core.Recipe;
 import ferroworks.core.Shape;
 import ferroworks.core.Stack;
 import ferroworks.core.fluid.Box;
+import ferroworks.core.fluid.Cooler;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
 import ferroworks.core.fluid.Ways;
@@ -56,13 +58,20 @@ public final class NodeMenu extends AbstractContainerMenu {
     private static final int LARGE = 15;
     /** How many cards fit in, and what those inside do in thousandths. */
     public static final int CARD_SLOTS = 17, SPEED = 18, POWER = 19, POLLUTION = 20, EXTRA = 21;
+    /**
+     * Only for reactors: degrees, height of the rods in thousandths, where the player wants them or -1, what is left of
+     * the burning cell in thousandths, and 1 after a shutdown.
+     */
+    public static final int DEGREES = 22, RODS = 23, MODE = 24, BURNING = 25, TRIPPED = 26;
     /** How many there are of each of {@link Content#CARDS}. */
-    public static final int CARDS = 22;
+    public static final int CARDS = 27;
     /** Two numbers for each gauge: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
     public static final int FLUIDS = CARDS + 9;
 
     /** Buttons that change the size of a big machine, pour a tank out and take cards out. Lower ones choose recipes. */
     private static final int SIZE_BUTTON = 1 << 20, EMPTY_BUTTON = SIZE_BUTTON + 100, CARD_BUTTON = SIZE_BUTTON + 200;
+    /** Buttons of reactors. The last one is the first of 101 that hold the rods at a height in percent. */
+    public static final int AUTO_BUTTON = SIZE_BUTTON + 300, RESTART_BUTTON = AUTO_BUTTON + 1, ROD_BUTTON = AUTO_BUTTON + 10;
     /** Where the slot for cards is, to the right of the window. */
     public static final int CARD_X = 182, CARD_Y = 20;
     /** Height of the lines about the size of a big machine. */
@@ -81,7 +90,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             return switch (p.kind()) {
                 case CHEST -> new Layout(p.supply(), 0, -1);
                 case CRAFTER -> p.category().equals("oil_processing") ? new Layout(0, 0, -1) : p.ports().size() > 0 ? new Layout(2, 1, -1)
-                        : new Layout(4, 1, p.burner() ? 5 : -1);
+                        : p.category().equals("centrifuging") ? new Layout(2, 2, -1) : new Layout(4, 1, p.burner() ? 5 : -1);
+                case REACTOR -> new Layout(1, 1, -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
                 case TURRET -> new Layout(1, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
@@ -101,7 +111,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             return switch (p.shape()) {
                 case FURNACE -> new Gauges(0, 0);
                 case TOWER -> new Gauges(2, 3);
-                case TURBINE, TANK -> new Gauges(1, 0);
+                case TANK -> new Gauges(1, 0);
+                case TURBINE, REACTOR, COOLER -> new Gauges(1, 1);
             };
         }
     }
@@ -170,10 +181,15 @@ public final class NodeMenu extends AbstractContainerMenu {
         } else {
             // Below the slots of a crafter is a grid with nine recipes in a row.
             top = (proto.kind() == Kind.CRAFTER ? 60 + Math.min(ROWS, (recipes.size() + 8) / 9) * 18 : 84) + (proto.shape() == null ? 0 : STRIP);
-            for (int i = 0; i < layout.in; i++) {
-                addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 22));
+            if (proto.kind() == Kind.REACTOR) {
+                addSlot(new NodeSlot(0, 8, 20));
+                addSlot(new NodeSlot(1, 8, 46));
+            } else {
+                for (int i = 0; i < layout.in; i++) {
+                    addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 22));
+                }
+                for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 31));
             }
-            for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124, proto.kind() == Kind.CRAFTER ? 20 : 31));
             if (layout.fuel >= 0) {
                 boolean picks = proto.kind() == Kind.CRAFTER;
                 addSlot(new NodeSlot(layout.fuel, picks ? 150 : 44, picks ? 20 : layout.in == 0 ? 31 : 53));
@@ -190,7 +206,8 @@ public final class NodeMenu extends AbstractContainerMenu {
         @Override
         public int get(int i) {
             return switch (i) {
-                case PROGRESS -> node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left() : 0;
+                case PROGRESS -> node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left()
+                        : node instanceof Cooler c && c.most() > 0 ? (int) (c.cooled() * 1000 / c.most()) : 0;
                 case FUEL -> node instanceof Machine m && m.burner != null && m.burner.energyMax > 0
                         ? (int) (m.burner.energy * 1000 / m.burner.energyMax) : 0;
                 case STATUS -> node.status.ordinal();
@@ -203,12 +220,23 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case POWER -> node instanceof Machine m ? m.cardPower() : 0;
                 case POLLUTION -> node instanceof Machine m ? m.cardPollution() : 0;
                 case EXTRA -> node instanceof Machine m ? m.cardExtra() : 0;
+                case DEGREES -> node instanceof Reactor r ? r.degrees() : 0;
+                case RODS -> node instanceof Reactor r ? r.rods() : 0;
+                case MODE -> node instanceof Reactor r ? r.mode() : 0;
+                case BURNING -> node instanceof Reactor r ? r.burning() : 0;
+                case TRIPPED -> node instanceof Reactor r && r.tripped() ? 1 : 0;
                 default -> i < CARDS ? body(i) : i < FLUIDS ? cards(i - CARDS) : fluid((i - FLUIDS) / 2, (i - FLUIDS) % 2 == 0);
             };
         }
 
         private long large() {
-            return node instanceof Vat v ? v.amount() / FluidNode.UNIT : node instanceof Turbine t ? t.output * 20 / 1000 : 0;
+            return switch (node) {
+                case Vat v -> v.amount() / FluidNode.UNIT;
+                case Turbine t -> t.output * 20 / 1000;
+                case Reactor r -> r.made() * 20 / 1000;
+                case Cooler c -> c.cooled() * 20 / FluidNode.UNIT;
+                default -> 0;
+            };
         }
 
         private int body(int i) {
@@ -245,8 +273,13 @@ public final class NodeMenu extends AbstractContainerMenu {
             }
             boolean gives = gauge >= gauges.in;
             int fluid = 0;
-            if (node instanceof Turbine) {
-                fluid = factory.catalog.fluids.id("steam");
+            Catalog names = factory.catalog;
+            if (node instanceof Turbine t) {
+                fluid = gives ? names.fluids.id("used_steam") : t.steam();
+            } else if (node instanceof Cooler) {
+                fluid = names.fluids.id(gives ? "water" : "used_steam");
+            } else if (node instanceof Reactor) {
+                fluid = names.fluids.id(gives ? "hot_steam" : "water");
             } else if (node instanceof Crafter c && c.recipe() != null) {
                 Stack[] all = gives ? c.recipe().fluidOut() : c.recipe().fluidIn();
                 int i = gives ? gauge - gauges.in : gauge;
@@ -254,7 +287,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             }
             if (which || fluid == 0) return number(fluid);
             long amount = 0, room = 0;
-            for (Box way : Ways.of(b.body().ports(), gives, fluid)) {
+            // Whatever comes may go into a turbine.
+            for (Box way : Ways.of(b.body().ports(), gives, node instanceof Turbine && !gives ? 0 : fluid)) {
                 amount += way.segment.amount;
                 room += way.segment.capacity;
             }
@@ -274,7 +308,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The units in a tank, or the kilowatts that a turbine makes. */
+    /** The units in a tank, the kilowatts that a turbine or reactor makes, or the units of steam that a tower cools. */
     public int largeNumber() {
         return (data.get(LARGE) << 15) + data.get(LARGE + 1);
     }
@@ -372,6 +406,13 @@ public final class NodeMenu extends AbstractContainerMenu {
     }
 
     private boolean special(Player player, int button) {
+        if (button >= AUTO_BUTTON) {
+            if (!(node instanceof Reactor r)) return false;
+            if (button == RESTART_BUTTON) return r.restart();
+            if (button > AUTO_BUTTON && (button < ROD_BUTTON || button > ROD_BUTTON + 100)) return false;
+            r.setMode(button == AUTO_BUTTON ? Reactor.AUTO : (button - ROD_BUTTON) * Reactor.UP / 100);
+            return true;
+        }
         if (button >= CARD_BUTTON) {
             int kind = (button - CARD_BUTTON) / 2;
             if (!(node instanceof Machine m) || kind >= Content.CARDS.size()) return false;
@@ -387,8 +428,8 @@ public final class NodeMenu extends AbstractContainerMenu {
         int code = button - SIZE_BUTTON;
         if (code >= 12 || !(node instanceof Big b) || b.body() == null) return false;
         Shape.Size s = b.body().size();
-        // The width is odd.
-        int step = (code % 2 == 1 ? 1 : -1) * (code % 4 >= 2 ? 4 : code < 4 ? 2 : 1);
+        // The width is odd, and the height of a reactor even.
+        int step = (code % 2 == 1 ? 1 : -1) * (code % 4 >= 2 ? 4 : code < 4 || b.body().shape == Shape.REACTOR ? 2 : 1);
         b.body().resize(factory, new Shape.Size(s.width() + (code < 4 ? step : 0), s.height() + (code / 4 == 1 ? step : 0), s.depth() + (code / 4 == 2 ? step : 0)));
         return true;
     }
@@ -495,6 +536,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (proto.kind() == Kind.CHEST) return true;
             if (proto.kind() == Kind.TURRET) return Content.AMMO.keySet().stream().anyMatch(s::is);
             if (proto.kind() == Kind.LAB) return s.is(Content.PACKS.get(slot));
+            if (proto.kind() == Kind.REACTOR) return s.is(Content.FUEL_CELL);
             if (proto.kind() == Kind.CRAFTER) {
                 MachineRecipe r = recipe();
                 return r != null && slot < r.ingredients().size() && r.ingredients().get(slot).test(s);

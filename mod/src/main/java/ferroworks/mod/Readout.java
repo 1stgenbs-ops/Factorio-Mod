@@ -4,9 +4,13 @@ import ferroworks.core.Factory;
 import ferroworks.core.Research;
 import ferroworks.core.Stack;
 import ferroworks.core.fluid.Box;
+import ferroworks.core.fluid.Cooler;
 import ferroworks.core.fluid.Engine;
+import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Heat;
 import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
@@ -56,6 +60,7 @@ public final class Readout {
                 yield i.filter() == 0 ? status(s) : text("filter", item(f, i.filter()), status(s));
             }
             case Pumpjack p -> text("pumpjack", status(n.status), p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f))));
+            case Exchanger e -> text("exchanger", status(e.status), e.degrees());
             case FluidNode p -> fluid(f, p.boxes()[p.boxes().length - 1].segment);
             default -> null;
         };
@@ -86,6 +91,18 @@ public final class Readout {
                 lines.add(colored(t.status));
                 lines.add(text("makes", t.output * 20 / 1000, t.most() * 20 / 1000));
             }
+            case Reactor r -> {
+                lines.add(colored(r.status));
+                lines.add(text("temperature", r.degrees()));
+                lines.add(text("makes_heat", tenths(r.made() * 20 / 1e6), r.most() * 20 / 1_000_000));
+                lines.add(text(r.mode() == Reactor.AUTO ? "rods.auto" : "rods.held", r.rods() / 10));
+                lines.add(text("cells", r.cells(), r.used()));
+            }
+            case Cooler c -> {
+                lines.add(colored(c.status));
+                lines.add(text("cools", c.cooled() * 20 / FluidNode.UNIT, c.most() * 20 / FluidNode.UNIT));
+            }
+            case Exchanger e -> lines.add(colored(e.status));
             case Vat v -> lines.add(text("fluid", fluidName(f, v.fluid()), v.amount() / FluidNode.UNIT, v.capacity() / FluidNode.UNIT));
             case Engine e -> lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
             case Chest c -> {
@@ -114,7 +131,10 @@ public final class Readout {
             Research.Tech tech = ResearchData.get(level.getServer()).research.current();
             if (tech != null) lines.add(text("researches", Technology.title(tech.name())));
         }
-        if (n instanceof Drill d) lines.add(text("ore_left", d.left(f)));
+        if (n instanceof Drill d) {
+            lines.add(text("ore_left", d.left(f)));
+            if (d.needsAcid() && d.status == Status.NO_INPUT) lines.add(text("needs_acid").withStyle(ChatFormatting.GOLD));
+        }
         if (n instanceof Pumpjack p) lines.add(text("oil_rate", p.yield(f) / Pumpjack.PER_PERCENT, tenths(oilPerSecond(p.yield(f)))));
         if (n instanceof Machine m && m.needsElectricity() && m.net != null) {
             int met = (int) (m.net.satisfaction * 100L / Machine.FULL);
@@ -168,6 +188,7 @@ public final class Readout {
     }
 
     private static Component fluid(Factory f, Segment s) {
+        if (s.fluid == f.catalog.fluids.id(Heat.NAME)) return text("temperature", Heat.degrees(s));
         return text("fluid", fluidName(f, s.fluid), s.amount / FluidNode.UNIT, s.capacity / FluidNode.UNIT);
     }
 

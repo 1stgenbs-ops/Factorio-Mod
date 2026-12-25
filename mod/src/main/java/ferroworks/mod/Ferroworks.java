@@ -1,6 +1,7 @@
 package ferroworks.mod;
 
 import com.mojang.logging.LogUtils;
+import ferroworks.mod.compat.TerraBlenderCompat;
 import ferroworks.mod.link.FluidNames;
 import ferroworks.mod.link.Links;
 import ferroworks.mod.net.Packets;
@@ -12,6 +13,7 @@ import ferroworks.mod.swarm.SwarmLevel;
 import ferroworks.mod.worldgen.WorldRules;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -38,6 +40,8 @@ public final class Ferroworks {
         });
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> FluidNames.refresh());
         FactoryLevel.register(NeoForge.EVENT_BUS);
+        // Without this mod there are no Ashen Craters, and uranium lies anywhere.
+        if (ModList.get().isLoaded("terrablender")) TerraBlenderCompat.init(bus);
     }
 
     public static ResourceLocation id(String path) {

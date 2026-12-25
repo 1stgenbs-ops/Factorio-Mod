@@ -17,6 +17,9 @@ import java.util.Locale;
 
 /** Big machines in the terms of Minecraft, for both sides. */
 public final class Bodies {
+    /** Heat from a block of fuel in megawatts, and steam that a fin cools in a second. */
+    private static final int REACTOR_MEGAWATTS = 10, FIN_STEAM = 60;
+
     private Bodies() {}
 
     /** The big machine whose control block is here, or null. Clients know its size, but not which blocks it has. */
@@ -35,7 +38,9 @@ public final class Bodies {
     /** Says what keeps a machine from working. */
     public static Component fault(Shape shape, Fault fault, Cell cell, long at, int missing) {
         String place = Pos.x(at) + " " + Pos.y(at) + " " + Pos.z(at);
-        Component what = Component.translatable("message.ferroworks.cell." + cell.name().toLowerCase(Locale.ROOT));
+        // Reactors have walls of their own kind.
+        String wall = shape == Shape.REACTOR && (cell == Cell.EDGE || cell == Cell.WALL) ? "shield_" : "";
+        Component what = Component.translatable("message.ferroworks.cell." + wall + cell.name().toLowerCase(Locale.ROOT));
         return switch (fault) {
             case NONE -> Component.empty();
             case MISSING -> missing > 1 ? text("missing_more", what, place, missing) : text("missing", what, place);
@@ -52,7 +57,12 @@ public final class Bodies {
     /** What the machine is worth in small ones, or how much a tank holds. */
     public static Component worth(Shape shape, int units, int perUnit) {
         if (shape == Shape.TANK) return text("worth.tank", String.format(Locale.ROOT, "%,d", (long) units * perUnit));
-        return text("worth." + shape.name().toLowerCase(Locale.ROOT), shape == Shape.TURBINE ? units * 2 : units);
+        return text("worth." + shape.name().toLowerCase(Locale.ROOT), switch (shape) {
+            case TURBINE -> units * 2;
+            case REACTOR -> units * REACTOR_MEGAWATTS;
+            case COOLER -> String.format(Locale.ROOT, "%,d", units * FIN_STEAM);
+            default -> units;
+        });
     }
 
     private static Component text(String key, Object... with) {

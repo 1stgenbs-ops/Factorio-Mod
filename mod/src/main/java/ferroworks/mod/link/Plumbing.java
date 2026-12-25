@@ -5,6 +5,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.fluid.Box;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Heat;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.node.Node;
 import ferroworks.mod.block.MachineBlock;
@@ -85,7 +86,7 @@ public final class Plumbing {
             for (Dir d : Dir.ALL) {
                 Box b = Box.at(n, d);
                 long next = Pos.step(cell, d);
-                if (b == null || f.at(next) != null) continue;
+                if (b == null || b.only() == f.catalog.fluids.id(Heat.NAME) || f.at(next) != null) continue;
                 Joint old = was.stream().filter(j -> j.side == d && j.box == b).findFirst().orElse(null);
                 Direction face = MachineBlock.direction(d.opposite());
                 BlockPos at = BlockPos.of(next);

@@ -1,6 +1,7 @@
 package ferroworks.core;
 
 import ferroworks.core.node.Inserter;
+import ferroworks.core.robot.LogisticChest;
 
 import java.util.List;
 
@@ -96,6 +97,14 @@ final class TestCatalog {
         c.cards.put(c.items.id("speed_card_3"), new Card(50, 70, 0, 0));
         c.add(Proto.beacon("beacon", 1500, 3, 480_000).slots(2));
         c.add(Proto.crafter("assembler_3", 1250, 375_000, false, "crafting", 2000).slots(4).ports(List.of(Dir.SOUTH), List.of()));
+        for (LogisticChest.Role r : LogisticChest.Role.values()) c.add(Proto.chest(r.category() + "_chest", 48, r));
+        c.add(Proto.roboport("roboport", 25, 55, 2_100_000));
+        c.logisticRobot = c.items.id("logistic_robot");
+        c.constructionRobot = c.items.id("construction_robot");
+        c.repairKit = c.items.id("repair_kit");
+        c.stackSize(c.logisticRobot, 50);
+        c.stackSize(c.constructionRobot, 50);
+        c.stackSize(c.repairKit, 1);
         c.add(new Recipe("circuit", "crafting", 500, s(c, "iron_plate", 1), s(c, "circuit", 1), new Stack[0], new Stack[0], true));
         return c;
     }

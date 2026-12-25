@@ -9,7 +9,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 import java.util.function.IntPredicate;
 
-public final class Chest extends Node {
+public class Chest extends Node {
     public final int[] item, count;
     /** Slots that automation may fill. Players use this to throttle production. */
     public int limit;
@@ -21,6 +21,13 @@ public final class Chest extends Node {
         item = new int[proto.supply()];
         count = new int[proto.supply()];
         limit = item.length;
+    }
+
+    /** How many of this item are inside. */
+    public final int count(int id) {
+        int n = 0;
+        for (int i = 0; i < item.length; i++) if (count[i] > 0 && item[i] == id) n += count[i];
+        return n;
     }
 
     @Override

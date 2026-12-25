@@ -38,7 +38,7 @@ import java.util.zip.CRC32;
  */
 public class RegionStore {
     private static final int MAGIC = 0x46455257;
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
     private static final int SHIFT = 9;
     private static final String MANIFEST = "manifest.bin", FALLBACK = "manifest.old.bin";
 
@@ -138,6 +138,7 @@ public class RegionStore {
             out.writeLong(e.getValue().generation);
             out.writeInt(e.getValue().crc);
         }
+        f.fleet.save(out);
         out.writeInt(crc(bytes.toByteArray()));
         return bytes.toByteArray();
     }
@@ -201,6 +202,7 @@ public class RegionStore {
             for (byte[] data : l.regions.values()) decode(f, data, l.version, problems);
             f.restoreClock(l.time, l.nextId);
             f.sort();
+            if (l.version >= 8) f.fleet.load(l.fleet);
             current = l.entries;
             // Never reuse a name that a damaged newer save may have taken.
             generation = Math.max(l.generation, highestOnDisk());
@@ -221,7 +223,7 @@ public class RegionStore {
     }
 
     private record Loaded(int version, long generation, long time, long nextId, Map<Long, Entry> entries,
-                          Map<Long, byte[]> regions) {}
+                          Map<Long, byte[]> regions, DataInputStream fleet) {}
 
     /** Reads and checks everything before the factory is touched. */
     private Loaded read(Path manifest) throws IOException {
@@ -244,7 +246,8 @@ public class RegionStore {
             entries.put(region, e);
             regions.put(region, bytes);
         }
-        return new Loaded(version, gen, time, nextId, entries, regions);
+        // What is left are the robots, which can only be read when the machines are there.
+        return new Loaded(version, gen, time, nextId, entries, regions, in);
     }
 
     private static void decode(Factory f, byte[] data, int version, List<String> problems) throws IOException {

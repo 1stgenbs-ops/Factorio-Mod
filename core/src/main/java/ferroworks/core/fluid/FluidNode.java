@@ -11,7 +11,7 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 
-/** Anything made for fluid: pipes, tanks, pumps, pumpjacks, boilers and steam engines. */
+/** Anything made for fluid: pipes, heat pipes, tanks, pumps, pumpjacks, boilers, heat exchangers and steam engines. */
 public class FluidNode extends Machine {
     /** Thousandths in one unit of fluid. */
     public static final long UNIT = 1000;
@@ -20,7 +20,7 @@ public class FluidNode extends Machine {
 
     public FluidNode(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
-        int water = f.catalog.fluids.id("water"), steam = f.catalog.fluids.id("steam");
+        int water = f.catalog.fluids.id("water"), steam = f.catalog.fluids.id("steam"), heat = f.catalog.fluids.id(Heat.NAME);
         boxes = switch (proto.kind()) {
             case PIPE -> new Box[]{Box.of(this, Box.Flow.BOTH, 100 * UNIT, 0, Dir.ALL)};
             case TANK -> new Box[]{Box.of(this, Box.Flow.BOTH, proto.supply() * UNIT, 0, Dir.ALL)};
@@ -35,6 +35,12 @@ public class FluidNode extends Machine {
                     Box.of(this, Box.Flow.IN, 200 * UNIT, water, Dir.EAST, Dir.SOUTH, Dir.WEST),
                     Box.of(this, Box.Flow.OUT, 200 * UNIT, steam, Dir.UP)};
             case ENGINE -> new Box[]{Box.of(this, Box.Flow.IN, 200 * UNIT, steam, Dir.ALL)};
+            case HEAT_PIPE -> new Box[]{Box.of(this, Box.Flow.BOTH, Heat.PIPE, heat, Dir.ALL)};
+            // Like a boiler, with heat in place of the fire.
+            case EXCHANGER -> new Box[]{
+                    Box.of(this, Box.Flow.IN, 200 * UNIT, water, Dir.EAST, Dir.SOUTH, Dir.WEST),
+                    Box.of(this, Box.Flow.OUT, 1000 * UNIT, f.catalog.fluids.id("hot_steam"), Dir.UP),
+                    Box.of(this, Box.Flow.IN, Heat.PIPE, heat, Dir.NORTH, Dir.DOWN)};
             default -> throw new IllegalArgumentException(proto.name());
         };
     }

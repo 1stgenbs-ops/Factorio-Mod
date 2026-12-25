@@ -41,13 +41,16 @@ class BigTest {
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
                     String block = switch (b.shape.cell(size, x, y, z)) {
-                        case EDGE -> "casing";
-                        case WALL -> (x + y + z) % 2 == 0 ? "casing" : "glass";
-                        case CONTROL, OPEN -> null;
+                        case EDGE -> b.shape == Shape.REACTOR ? "shield" : "casing";
+                        case WALL -> (x + y + z) % 2 != 0 ? "glass" : b.shape == Shape.REACTOR ? "shield" : "casing";
+                        case CONTROL, OPEN, OUTSIDE -> null;
                         case COIL -> "coil";
                         case TRAY -> "tray";
                         case SHAFT -> "shaft";
                         case BLADE -> "blade";
+                        case FUEL -> "fuel";
+                        case ROD -> "rod";
+                        case FIN -> "fin";
                     };
                     if (block != null) f.place(block, b.at(x, y, z), Dir.NORTH);
                 }

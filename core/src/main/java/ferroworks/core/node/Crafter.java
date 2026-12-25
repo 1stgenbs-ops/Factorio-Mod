@@ -32,6 +32,8 @@ public final class Crafter extends Machine implements Big {
     /** Out of {@link #needed}; the ingredients of the running craft are already used up. */
     private long progress;
     private boolean running;
+    /** Dice that were thrown in this tick. */
+    private int rolls;
     /** Thousandths. */
     private int speed;
     /** The control block this machine works for, or null. Meanwhile its own recipe and items wait inside it. */
@@ -467,8 +469,18 @@ public final class Crafter extends Machine implements Big {
         return true;
     }
 
+    /** Whether a craft that has just ended makes this item, which not all recipes do every time. */
+    private boolean comes(int i) {
+        if (recipe.chance().length == 0) return true;
+        // The dice follow the clock and the machine, so that a loaded factory goes on like the one that was saved.
+        long h = (f.time() * 0x9E3779B97F4A7C15L ^ id) * 0xBF58476D1CE4E5B9L + ++rolls * 0x94D049BB133111EBL;
+        h = (h ^ h >>> 31) * 0xBF58476D1CE4E5B9L;
+        return Long.remainderUnsigned(h ^ h >>> 29, 1000) < recipe.chance()[i];
+    }
+
     @Override
     public void tick(Factory f) {
+        rolls = 0;
         if (control != null) {
             rest(control.status);
             return;
@@ -507,7 +519,9 @@ public final class Crafter extends Machine implements Big {
             progress -= needed;
             running = false;
             int times = recipe.part() ? 1 + extra() : 1;
-            for (int i = 0; i < out.length; i++) out[i] += recipe.out()[i].count() * times;
+            for (int k = 0; k < times; k++) {
+                for (int i = 0; i < out.length; i++) if (comes(i)) out[i] += recipe.out()[i].count();
+            }
             for (int i = 0; i < recipe.fluidOut().length; i++) {
                 Ways.fill(waysOut[i], recipe.fluidOut()[i].item(), recipe.fluidOut()[i].count() * FluidNode.UNIT * times);
             }

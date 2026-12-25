@@ -6,17 +6,23 @@ import ferroworks.core.Pos;
 import ferroworks.core.Proto;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Belts;
+import ferroworks.core.fluid.Box;
+import ferroworks.core.fluid.FluidNode;
 
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Arrays;
 
-/** Mines the deposit cells below it in turn and drops the ore in front. */
+/**
+ * Mines the deposit cells below it in turn and drops the ore in front. Uranium ore takes twice as long and a unit of
+ * sulfuric acid for each piece, which electric drills take from a pipe at one of their other sides.
+ */
 public final class Drill extends Machine {
     /** How far below the machine deposits are found. */
     private static final int DEPTH = 3;
     private static final long NEEDED = 1000L * 1000 * FULL;
+    private static final long ACID = FluidNode.UNIT;
 
     private long[] cells;
     private int next;
@@ -30,10 +36,37 @@ public final class Drill extends Machine {
     /** When to try again to hand the item over to something outside of the factory. */
     private long retry;
     private final Factory f;
+    /** Shut unless there is uranium below. */
+    private final Box[] boxes;
 
     public Drill(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
         this.f = f;
+        boxes = burner != null ? Box.NONE : new Box[]{Box.of(this, Box.Flow.IN, 100 * ACID, Box.CLOSED, Dir.EAST, Dir.SOUTH, Dir.WEST)};
+    }
+
+    @Override
+    public Box[] boxes() {
+        return boxes;
+    }
+
+    private boolean isUranium(long cell) {
+        return f.deposits.at(cell).item() == f.catalog.uranium;
+    }
+
+    /** True when it stands over uranium and has a pipe for the acid. */
+    public boolean needsAcid() {
+        return boxes.length > 0 && boxes[0].only() != Box.CLOSED;
+    }
+
+    /** Turns to the next cell that it can mine now. Returns false when all that is left is uranium and there is no acid. */
+    private boolean aim() {
+        for (int i = 0; i < cells.length; i++) {
+            if (next >= cells.length) next = 0;
+            if (!isUranium(cells[next]) || needsAcid() && boxes[0].segment.amount >= ACID) return true;
+            next++;
+        }
+        return false;
     }
 
     /** Where the ore comes out: in front of the machine. */
@@ -46,6 +79,13 @@ public final class Drill extends Machine {
         belt = f.belts.at(outputPos());
         target = belt == null ? f.partner(outputPos(), dir.opposite()) : null;
         retry = 0;
+        if (cells == null) survey(f);
+        int acid = Box.CLOSED;
+        for (long c : cells) if (isUranium(c)) acid = f.catalog.fluids.id("sulfuric_acid");
+        if (boxes.length == 0 || acid == boxes[0].only()) return;
+        f.loosenFluids();
+        boxes[0].use(acid);
+        f.watcher.portsChanged(this);
     }
 
     private void survey(Factory f) {
@@ -56,7 +96,9 @@ public final class Drill extends Machine {
             for (int z = -b; z <= b; z++) {
                 for (int x = -b; x <= b; x++) {
                     long p = Pos.add(pos, x, y, z);
-                    if (f.deposits.amount(p) > 0 && f.deposits.at(p).item() != f.catalog.oil) found[n++] = p;
+                    if (f.deposits.amount(p) == 0) continue;
+                    int item = f.deposits.at(p).item();
+                    if (item != f.catalog.oil && (item != f.catalog.uranium || burner == null)) found[n++] = p;
                 }
             }
         }
@@ -103,11 +145,18 @@ public final class Drill extends Machine {
             rest(Status.NO_RESOURCES);
             return;
         }
+        if (!aim()) {
+            rest(Status.NO_INPUT);
+            return;
+        }
         progress += (long) work(f) * proto.speed() * cardSpeed() / 20;
-        while (progress >= NEEDED) {
-            progress -= NEEDED;
-            if (next >= cells.length) next = 0;
+        while (aim()) {
             long cell = cells[next];
+            boolean uranium = isUranium(cell);
+            long needed = uranium ? 2 * NEEDED : NEEDED;
+            if (progress < needed) return;
+            progress -= needed;
+            if (uranium) boxes[0].segment.drain(ACID);
             held = f.deposits.mine(cell);
             if (held == 0 || f.deposits.amount(cell) == 0) survey(f);
             else next++;
@@ -157,6 +206,7 @@ public final class Drill extends Machine {
         out.writeLong(progress);
         saveItem(f, out, held);
         out.writeInt(more);
+        Box.save(f, boxes, out);
     }
 
     @Override
@@ -166,5 +216,6 @@ public final class Drill extends Machine {
         progress = in.readLong();
         held = loadItem(f, in);
         if (version >= 5) more = in.readInt();
+        if (version >= 6) Box.load(f, boxes, in);
     }
 }

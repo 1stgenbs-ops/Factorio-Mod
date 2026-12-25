@@ -1,7 +1,7 @@
 package ferroworks.core;
 
 /**
- * The forms of big machines. Players build them out of single blocks and choose the size. All of them are boxes: casing
+ * The forms of big machines. Players build them out of single blocks and choose the size. Most of them are boxes: casing
  * on the edges, casing, glass or ports on the faces, the control block at the bottom in the middle of the front, and
  * inside what makes them work.
  *
@@ -15,7 +15,11 @@ public enum Shape {
     /** A shaft from the front to the back with rings of blades on it. */
     TURBINE(new Size(7, 7, 5), new Size(9, 9, 32), new Size(7, 7, 9)),
     /** Nothing but space. */
-    TANK(new Size(3, 3, 3), new Size(15, 15, 15), new Size(5, 5, 5));
+    TANK(new Size(3, 3, 3), new Size(15, 15, 15), new Size(5, 5, 5)),
+    /** Columns of fuel that stand apart from each other in the lower half. Their control rods hang from the roof. */
+    REACTOR(new Size(7, 10, 7), new Size(15, 18, 15), new Size(7, 10, 7)),
+    /** A round chimney with a waist, open at the top. Low inside are layers of fins, over a basin. */
+    COOLER(new Size(7, 10, 7), new Size(15, 24, 15), new Size(11, 16, 11));
 
     public record Size(int width, int height, int depth) {
         public int volume() {
@@ -30,11 +34,13 @@ public enum Shape {
         /** Casing, glass or a port. */
         WALL,
         CONTROL, OPEN,
-        /** Inner parts. All but shafts may be left out, but only full layers count. */
-        COIL, TRAY, SHAFT, BLADE;
+        /** Beside a round machine. Anything may stand here. */
+        OUTSIDE,
+        /** Inner parts. All but shafts may be left out, but only full groups count. */
+        COIL, TRAY, SHAFT, BLADE, FUEL, ROD, FIN;
 
         public boolean inner() {
-            return ordinal() > OPEN.ordinal();
+            return ordinal() > OUTSIDE.ordinal();
         }
     }
 
@@ -48,11 +54,18 @@ public enum Shape {
         this.first = first;
     }
 
+    /** True when the front is as wide as the machine is deep. */
+    public boolean square() {
+        return this == REACTOR || this == COOLER;
+    }
+
     /** The allowed size that is nearest to this one. The width is always odd, because the front has a middle. */
     public Size fit(Size s) {
         int width = clamp(s.width, least.width, most.width) | 1;
         int height = this == TURBINE ? width : clamp(s.height, least.height, most.height);
-        return new Size(width, height, clamp(s.depth, least.depth, most.depth));
+        // Fuel fills half of the inside.
+        if (this == REACTOR) height &= ~1;
+        return new Size(width, height, square() ? width : clamp(s.depth, least.depth, most.depth));
     }
 
     private static int clamp(int n, int min, int max) {
@@ -60,8 +73,9 @@ public enum Shape {
     }
 
     public Cell cell(Size s, int x, int y, int z) {
-        int sides = (x == 0 || x == s.width - 1 ? 1 : 0) + (y == 0 || y == s.height - 1 ? 1 : 0) + (z == 0 || z == s.depth - 1 ? 1 : 0);
         if (z == 0 && y == 0 && x == s.width / 2) return Cell.CONTROL;
+        if (this == COOLER) return round(s, x, y, z);
+        int sides = (x == 0 || x == s.width - 1 ? 1 : 0) + (y == 0 || y == s.height - 1 ? 1 : 0) + (z == 0 || z == s.depth - 1 ? 1 : 0);
         if (sides > 1) return Cell.EDGE;
         if (sides == 1) return Cell.WALL;
         boolean middle = x == s.width / 2 && (this == TURBINE ? y == s.height / 2 : z == s.depth / 2);
@@ -69,42 +83,78 @@ public enum Shape {
             case FURNACE -> y == 1 || middle ? Cell.OPEN : Cell.COIL;
             case TOWER -> y == 1 || y == s.height - 2 ? Cell.OPEN : Cell.TRAY;
             case TURBINE -> middle ? Cell.SHAFT : z == 1 || z == s.depth - 2 ? Cell.OPEN : Cell.BLADE;
-            case TANK -> Cell.OPEN;
+            case REACTOR -> x % 2 != 0 || z % 2 != 0 ? Cell.OPEN : y <= fuel(s) ? Cell.FUEL : y == s.height - 2 ? Cell.ROD : Cell.OPEN;
+            default -> Cell.OPEN;
         };
     }
 
-    /** How many layers of coils, trays or blades fit in. */
-    public int layers(Size s) {
+    /** How many blocks of fuel stand on each other in a reactor. */
+    public static int fuel(Size s) {
+        return (s.height - 2) / 2;
+    }
+
+    private Cell round(Size s, int x, int y, int z) {
+        if (!within(s, x, y, z)) return Cell.OUTSIDE;
+        boolean shell = y == 0 || !within(s, x - 1, y, z) || !within(s, x + 1, y, z) || !within(s, x, y, z - 1) || !within(s, x, y, z + 1)
+                || !within(s, x, y - 1, z) || y < s.height - 1 && !within(s, x, y + 1, z);
+        if (shell) return y > 0 && (x == 0 || z == 0 || x == s.width - 1 || z == s.depth - 1) ? Cell.WALL : Cell.EDGE;
+        return y > 1 && y < 2 + s.height / 4 ? Cell.FIN : Cell.OPEN;
+    }
+
+    /** Whether a cell is inside of the round form, walls included. */
+    private static boolean within(Size s, int x, int y, int z) {
+        // Straight at the foot, narrowest at three quarters, and a little wider again at the top.
+        double up = Math.max(0, y - 2) / (s.height - 3.0), waist = 0.75;
+        double bend = up < waist ? (waist - up) / waist : (up - waist) / (1 - waist) * 0.6;
+        double r = s.width / 2.0 * (0.7 + 0.3 * bend * bend), dx = x - s.width / 2, dz = z - s.depth / 2;
+        return dx * dx + dz * dz <= r * r;
+    }
+
+    /** How many groups of coils, trays, blades, fuel or fins fit in. Each one only counts when it is full. */
+    public int groups(Size s) {
+        int across = (s.width - 3) / 2;
         return switch (this) {
             case FURNACE -> s.height - 3;
             case TOWER -> s.height - 4;
             case TURBINE -> s.depth - 4;
             case TANK -> 0;
+            case REACTOR -> across * across;
+            case COOLER -> s.height / 4;
         };
     }
 
-    /** The layer of a cell that holds a coil, a tray or a blade. */
-    public int layer(int y, int z) {
-        return (this == TURBINE ? z : y) - 2;
+    /** The group of a cell that holds an inner part other than a shaft. Groups are layers, but columns in a reactor. */
+    public int group(Size s, int x, int y, int z) {
+        return this == REACTOR ? x / 2 - 1 + (z / 2 - 1) * ((s.width - 3) / 2) : (this == TURBINE ? z : y) - 2;
     }
 
-    /** How many parts one layer needs. */
-    public int layerParts(Size s) {
+    /**
+     * How many small machines the big one is worth. Tanks count blocks of space instead, reactors count blocks of fuel,
+     * each as often as it has neighbours and once more, and cooling towers count fins.
+     *
+     * @param full  which groups are full
+     * @param parts how many parts these groups have together
+     */
+    public int units(Size s, boolean[] full, int parts) {
+        int n = 0;
+        for (boolean b : full) if (b) n++;
         return switch (this) {
-            case FURNACE -> 8;
-            case TOWER -> 9;
-            case TURBINE -> (s.width - 2) * (s.height - 2) - 1;
-            case TANK -> 0;
-        };
-    }
-
-    /** How many small machines the big one is worth, or how many blocks of space a tank has. */
-    public int units(Size s, int fullLayers) {
-        return switch (this) {
-            case FURNACE -> 8 * fullLayers;
-            case TOWER -> fullLayers;
-            case TURBINE -> (s.width == 9 ? 12 : 6) * fullLayers;
+            case FURNACE, COOLER -> parts;
+            case TOWER -> n;
+            case TURBINE -> (s.width == 9 ? 12 : 6) * n;
             case TANK -> (s.width - 2) * (s.height - 2) * (s.depth - 2);
+            case REACTOR -> (n + neighbours(full, (s.width - 3) / 2)) * fuel(s);
         };
+    }
+
+    /** How often a full column stands beside another one, counted from both sides. */
+    private static int neighbours(boolean[] full, int across) {
+        int n = 0;
+        for (int i = 0; i < full.length; i++) {
+            if (!full[i]) continue;
+            if (i % across > 0 && full[i - 1]) n += 2;
+            if (i >= across && full[i - across]) n += 2;
+        }
+        return n;
     }
 }

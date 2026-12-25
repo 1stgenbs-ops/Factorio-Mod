@@ -23,7 +23,7 @@ public final class Body {
         WRONG,
         /** A block belongs to another machine already. */
         SHARED,
-        /** The walls are fine, but no layer inside is full. */
+        /** The walls are fine, but no group of parts inside is full. */
         EMPTY
     }
 
@@ -32,7 +32,7 @@ public final class Body {
     private final Dir right;
     private Shape.Size size;
     private boolean complete;
-    private int units;
+    private int units, groups;
     private List<Part> parts = List.of();
     private List<Port> ports = List.of();
 
@@ -126,6 +126,11 @@ public final class Body {
         return units;
     }
 
+    /** How many layers, or columns of fuel, are full. */
+    public int groups() {
+        return groups;
+    }
+
     public List<Port> ports() {
         return ports;
     }
@@ -165,11 +170,11 @@ public final class Body {
 
     /** True when the block fits. Notes the fault otherwise. */
     private boolean fits(Factory f, Shape.Cell cell, long pos, Node n) {
-        if (cell == Shape.Cell.CONTROL) return true;
+        if (cell == Shape.Cell.CONTROL || cell == Shape.Cell.OUTSIDE) return true;
         Node owner = n instanceof Part p ? p.control : n instanceof Port p ? p.control() : null;
         Fault found;
         if (n instanceof Part p && p.cell == cell || n instanceof Port && cell == Shape.Cell.WALL
-                || n != null && (n.proto.kind() == Proto.Kind.CASING || n.proto.kind() == Proto.Kind.GLASS && cell == Shape.Cell.WALL) && !cell.inner() && cell != Shape.Cell.OPEN) {
+                || n != null && !cell.inner() && cell != Shape.Cell.OPEN && isWall(n.proto, cell)) {
             if (owner == null || owner == control) return true;
             found = Fault.SHARED;
         } else if (cell == Shape.Cell.OPEN || cell.inner() && cell != Shape.Cell.SHAFT) {
@@ -187,31 +192,44 @@ public final class Body {
         return false;
     }
 
+    /** Whether casing or glass of this kind may be here. Reactors need casing that holds radiation back. */
+    public boolean isWall(Proto p, Shape.Cell cell) {
+        return p.kind() == Proto.Kind.CASING && (shape != Shape.REACTOR || p.isShield()) || p.kind() == Proto.Kind.GLASS && cell == Shape.Cell.WALL;
+    }
+
     /** Looks at all blocks again. Returns false when nothing has changed. */
     private boolean check(Factory f) {
         List<Part> nowParts = new ArrayList<>();
         List<Port> nowPorts = new ArrayList<>();
-        int[] layers = new int[shape.layers(size)];
+        int[] found = new int[shape.groups(size)], wanted = new int[found.length];
         fault = Fault.NONE;
         missing = 0;
         for (int y = 0; y < size.height(); y++) {
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
-                    long pos = at(x, y, z);
                     Shape.Cell cell = shape.cell(size, x, y, z);
+                    if (cell == Shape.Cell.OUTSIDE) continue;
+                    int group = cell.inner() && cell != Shape.Cell.SHAFT ? shape.group(size, x, y, z) : -1;
+                    if (group >= 0) wanted[group]++;
+                    long pos = at(x, y, z);
                     Node n = f.at(pos);
                     if (!fits(f, cell, pos, n)) continue;
                     if (n instanceof Part p) {
                         nowParts.add(p);
-                        if (cell.inner() && cell != Shape.Cell.SHAFT) layers[shape.layer(y, z)]++;
+                        if (group >= 0) found[group]++;
                     }
                     if (n instanceof Port p) nowPorts.add(p);
                 }
             }
         }
-        int full = 0;
-        for (int n : layers) if (n == shape.layerParts(size)) full++;
-        int worth = fault == Fault.NONE ? shape.units(size, full) : 0;
+        boolean[] full = new boolean[found.length];
+        int fullParts = 0, fullGroups = 0;
+        for (int i = 0; i < full.length; i++) {
+            if (!(full[i] = found[i] == wanted[i])) continue;
+            fullParts += found[i];
+            fullGroups++;
+        }
+        int worth = fault == Fault.NONE ? shape.units(size, full, fullParts) : 0;
         if (fault == Fault.NONE && worth == 0) {
             fault = Fault.EMPTY;
             faultAt = control.pos;
@@ -231,6 +249,7 @@ public final class Body {
         ports = nowPorts;
         complete = done;
         units = worth;
+        groups = done ? fullGroups : 0;
         for (Part p : parts) p.control = control;
         for (Port p : ports) p.join(control);
         for (Port p : were) if (p.control() == null) p.close();
@@ -252,7 +271,7 @@ public final class Body {
         letGo();
         were.forEach(Port::close);
         complete = false;
-        units = 0;
+        units = groups = 0;
     }
 
     /**

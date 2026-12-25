@@ -31,6 +31,7 @@ public final class Fluids {
 
     public static List<Segment> build(Factory f, List<Node> nodes) {
         List<Segment> segments = new ArrayList<>();
+        int heat = f.catalog.fluids.id(Heat.NAME);
         for (Node n : nodes) for (Box b : n.boxes()) b.segment = null;
         for (Node n : nodes) {
             for (Box start : n.boxes()) {
@@ -43,7 +44,7 @@ public final class Fluids {
                     Box b = s.boxes.get(i);
                     for (Box.Port p : b.ports) {
                         Box other = facing(f, p);
-                        if (other != null && other.segment == null && fits(s, other)) join(s, other);
+                        if (other != null && other.segment == null && fits(s, other, heat)) join(s, other);
                     }
                 }
             }
@@ -51,7 +52,9 @@ public final class Fluids {
         return segments;
     }
 
-    private static boolean fits(Segment s, Box b) {
+    private static boolean fits(Segment s, Box b, int heat) {
+        // An empty pipe takes any fluid, but never heat.
+        if ((s.only == heat) != (b.only() == heat)) return false;
         int a = s.fluid != 0 ? s.fluid : s.only, c = b.fluid != 0 ? b.fluid : b.only();
         return a == 0 || c == 0 || a == c;
     }

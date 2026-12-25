@@ -21,10 +21,23 @@ public final class Ways {
         return false;
     }
 
+    /** How much there is, in thousandths of a unit. */
+    public static long amount(Box[] ways) {
+        long n = 0;
+        for (int i = 0; i < ways.length; i++) if (!seen(ways, i)) n += ways[i].segment.amount;
+        return n;
+    }
+
+    /** How much of this fluid fits in. */
+    public static long room(Box[] ways, int fluid) {
+        long n = 0;
+        for (int i = 0; i < ways.length; i++) if (!seen(ways, i)) n += ways[i].segment.room(fluid);
+        return n;
+    }
+
     /** True when there is at least this much, in thousandths of a unit. */
     public static boolean hold(Box[] ways, long n) {
-        for (int i = 0; i < ways.length && n > 0; i++) if (!seen(ways, i)) n -= ways[i].segment.amount;
-        return n <= 0;
+        return amount(ways) >= n;
     }
 
     public static void drain(Box[] ways, long n) {
@@ -33,8 +46,7 @@ public final class Ways {
 
     /** True when all of this fits in. */
     public static boolean take(Box[] ways, int fluid, long n) {
-        for (int i = 0; i < ways.length && n > 0; i++) if (!seen(ways, i)) n -= ways[i].segment.room(fluid);
-        return n <= 0;
+        return room(ways, fluid) >= n;
     }
 
     public static void fill(Box[] ways, int fluid, long n) {

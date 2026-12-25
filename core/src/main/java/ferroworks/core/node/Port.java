@@ -78,17 +78,28 @@ public final class Port extends Node implements Filtered {
         c.reopen();
     }
 
-    /** What the pipe in front of it holds, or 0. */
-    int fluidOutside(Factory f) {
+    /** Whether something in front of it takes only this fluid. */
+    public boolean meets(Factory f, int fluid) {
+        Box b = outside(f);
+        return b != null && b.only() == fluid;
+    }
+
+    private Box outside(Factory f) {
         Dir side = ((Big) control).body().outward(pos);
         Node n = f.at(Pos.step(pos, side));
-        Box b = n == null ? null : Box.at(n, side.opposite());
+        return n == null ? null : Box.at(n, side.opposite());
+    }
+
+    /** What the pipe in front of it holds, or 0. */
+    int fluidOutside(Factory f) {
+        Box b = outside(f);
         return b == null ? 0 : b.lastFluid();
     }
 
     /** An input block turns to the fluid of a pipe that was just put in front of it. */
     @Override
     public void link(Factory f) {
+        if (control instanceof Big b && b.body() != null) b.beside(this);
         if (gives() || fluid != 0 || !(control instanceof Crafter c) || c.body() == null || c.recipe() == null) return;
         int outside = fluidOutside(f);
         if (outside == 0 || outside == boxes[0].only()) return;

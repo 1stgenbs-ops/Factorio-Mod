@@ -16,6 +16,10 @@ public final class Catalog {
     public int[] packs = {};
     /** The item that stands for oil in {@link Deposits}. Only pumpjacks take it out. */
     public int oil;
+    /** The ore that comes out of the ground only with sulfuric acid, and half as fast. */
+    public int uranium;
+    /** Fuel for reactors, and what is left of it. */
+    public int fuelCell, usedCell;
     /** Upgrade cards by their item. */
     public final Map<Integer, Card> cards = new LinkedHashMap<>();
     private final Map<Integer, Integer> stackSizes = new HashMap<>();

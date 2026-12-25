@@ -41,7 +41,8 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
         PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER, PORT,
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
-        CASING, GLASS, INNER, TURBINE, VAT
+        CASING, GLASS, INNER, TURBINE, VAT,
+        REACTOR, COOLER, HEAT_PIPE, EXCHANGER
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -159,6 +160,17 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, glass ? Kind.GLASS : Kind.CASING, 0, 0, false, 0, 0, 0, "", 0);
     }
 
+    private static final String SHIELD = "shield";
+
+    /** Casing for reactors, which holds radiation back. */
+    public static Proto shield(String name) {
+        return new Proto(name, Kind.CASING, 0, 0, false, 0, 0, 0, SHIELD, 0);
+    }
+
+    public boolean isShield() {
+        return category.equals(SHIELD);
+    }
+
     /** Something that belongs inside of a big machine. */
     public static Proto inner(String name, Shape.Cell cell) {
         return new Proto(name, Kind.INNER, 0, 0, false, 0, 0, 0, cell.name(), 0);
@@ -167,6 +179,16 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** @param watts that one of the turbines it replaces can make */
     public static Proto turbine(String name, int watts) {
         return new Proto(name, Kind.TURBINE, watts, 0, false, 0, 0, 0, "", 0).shape(Shape.TURBINE);
+    }
+
+    /** @param watts of heat from each block of fuel, without neighbours */
+    public static Proto reactor(String name, int watts) {
+        return new Proto(name, Kind.REACTOR, watts, 0, false, 0, 0, 0, "", 0).shape(Shape.REACTOR);
+    }
+
+    /** @param units of steam that each fin cools in a second */
+    public static Proto cooler(String name, int units) {
+        return new Proto(name, Kind.COOLER, 0, 0, false, units, 0, 0, "", 0).shape(Shape.COOLER);
     }
 
     /** @param units how much fluid fits in each block of space */

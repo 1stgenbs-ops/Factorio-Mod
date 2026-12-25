@@ -16,7 +16,9 @@ import java.util.function.IntPredicate;
 public abstract class Node {
     public enum Status { IDLE, WORKING, NO_POWER, LOW_POWER, NO_FUEL, NO_RECIPE, NO_INPUT, OUTPUT_FULL, NO_RESOURCES, INCOMPLETE, NO_RESEARCH, NO_AMMO,
         /** A larger machine without an input or output block, which it needs now. */
-        NO_INPUT_BLOCK, NO_OUTPUT_BLOCK }
+        NO_INPUT_BLOCK, NO_OUTPUT_BLOCK,
+        /** A reactor that has shut itself down, and a heat exchanger whose heat pipes cannot boil water yet. */
+        OVERHEATED, TOO_COLD }
 
     public final long id;
     public final Proto proto;

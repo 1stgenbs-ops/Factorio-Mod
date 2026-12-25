@@ -6,4 +6,7 @@ public interface Big {
 
     /** The machine was completed, changed or broken. */
     void reshaped();
+
+    /** Something was placed or taken away in front of one of its input and output blocks. */
+    default void beside(Port p) {}
 }

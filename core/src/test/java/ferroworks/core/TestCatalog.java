@@ -59,13 +59,24 @@ final class TestCatalog {
         c.add(new Recipe("cracking", "chemistry", 2000, new Stack[0], new Stack[0], f(c, "light_oil", 30, "water", 30), f(c, "gas", 20)));
         c.add(Proto.casing("casing", false));
         c.add(Proto.casing("glass", true));
-        for (Shape.Cell cell : List.of(Shape.Cell.COIL, Shape.Cell.TRAY, Shape.Cell.SHAFT, Shape.Cell.BLADE)) {
+        for (Shape.Cell cell : List.of(Shape.Cell.COIL, Shape.Cell.TRAY, Shape.Cell.SHAFT, Shape.Cell.BLADE,
+                Shape.Cell.FUEL, Shape.Cell.ROD, Shape.Cell.FIN)) {
             c.add(Proto.inner(cell.name().toLowerCase(), cell));
         }
         c.add(Proto.furnace("blast_furnace", 2000, 144_000, false, 1000).slots(2).shape(Shape.FURNACE));
         c.add(Proto.crafter("tower", 1000, 336_000, false, "oil", 6000).slots(3).shape(Shape.TOWER));
         c.add(Proto.turbine("turbine", 1_800_000));
         c.add(Proto.vat("vat", 25_000));
+        c.add(Proto.shield("shield"));
+        c.add(Proto.reactor("reactor", 10_000_000));
+        c.add(Proto.cooler("cooler", 60));
+        c.add(Proto.fluid("heat_pipe", Proto.Kind.HEAT_PIPE, 0, false, 0));
+        c.add(Proto.fluid("exchanger", Proto.Kind.EXCHANGER, 10_000_000, false, 0));
+        c.uranium = c.items.id("uranium_ore");
+        c.fuelCell = c.items.id("cell");
+        c.usedCell = c.items.id("used_cell");
+        c.add(new Recipe("uranium", "crafting", 500, s(c, "uranium_ore", 1), new Stack[]{new Stack(c.items.id("light"), 1), new Stack(c.items.id("heavy"), 1)},
+                new Stack[0], new Stack[0], false, new int[]{100, 900}));
         c.add(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3000).slots(2));
         c.add(Proto.inserter("bulk_inserter", (int) (0.115 * Inserter.CYCLE), 1, 46_700, 1000, false).hand(8));
         c.cards.put(c.items.id("speed_card"), new Card(20, 50, 0, 0));

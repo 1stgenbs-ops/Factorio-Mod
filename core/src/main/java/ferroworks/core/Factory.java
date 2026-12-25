@@ -2,11 +2,14 @@ package ferroworks.core;
 
 import ferroworks.core.belt.Belts;
 import ferroworks.core.fluid.Boiler;
+import ferroworks.core.fluid.Cooler;
 import ferroworks.core.fluid.Engine;
+import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Fluids;
 import ferroworks.core.fluid.Pump;
 import ferroworks.core.fluid.Pumpjack;
+import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
@@ -63,6 +66,9 @@ public final class Factory {
 
         /** A big machine was completed, changed or broken. */
         default void reshaped(Body b) {}
+
+        /** A reactor got so hot that it melts. Only happens with {@link Factory#meltdown}. */
+        default void melted(Reactor r) {}
     }
 
     public Watcher watcher = i -> {};
@@ -105,6 +111,9 @@ public final class Factory {
     }
 
     public Outside outside = (pos, side) -> null;
+
+    /** Whether reactors go on when they are too hot, until they melt, instead of shutting down. */
+    public boolean meltdown;
 
     public final Pollution pollution = new Pollution();
 
@@ -240,7 +249,7 @@ public final class Factory {
             case FRAME -> new Frame(id, p, pos, dir);
             case WALL -> new Wall(id, p, pos, dir);
             case TURRET -> new Turret(this, id, p, pos, dir);
-            case PIPE, TUNNEL, TANK -> new FluidNode(this, id, p, pos, dir);
+            case PIPE, TUNNEL, TANK, HEAT_PIPE -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
             case PUMPJACK -> new Pumpjack(this, id, p, pos, dir);
             case BOILER -> new Boiler(this, id, p, pos, dir);
@@ -250,6 +259,9 @@ public final class Factory {
             case CASING, GLASS, INNER -> new Part(id, p, pos, dir);
             case TURBINE -> new Turbine(this, id, p, pos, dir);
             case VAT -> new Vat(this, id, p, pos, dir);
+            case REACTOR -> new Reactor(this, id, p, pos, dir);
+            case COOLER -> new Cooler(this, id, p, pos, dir);
+            case EXCHANGER -> new Exchanger(this, id, p, pos, dir);
         };
     }
 
@@ -272,8 +284,10 @@ public final class Factory {
             case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
             case Coupler c -> couplers.add(c);
-            case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack -> fluidTickers.add(f);
+            case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack || f instanceof Exchanger -> fluidTickers.add(f);
             case Vat v -> fluidTickers.add(v);
+            case Reactor r -> fluidTickers.add(r);
+            case Cooler c -> fluidTickers.add(c);
             default -> {}
         }
         if (n instanceof Big b && b.body() != null) {
@@ -344,6 +358,8 @@ public final class Factory {
             case Coupler c -> couplers.remove(c);
             case FluidNode f -> fluidTickers.remove(f);
             case Vat v -> fluidTickers.remove(v);
+            case Reactor r -> fluidTickers.remove(r);
+            case Cooler c -> fluidTickers.remove(c);
             default -> {}
         }
         if (n instanceof Big b && b.body() != null) {

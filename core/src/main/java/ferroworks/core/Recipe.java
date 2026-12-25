@@ -5,8 +5,9 @@ package ferroworks.core;
  * @param fluidIn  fluids that are used up, counted in whole units
  * @param fluidOut fluids that are made
  * @param part     true for parts of other things. Only these can be made with extra items
+ * @param chance   how often each of the items in {@code out} is made, in thousandths, or nothing when all are certain
  */
-public record Recipe(String name, String category, int timeMs, Stack[] in, Stack[] out, Stack[] fluidIn, Stack[] fluidOut, boolean part) {
+public record Recipe(String name, String category, int timeMs, Stack[] in, Stack[] out, Stack[] fluidIn, Stack[] fluidOut, boolean part, int[] chance) {
     private static final Stack[] NONE = {};
 
     public Recipe(String name, String category, int timeMs, Stack[] in, Stack[] out) {
@@ -15,5 +16,9 @@ public record Recipe(String name, String category, int timeMs, Stack[] in, Stack
 
     public Recipe(String name, String category, int timeMs, Stack[] in, Stack[] out, Stack[] fluidIn, Stack[] fluidOut) {
         this(name, category, timeMs, in, out, fluidIn, fluidOut, false);
+    }
+
+    public Recipe(String name, String category, int timeMs, Stack[] in, Stack[] out, Stack[] fluidIn, Stack[] fluidOut, boolean part) {
+        this(name, category, timeMs, in, out, fluidIn, fluidOut, part, new int[0]);
     }
 }

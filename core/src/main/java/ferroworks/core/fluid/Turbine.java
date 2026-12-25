@@ -12,16 +12,23 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 
-/** The control block of a steam turbine. Steam comes in through the input blocks in its walls. */
+/**
+ * The control block of a steam turbine. Steam comes in through the input blocks in its walls. Superheated steam carries
+ * more than three times the energy. Output blocks let the used steam out; without them, or when their pipe is full, it
+ * blows off.
+ */
 public final class Turbine extends Machine implements Big, Generator {
     private final Factory f;
     private final Body body;
-    private Box[] ways = Box.NONE;
+    private Box[] ways = Box.NONE, exhaust = Box.NONE;
+    private final int steam, hot, spent;
     /** Steam that is set aside in the segment of each way. */
     private long[] held = {};
     private long reserved;
     /** Joules made in the last tick. */
     public long output;
+    /** Whether the steam that came last was superheated. */
+    private boolean superheated;
 
     public Turbine(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
@@ -30,6 +37,9 @@ public final class Turbine extends Machine implements Big, Generator {
         demand = 0;
         status = Status.INCOMPLETE;
         body = new Body(this);
+        steam = f.catalog.fluids.id("steam");
+        hot = f.catalog.fluids.id("hot_steam");
+        spent = f.catalog.fluids.id("used_steam");
     }
 
     @Override
@@ -42,16 +52,27 @@ public final class Turbine extends Machine implements Big, Generator {
         return true;
     }
 
-    /** Most joules in one tick. */
+    /** Most joules in one tick, with the steam that it gets. */
     public long most() {
-        return (long) proto.watts() / 20 * body.units();
+        return flow() * joules(superheated ? hot : steam);
+    }
+
+    /** Most steam in one tick, in thousandths of a unit. It is the same for both kinds. */
+    private long flow() {
+        return proto.watts() / 20 / Boiler.JOULES_PER_MILLI * body.units();
+    }
+
+    /** Joules in a thousandth of a unit, or 0 for what is no steam. */
+    private long joules(int fluid) {
+        return fluid == 0 ? 0 : fluid == steam ? Boiler.JOULES_PER_MILLI : fluid == hot ? Heat.JOULES_PER_MILLI : 0;
     }
 
     @Override
     public void reshaped() {
-        int steam = f.catalog.fluids.id("steam");
-        for (Port p : body.ports()) p.open(p.gives() ? Box.CLOSED : steam);
-        ways = Ways.of(body.ports(), false, steam);
+        // Any fluid may come in, because pipes are often built before there is steam in them.
+        for (Port p : body.ports()) p.open(p.gives() ? spent : 0);
+        ways = Ways.of(body.ports(), false, 0);
+        exhaust = Ways.of(body.ports(), true, spent);
         held = new long[ways.length];
         reserved = output = 0;
         if (!body.complete()) status = Status.INCOMPLETE;
@@ -59,14 +80,17 @@ public final class Turbine extends Machine implements Big, Generator {
 
     @Override
     public long reserve() {
-        long wanted = most() / Boiler.JOULES_PER_MILLI, left = wanted;
+        long left = flow();
+        reserved = 0;
         for (int i = 0; i < ways.length; i++) {
             Segment s = ways[i].segment;
-            held[i] = Math.min(left, s.amount - s.reserved);
+            held[i] = joules(s.fluid) == 0 ? 0 : Math.min(left, s.amount - s.reserved);
             s.reserved += held[i];
             left -= held[i];
+            reserved += held[i] * joules(s.fluid);
+            if (held[i] > 0) superheated = s.fluid == hot;
         }
-        return reserved = (wanted - left) * Boiler.JOULES_PER_MILLI;
+        return reserved;
     }
 
     @Override
@@ -77,12 +101,17 @@ public final class Turbine extends Machine implements Big, Generator {
     @Override
     public void produce(long joules) {
         output = joules;
-        long steam = (joules + Boiler.JOULES_PER_MILLI - 1) / Boiler.JOULES_PER_MILLI;
+        long left = joules, used = 0;
         for (int i = 0; i < ways.length; i++) {
             Segment s = ways[i].segment;
             s.reserved -= held[i];
-            steam -= s.drain(Math.min(steam, held[i]));
+            long each = joules(s.fluid);
+            if (each == 0 || left <= 0) continue;
+            long n = s.drain(Math.min((left + each - 1) / each, held[i]));
+            left -= n * each;
+            used += n;
         }
+        Ways.fill(exhaust, spent, used);
         status = !body.complete() ? Status.INCOMPLETE : ways.length == 0 ? Status.NO_INPUT_BLOCK
                 : joules > 0 ? Status.WORKING : reserved == 0 ? Status.NO_INPUT : Status.IDLE;
     }

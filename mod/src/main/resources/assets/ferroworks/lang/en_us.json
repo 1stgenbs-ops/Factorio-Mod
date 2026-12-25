@@ -287,7 +287,7 @@
   "message.ferroworks.cools": "Cools %s of %s steam per second",
   "message.ferroworks.power.heat": "Makes %s of %s as heat",
   "message.ferroworks.melted": "The nuclear reactor at %s, %s, %s has melted down",
-  "message.ferroworks.rods.auto": "Rods up %s%%, automatic",
+  "message.ferroworks.rods.auto": "Rods up %s%%, auto",
   "message.ferroworks.rods.held": "Rods up %s%%",
   "message.ferroworks.rods.button": "Auto",
   "message.ferroworks.rods.restart": "Start again",

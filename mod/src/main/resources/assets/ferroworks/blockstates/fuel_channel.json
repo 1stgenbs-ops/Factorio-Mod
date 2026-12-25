@@ -1,17 +1,32 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,active=false": {
       "model": "ferroworks:block/fuel_channel"
     },
-    "facing=east": {
+    "facing=east,active=false": {
       "model": "ferroworks:block/fuel_channel",
       "y": 90
     },
-    "facing=south": {
+    "facing=south,active=false": {
       "model": "ferroworks:block/fuel_channel",
       "y": 180
     },
-    "facing=west": {
+    "facing=west,active=false": {
+      "model": "ferroworks:block/fuel_channel",
+      "y": 270
+    },
+    "facing=north,active=true": {
+      "model": "ferroworks:block/fuel_channel"
+    },
+    "facing=east,active=true": {
+      "model": "ferroworks:block/fuel_channel",
+      "y": 90
+    },
+    "facing=south,active=true": {
+      "model": "ferroworks:block/fuel_channel",
+      "y": 180
+    },
+    "facing=west,active=true": {
       "model": "ferroworks:block/fuel_channel",
       "y": 270
     }

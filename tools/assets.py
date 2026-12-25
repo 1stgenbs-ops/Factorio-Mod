@@ -828,8 +828,9 @@ def nuclear():
     save(noise(16, shade(c, 0.85), 0.05, 127), "block/cooling_fins_side")
     slats = [box((0, y, 0), (16, y + 1, 16), {"up": "top", "down": "top", "*": "side"}) for y in (2, 7, 12)]
     model("block/cooling_fins", {"top": "cooling_fins", "side": "cooling_fins_side"}, slats + [box((7, 0, 7), (9, 16, 9), "side")])
+    variants("fuel_channel", {"active=false": "fuel_channel", "active=true": "fuel_channel"})
+    variants("cooling_fins", {"": "cooling_fins"})
     for part in ("fuel_channel", "cooling_fins"):
-        variants(part, {"": part})
         item_model(part, part)
 
     # Heat pipes: dark steel with copper ribs, which glow when the pipe is hot enough to make steam.
@@ -1452,7 +1453,7 @@ def language():
         "chance": "%s, %s of the time", "exchanger": "%s, %s °C", "temperature": "%s °C", "makes_heat": "Makes %s MW of %s MW",
         "cells": "Fuel cells: %s, used ones: %s", "cools": "Cools %s of %s steam per second", "power.heat": "Makes %s of %s as heat",
         "melted": "The nuclear reactor at %s, %s, %s has melted down",
-        "rods.auto": "Rods up %s%%, automatic", "rods.held": "Rods up %s%%", "rods.button": "Auto", "rods.restart": "Start again", "rods.tripped": "Shut down, too hot",
+        "rods.auto": "Rods up %s%%, auto", "rods.held": "Rods up %s%%", "rods.button": "Auto", "rods.restart": "Start again", "rods.tripped": "Shut down, too hot",
         "rods.help.auto": "The rods move by themselves and make as much heat as is used", "rods.help.hold": "Keep the rods here. The further up, the more heat",
         "rods.help.fine": "Hold shift for small steps with the buttons", "rods.help.restart": "Works again as soon as it is colder than 800 °C",
         "temperature.boils": "Heat exchangers make steam from 500 °C on", "temperature.stops": "At 1000 °C the reactor shuts itself down",

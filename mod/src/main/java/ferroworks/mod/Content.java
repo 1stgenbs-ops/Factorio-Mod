@@ -46,6 +46,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ColoredFallingBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.material.Fluid;
@@ -294,8 +295,14 @@ public final class Content {
                 .pushReaction(PushReaction.BLOCK);
     }
 
+    /** Fuel shines through the glass of a reactor, and hot pipes glow a little. */
+    private static int light(Proto p, BlockState s) {
+        boolean glows = p.kind() == Kind.INNER || p.kind() == Kind.HEAT_PIPE;
+        return !glows || !s.hasProperty(MachineBlock.ACTIVE) || !s.getValue(MachineBlock.ACTIVE) ? 0 : p.kind() == Kind.INNER ? 15 : 6;
+    }
+
     private static void machine(Proto p) {
-        DeferredBlock<MachineBlock> b = BLOCKS.register(p.name(), () -> new MachineBlock(p, machineProperties()));
+        DeferredBlock<MachineBlock> b = BLOCKS.register(p.name(), () -> new MachineBlock(p, machineProperties().lightLevel(s -> light(p, s))));
         MACHINES.put(p.name(), b);
         TAB.add(ITEMS.register(p.name(), () -> new MachineItem(b.get(), new Item.Properties())));
     }

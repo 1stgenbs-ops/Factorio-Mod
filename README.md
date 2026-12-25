@@ -40,7 +40,7 @@ frames. Two of the corners are an input block and an output block. They move not
 put ingredients into the input block and take products out of the output block. The rest of the hall is closed to them. Use
 more of these blocks when one is not enough, and click one with an item to let only that item through.
 
-**Big machines:** the blast furnace, distillation tower, steam turbine and big tank are boxes that you build out of single
+**Big machines:** the blast furnace, distillation tower, steam turbine, big tank, nuclear reactor and cooling tower are built out of single
 blocks. Edges are casing. Faces are casing, glass or ports. The control block sits at the bottom in the middle of the front, and
 its screen sets the size and says which block is missing. An empty blueprint on the control block shows the whole machine, and
 a click builds it from the inventory. Only full layers inside count.
@@ -51,12 +51,30 @@ a click builds it from the inventory. Only full layers inside count.
 | Distillation tower | 5 x 5 to 16 x 5 | layers of 9 trays, free above and below | 1 refinery per layer |
 | Steam turbine | 7 x 7 or 9 x 9, 5 to 32 long | a shaft from front to back with rings of blades | 12 steam engines per ring, 24 when 9 wide |
 | Big tank | 3 x 3 x 3 to 15 x 15 x 15 | nothing | 25,000 units per block of space |
+| Nuclear reactor | 7 x 10 x 7 to 15 x 18 x 15, even height | columns of fuel channels, each with a control rod at the top | 10 MW per channel, and more for each column beside it |
+| Cooling tower | 7 x 10 x 7 to 15 x 24 x 15, open at the top | layers of cooling fins | 60 used steam per second per fin |
 
 Items and fluids go through input and output blocks in the faces, as in the assembly hall. In a distillation tower the height
 of an output block decides its fluid: petroleum gas leaves at the top, light oil in the middle, heavy oil at the bottom. An input
 block takes the fluid of the pipe in front of it. Sneak and right-click it with an empty hand to choose another one.
 A turbine takes steam from ordinary boilers and joins the network through
 a pole nearby. A hole in the wall stops a machine but loses nothing. Breaking the control block of a tank pours its fluid away.
+
+**Nuclear power:** uranium lies in patches from 600 blocks away from the start. Use a centrifuge in the air to find the nearest one.
+Only electric drills that get sulfuric acid can mine it. The centrifuge sorts raw uranium, 0.7% of which is the rare kind that
+fuel cells need, and later makes more of it (Uranium Enrichment) or gets some back out of used fuel cells (Fuel Recycling).
+
+- The reactor takes fuel cells and gives back used ones. One cell holds 8 GJ. The smallest reactor makes 480 MW of heat, one of
+  9 x 12 x 9 makes 1,650 MW.
+- With water it makes superheated steam at 500 °C and above. An output block beside heat pipes gives heat instead, and heat
+  exchangers make steam out of it elsewhere. A turbine makes over three times as much power out of superheated steam.
+- An output block in the turbine lets its used steam out. A cooling tower turns ten units of it into one unit of water.
+- The rods move by themselves and make as much heat as is used. The screen can also hold them in one place. At 1,000 °C the
+  reactor shuts down, and it can start again when it has cooled to 800 °C.
+- `/gamerule ferroworksMeltdown true`, also a button for new worlds, takes that protection away: at 1,200 °C the reactor explodes.
+
+**Ashen Craters:** a grey land with craters, dead trees and twice as much uranium. It appears only when
+[TerraBlender](https://modrinth.com/mod/terrablender) is installed too, and only in new land.
 
 **Upgrades:** machines that craft, smelt or drill have an Upgrades tab for 2 or 3 cards. A big machine takes as many
 cards as all the small machines it replaces. Sneak and right-click a machine with cards to put them in.
@@ -81,7 +99,7 @@ filter a machine or belt, hold it in the other hand and keep the main hand empty
 - Power: cables connect to machines directly. The power coupler joins a whole electric network to cables. Right-click it to
   choose whether it gives or takes. 1 FE is 100 J.
 - JEI shows all recipes, and its + button sets up the machine. Jade shows what a machine is doing.
-- Tested with Mekanism 10.7.20, Applied Energistics 2 19.2.20 and Create 6.0.10.
+- Tested with Mekanism 10.7.20, Applied Energistics 2 19.2.20, Create 6.0.10 and TerraBlender 4.1.0.8.
 
 **World settings:** the World tab of the screen for a new world has a button for ore, oil and nests, with presets. The same
 settings are game rules (`/gamerule ferroworksOreRichness 200`), which later on count for land that nobody has seen yet.
@@ -94,5 +112,5 @@ Needs Java 21.
     ./gradlew :core:test     # tests
     ./gradlew :core:bench    # timings against the design targets
     ./gradlew :mod:runGameTestServer    # tests on a real server, with -PwithTechMods next to other mods
-    ./gradlew :mod:runClient            # play, with -PwithMods together with JEI and Jade
+    ./gradlew :mod:runClient            # play, with -PwithMods together with JEI and Jade, with -PwithBiomes with TerraBlender
     ./gradlew :mod:jar                  # the mod file, in mod/build/libs

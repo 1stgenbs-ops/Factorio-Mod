@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 
 /** Gives the Ashen Craters a place in the world. TerraBlender divides the world into regions, and in ours they replace dry land. */
 public final class TerraBlenderCompat {
-    private static final int WEIGHT = 3;
+    private static final int WEIGHT = 6;
 
     private TerraBlenderCompat() {}
 
@@ -40,8 +40,8 @@ public final class TerraBlenderCompat {
 
         @Override
         public void addBiomes(Registry<Biome> registry, Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> mapper) {
-            addModifiedVanillaOverworldBiomes(mapper, b -> List.of(Biomes.DESERT, Biomes.BADLANDS, Biomes.ERODED_BADLANDS, Biomes.WINDSWEPT_HILLS,
-                    Biomes.WINDSWEPT_GRAVELLY_HILLS).forEach(old -> b.replaceBiome(old, AshenCraters.BIOME)));
+            addModifiedVanillaOverworldBiomes(mapper, b -> List.of(Biomes.DESERT, Biomes.BADLANDS, Biomes.ERODED_BADLANDS, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU,
+                    Biomes.WINDSWEPT_HILLS, Biomes.WINDSWEPT_GRAVELLY_HILLS).forEach(old -> b.replaceBiome(old, AshenCraters.BIOME)));
         }
     }
 

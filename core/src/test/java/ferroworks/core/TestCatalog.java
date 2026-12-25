@@ -93,6 +93,9 @@ final class TestCatalog {
         c.cards.put(c.items.id("speed_card"), new Card(20, 50, 0, 0));
         c.cards.put(c.items.id("efficiency_card"), new Card(0, -30, 0, 0));
         c.cards.put(c.items.id("productivity_card"), new Card(-5, 40, 5, 4));
+        c.cards.put(c.items.id("speed_card_3"), new Card(50, 70, 0, 0));
+        c.add(Proto.beacon("beacon", 1500, 3, 480_000).slots(2));
+        c.add(Proto.crafter("assembler_3", 1250, 375_000, false, "crafting", 2000).slots(4).ports(List.of(Dir.SOUTH), List.of()));
         c.add(new Recipe("circuit", "crafting", 500, s(c, "iron_plate", 1), s(c, "circuit", 1), new Stack[0], new Stack[0], true));
         return c;
     }

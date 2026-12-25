@@ -30,6 +30,8 @@ public abstract class Machine extends Node {
     public final Cards cards = new Cards();
     /** What the cards make of the speed and of the power, in thousandths, and how much more comes out. */
     private int cardSpeed = 1000, cardPower = 1000, cardPollution = 1000, cardExtra;
+    /** What the beacons around it add to that, in thousandths, and how many there are. */
+    private int beaconSpeed, beaconPower, beaconPollution, beacons;
     /** Thousandths of an extra item or cycle that are saved up. */
     private int saved;
 
@@ -60,10 +62,15 @@ public abstract class Machine extends Node {
         return proto.slots() * cardMachines();
     }
 
+    /** False for cards that do not work in this machine. */
+    public boolean takes(Card card) {
+        return true;
+    }
+
     /** Puts up to this many cards in and returns how many fitted. */
     public final int addCards(Factory f, int item, int n) {
         Card card = f.catalog.cards.get(item);
-        n = card == null ? 0 : Math.min(n, cardSlots() - cards.total());
+        n = card == null || !takes(card) ? 0 : Math.min(n, cardSlots() - cards.total());
         if (n <= 0) return 0;
         cards.add(item, card, n);
         tune();
@@ -79,11 +86,35 @@ public abstract class Machine extends Node {
 
     /** Works out speed and power again, after the cards or the machine have changed. */
     protected void tune() {
-        cardSpeed = Math.max(LEAST, 1000 + cards.effect(Card::speed, cardMachines(), cardSlots()));
-        cardPower = Math.max(LEAST, 1000 + cards.effect(Card::power, cardMachines(), cardSlots()));
-        cardPollution = Math.max(0, 1000 + cards.effect(Card::pollution, cardMachines(), cardSlots()));
+        cardSpeed = Math.max(LEAST, 1000 + beaconSpeed + cards.effect(Card::speed, cardMachines(), cardSlots()));
+        cardPower = Math.max(LEAST, 1000 + beaconPower + cards.effect(Card::power, cardMachines(), cardSlots()));
+        cardPollution = Math.max(0, 1000 + beaconPollution + cards.effect(Card::pollution, cardMachines(), cardSlots()));
         cardExtra = cards.effect(Card::extra, cardMachines(), cardSlots());
         if (proto.slots() > 0) setPower(proto.watts() * (long) cardPower / 1000, proto.drain());
+    }
+
+    /** Sets what the beacons around it add, in thousandths. */
+    final void share(int beacons, int speed, int power, int pollution) {
+        if (beacons == this.beacons && speed == beaconSpeed && power == beaconPower && pollution == beaconPollution) return;
+        this.beacons = beacons;
+        beaconSpeed = speed;
+        beaconPower = power;
+        beaconPollution = pollution;
+        tune();
+    }
+
+    /** How many working beacons reach it. */
+    public final int beacons() {
+        return beacons;
+    }
+
+    /** What they add to the speed, in thousandths. */
+    public final int beaconSpeed() {
+        return beaconSpeed;
+    }
+
+    public final int beaconPower() {
+        return beaconPower;
     }
 
     /** In thousandths of what it is without cards. */

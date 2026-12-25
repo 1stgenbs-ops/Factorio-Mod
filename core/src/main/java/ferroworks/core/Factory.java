@@ -15,6 +15,7 @@ import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Segment;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
+import ferroworks.core.node.Beacon;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
@@ -139,13 +140,16 @@ public final class Factory {
     private final List<Pole> poles = new ArrayList<>();
     private final List<Coupler> couplers = new ArrayList<>();
     private final List<Solar> solars = new ArrayList<>();
+    private final List<Beacon> beacons = new ArrayList<>();
+    /** The machines that get something from beacons. */
+    private Collection<Machine> shared = List.of();
     private final List<Body> bodies = new ArrayList<>();
     /** Big machines that have to look at their blocks again. */
     private final Set<Body> loose = new LinkedHashSet<>();
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
     private final Set<Node> relink = new LinkedHashSet<>();
-    private boolean powerDirty, fluidDirty, hallsDirty;
+    private boolean powerDirty, fluidDirty, hallsDirty, beaconsDirty;
     private long nextId = 1;
     private long time;
 
@@ -201,6 +205,11 @@ public final class Factory {
 
     public List<Coupler> couplers() {
         return Collections.unmodifiableList(couplers);
+    }
+
+    public List<Beacon> beacons() {
+        flush();
+        return Collections.unmodifiableList(beacons);
     }
 
     public List<Solar> solars() {
@@ -276,6 +285,7 @@ public final class Factory {
             case MOVER -> new Mover(this, id, p, pos, dir);
             case SOLAR -> new Solar(id, p, pos, dir);
             case BATTERY -> new Battery(id, p, pos, dir);
+            case BEACON -> new Beacon(this, id, p, pos, dir);
         };
     }
 
@@ -299,6 +309,7 @@ public final class Factory {
             case Pole p -> poles.add(p);
             case Coupler c -> couplers.add(c);
             case Solar s -> solars.add(s);
+            case Beacon b -> beacons.add(b);
             case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack || f instanceof Exchanger || f instanceof Mover -> fluidTickers.add(f);
             case Vat v -> fluidTickers.add(v);
             case Reactor r -> fluidTickers.add(r);
@@ -315,6 +326,7 @@ public final class Factory {
             loosenFluids();
         }
         powerDirty |= matters(n);
+        beaconsDirty |= n.proto.slots() > 0;
         touchAround(n);
     }
 
@@ -347,7 +359,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars, beacons)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
         bodies.sort(Comparator.comparingLong(b -> b.control.id));
@@ -380,6 +392,7 @@ public final class Factory {
             case Pole p -> poles.remove(p);
             case Coupler c -> couplers.remove(c);
             case Solar s -> solars.remove(s);
+            case Beacon b -> beacons.remove(b);
             case FluidNode f -> fluidTickers.remove(f);
             case Vat v -> fluidTickers.remove(v);
             case Reactor r -> fluidTickers.remove(r);
@@ -402,6 +415,7 @@ public final class Factory {
             fluidNodes.remove(n);
         }
         powerDirty |= matters(n);
+        beaconsDirty |= n.proto.slots() > 0;
         relink.remove(n);
         touchAround(n);
     }
@@ -457,6 +471,11 @@ public final class Factory {
         fluidDirty = true;
     }
 
+    /** Works out again what beacons do, after their cards or their power have changed. */
+    public void shareCards() {
+        beaconsDirty = true;
+    }
+
     /** Marks every node that may reach into this one. Arms are at most two blocks long. */
     private void touchAround(Node n) {
         for (int z = -2; z <= 2; z++) {
@@ -473,15 +492,20 @@ public final class Factory {
             List<Crafter> changed = Halls.update(this, controls);
             changed.forEach(this::touchAround);
             powerDirty |= !changed.isEmpty();
+            beaconsDirty |= !changed.isEmpty();
         }
         if (!loose.isEmpty()) {
             List<Body> todo = List.copyOf(loose);
             loose.clear();
             for (Body b : Body.update(this, todo, bodies)) {
-                powerDirty = true;
+                powerDirty = beaconsDirty = true;
                 for (Port p : b.ports()) touchAround(p);
                 watcher.reshaped(b);
             }
+        }
+        if (beaconsDirty) {
+            beaconsDirty = false;
+            if (!beacons.isEmpty() || !shared.isEmpty()) shared = Beacon.share(beacons, shared);
         }
         if (!relink.isEmpty()) {
             for (Node n : relink) n.link(this);
@@ -513,6 +537,7 @@ public final class Factory {
         for (int i = 0, n = drills.size(); i < n; i++) drills.get(i).tick(this);
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
         for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
+        for (int i = 0, n = beacons.size(); i < n; i++) beacons.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
         for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);
         belts.tick();

@@ -9,8 +9,9 @@ import java.util.List;
  * @param drain     power use while idle
  * @param burner    true when the machine burns fuel instead of using electricity
  * @param speed     belts: units per tick. Crafters, drills and labs: thousandths. Inserters: cycle units per tick.
- *                  Ports: thousandths of an item per tick
- * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, or drill border
+ *                  Ports: thousandths of an item per tick. Beacons: how much of its cards one passes on, in thousandths
+ * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, drill border, or how many
+ *                  blocks away the machines around a beacon can be
  * @param supply    pole supply area width, chest slots, how many machines a control block needs, how many items an
  *                  inserter carries, kilojoules in a battery, or 1 for output blocks
  * @param category  recipe category for crafters, or what a part of a big machine is, see {@link Shape.Cell}
@@ -43,7 +44,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
         CASING, GLASS, INNER, TURBINE, VAT,
         REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
-        SOLAR, BATTERY, MOVER
+        SOLAR, BATTERY, MOVER, BEACON
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -224,6 +225,14 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** A pump between two pipes. @param units of fluid that it moves in a second */
     public static Proto mover(String name, int units, int watts) {
         return new Proto(name, Kind.MOVER, watts, watts / 30, false, units, 0, 0, "", 0);
+    }
+
+    /**
+     * @param strength how much of its cards it passes on when it is alone, in thousandths
+     * @param reach    how many blocks away machines can be, on every side
+     */
+    public static Proto beacon(String name, int strength, int reach, int watts) {
+        return new Proto(name, Kind.BEACON, watts, 0, false, strength, reach, 0, "", 0);
     }
 
     /** An underground pipe. @param reach blocks to the other end */

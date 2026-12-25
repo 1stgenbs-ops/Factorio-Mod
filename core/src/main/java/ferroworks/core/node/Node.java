@@ -26,7 +26,9 @@ public abstract class Node {
         /** A reactor that has shut itself down, and a heat exchanger whose heat pipes cannot boil water yet. */
         OVERHEATED, TOO_COLD,
         /** Solar panels at night or under a roof. */
-        NO_SUN }
+        NO_SUN,
+        /** A beacon without upgrade cards. */
+        NO_CARDS }
 
     public final long id;
     public final Proto proto;

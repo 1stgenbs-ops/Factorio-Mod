@@ -169,7 +169,8 @@ final class BigLook {
             }
             case MIXER -> {
                 if (r.nextFloat() < power * 0.1F) puff(level, ParticleTypes.CLOUD, x, box.maxY, z, 0.6, 0.06);
-                hum(now, level, eye, box, "chemical_plant", 30, 0.7F);
+                // Its bubbles are by far the loudest of these sounds, so they get half the volume.
+                hum(now, level, eye, box, "chemical_plant", 30, 0.7F, 0.5F);
             }
             case STUDY -> {
                 if (r.nextFloat() < power * 0.12F) puff(level, ParticleTypes.END_ROD, x, box.maxY, z, 0.8, 0.03);
@@ -207,7 +208,11 @@ final class BigLook {
 
     /** The sound of the small machine, deeper and louder. */
     private void hum(long now, ClientLevel level, Vec3 eye, AABB box, String machine, int every, float pitch) {
-        if ((now + body.control.id) % every == 0) play(level, eye, box, Content.MACHINE_SOUNDS.get(machine).get(), 0.5F + power * 1.5F, pitch * (0.9F + 0.1F * power));
+        hum(now, level, eye, box, machine, every, pitch, 1);
+    }
+
+    private void hum(long now, ClientLevel level, Vec3 eye, AABB box, String machine, int every, float pitch, float volume) {
+        if ((now + body.control.id) % every == 0) play(level, eye, box, Content.MACHINE_SOUNDS.get(machine).get(), volume * (0.5F + power * 1.5F), pitch * (0.9F + 0.1F * power));
     }
 
     /** What a large drill throws out at its foot. */

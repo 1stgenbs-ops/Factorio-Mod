@@ -86,6 +86,23 @@ public final class Chest extends Node {
     }
 
     @Override
+    protected void follow(Node old) {
+        Chest c = (Chest) old;
+        limit = c.limit == c.item.length ? item.length : Math.min(c.limit, item.length);
+    }
+
+    /** Slots beyond the limit may hold something, too, when a player has put it there. */
+    @Override
+    protected int put(Factory f, int id, int n) {
+        int keep = limit;
+        limit = item.length;
+        int fits = Math.min(n, accepts(id));
+        insert(id, fits);
+        limit = keep;
+        return fits;
+    }
+
+    @Override
     public void save(Factory f, DataOutput out) throws IOException {
         out.writeInt(limit);
         out.writeInt(item.length);

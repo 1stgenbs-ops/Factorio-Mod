@@ -304,14 +304,21 @@ public final class FactoryLevel {
     private boolean create(MachineBlock block, BlockState s, BlockPos pos) {
         Dir dir = MachineBlock.dir(s);
         if (factory.at(pos.asLong()) != null) return false;
-        Node n = factory.place(block.proto.name(), pos.asLong(), dir, s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT));
+        came(factory.place(block.proto.name(), pos.asLong(), dir, s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT)));
+        return true;
+    }
+
+    private void came(Node n) {
         index(n);
         // Clients do not need to know the walls of big machines one by one.
         if (!(n instanceof Part)) added.computeIfAbsent(chunk(n), k -> new ArrayList<>()).add(n);
+        look(n);
+    }
+
+    private void look(Node n) {
         restyleAround(n);
         plumbing.look(n.pos);
-        level.invalidateCapabilities(pos);
-        return true;
+        level.invalidateCapabilities(BlockPos.of(n.pos));
     }
 
     /** The machine block at this place is gone. */
@@ -321,17 +328,54 @@ public final class FactoryLevel {
     }
 
     private void discard(Node n) {
-        restyleAround(n);
         BlockPos at = BlockPos.of(n.pos);
+        look(n);
         factory.remove(n, (item, count) -> pop(at, item, count));
+        went(n);
+    }
+
+    private void went(Node n) {
         Set<Node> there = byChunk.get(chunk(n));
         if (there != null) there.remove(n);
         List<Node> news = added.get(chunk(n));
         if (news != null) news.remove(n);
         if (!(n instanceof Part)) gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
         shown.remove(n.id);
-        plumbing.look(n.pos);
-        level.invalidateCapabilities(at);
+        look(n);
+    }
+
+    /** The block of this machine looks another way now, however that happened. Other mods have tools that do so. */
+    public void turned(BlockState s, BlockPos pos) {
+        Node n = factory.at(pos.asLong());
+        if (quiet || n == null) return;
+        Dir dir = MachineBlock.dir(s);
+        boolean exit = s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT);
+        if (n.dir != dir || n instanceof BeltNode b && b.isExit() != exit) swap(n, n.proto, dir, exit, (item, count) -> pop(pos, item, count));
+    }
+
+    /**
+     * Puts another kind of machine in the place of this one. It keeps the settings and whatever fits of what was inside.
+     * The rest goes to the sink.
+     */
+    public void replace(Node old, MachineBlock with, Node.ItemSink sink) {
+        BlockPos pos = BlockPos.of(old.pos);
+        BlockState was = level.getBlockState(pos), s = with.defaultBlockState().setValue(MachineBlock.FACING, was.getValue(MachineBlock.FACING));
+        boolean exit = old instanceof BeltNode b && b.isExit();
+        if (s.hasProperty(MachineBlock.EXIT)) s = s.setValue(MachineBlock.EXIT, exit);
+        swap(old, with.proto, old.dir, exit, sink);
+        quiet = true;
+        try {
+            level.setBlock(pos, s, Block.UPDATE_ALL);
+        } finally {
+            quiet = false;
+        }
+    }
+
+    private void swap(Node old, Proto p, Dir dir, boolean exit, Node.ItemSink sink) {
+        look(old);
+        Node now = factory.swap(old, p, dir, exit, sink);
+        went(old);
+        came(now);
     }
 
     /** A block next to this one is different now. */
@@ -363,7 +407,7 @@ public final class FactoryLevel {
         level.destroyBlockProgress(SwarmLevel.crack(pos), pos, none ? -1 : n.damage * 10 / n.proto.health());
     }
 
-    private void pop(BlockPos pos, int item, int count) {
+    void pop(BlockPos pos, int item, int count) {
         Content.stacks(factory.catalog, item, count, s -> Block.popResource(level, pos, s));
     }
 

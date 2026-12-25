@@ -199,6 +199,19 @@ public final class Inserter extends Machine implements Filtered {
     }
 
     @Override
+    protected void follow(Node old) {
+        filter = ((Inserter) old).filter;
+        // The hand is filled below.
+        held = ((Inserter) old).held;
+    }
+
+    @Override
+    protected int put(Factory f, int item, int n) {
+        if (item != held || count > 0) return super.put(f, item, n);
+        return count = Math.min(n, hand());
+    }
+
+    @Override
     public void save(Factory f, DataOutput out) throws IOException {
         super.save(f, out);
         out.writeInt(phase);

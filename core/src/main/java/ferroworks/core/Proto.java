@@ -141,6 +141,17 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, Kind.WALL, 0, 0, false, 0, 0, 0, "", 0);
     }
 
+    /** True when it can take the place of the other one and go on with its work: another machine of the same kind, such as a faster belt. */
+    public boolean replaces(Proto o) {
+        if (kind != o.kind || name.equals(o.name) || isControl() || o.isControl()) return false;
+        return switch (kind) {
+            case BELT, UNDERGROUND, SPLITTER, INSERTER, DRILL, POLE -> true;
+            case CRAFTER, FURNACE -> category.equals(o.category);
+            case CHEST -> supply >= o.supply;
+            default -> false;
+        };
+    }
+
     /** True for what enemies walk over. */
     public boolean isFlat() {
         return kind == Kind.BELT || kind == Kind.UNDERGROUND || kind == Kind.SPLITTER;

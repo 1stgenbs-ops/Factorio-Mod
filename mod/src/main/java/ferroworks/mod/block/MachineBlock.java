@@ -213,7 +213,9 @@ public class MachineBlock extends Block {
 
     @Override
     protected void onPlace(BlockState s, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (!old.is(this) && level instanceof ServerLevel server) FactoryLevel.get(server).placed(this, s, pos);
+        if (!(level instanceof ServerLevel server)) return;
+        if (!old.is(this)) FactoryLevel.get(server).placed(this, s, pos);
+        else FactoryLevel.get(server).turned(s, pos);
     }
 
     @Override
@@ -247,7 +249,12 @@ public class MachineBlock extends Block {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState s, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         // Holding a machine means building, not opening what is already there.
-        if (stack.getItem() instanceof MachineItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        if (stack.getItem() instanceof MachineItem item) {
+            // Another machine of the same kind takes the place of this one. Whoever sneaks builds beside it instead.
+            if (!item.machine.proto.replaces(proto)) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            if (level instanceof ServerLevel server && !Handling.replace(server, player, stack, item.machine, pos)) return ItemInteractionResult.FAIL;
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (takesFilter(proto) && !stack.isEmpty()) {
             if (level instanceof ServerLevel server) FactoryLevel.get(server).setFilter(player, pos, stack);
             return ItemInteractionResult.sidedSuccess(level.isClientSide);

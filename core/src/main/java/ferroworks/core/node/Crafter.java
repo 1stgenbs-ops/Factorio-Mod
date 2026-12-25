@@ -546,6 +546,26 @@ public final class Crafter extends Machine implements Big {
     }
 
     @Override
+    protected void follow(Node old) {
+        if (old instanceof Crafter c) use(c.recipe);
+    }
+
+    @Override
+    protected int put(Factory f, int item, int n) {
+        for (int i = 0; i < in.length; i++) {
+            if (recipe.in()[i].item() != item) continue;
+            in[i] += n;
+            return n;
+        }
+        for (int i = 0; i < out.length; i++) {
+            if (recipe.out()[i].item() != item) continue;
+            out[i] += n;
+            return n;
+        }
+        return super.put(f, item, n);
+    }
+
+    @Override
     public void save(Factory f, DataOutput o) throws IOException {
         super.save(f, o);
         o.writeUTF(recipe == null ? "" : recipe.name());

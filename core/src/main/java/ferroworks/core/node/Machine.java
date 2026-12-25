@@ -173,6 +173,14 @@ public abstract class Machine extends Node {
     }
 
     @Override
+    protected int put(Factory f, int item, int n) {
+        int cards = addCards(f, item, n);
+        if (cards > 0 || burner == null || f.catalog.fuel(item) == 0 || burner.count > 0 && burner.item != item) return cards;
+        burner.insert(item, n);
+        return n;
+    }
+
+    @Override
     public void save(Factory f, DataOutput out) throws IOException {
         out.writeLong(demand);
         if (burner != null) burner.save(f, out);

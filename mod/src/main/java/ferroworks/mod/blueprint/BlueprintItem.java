@@ -164,9 +164,8 @@ public class BlueprintItem extends Item {
         f.nets();
         for (Blueprint.Entry e : b.blocks()) {
             e.settings().applyCards(f, f.at(origin.offset(b.turnedOffset(e.offset())).asLong()), (item, n) -> {
-                int have = player.isCreative() ? n : Math.min(n, count(player, item));
+                int have = pay(player, item, n);
                 if (have < n) missing.merge(item, n - have, Integer::sum);
-                if (!player.isCreative()) take(player, new ItemStack(item, have));
                 return have;
             });
         }
@@ -202,6 +201,14 @@ public class BlueprintItem extends Item {
     /** Only plain items count. A named or filled one would lose what makes it special. */
     private static boolean plain(ItemStack s, Item item) {
         return s.is(item) && s.isComponentsPatchEmpty();
+    }
+
+    /** Takes up to this many items from a player and returns how many there were. In creative mode there is always enough. */
+    public static int pay(Player p, Item item, int n) {
+        if (p.isCreative()) return n;
+        n = Math.min(n, count(p, item));
+        take(p, new ItemStack(item, n));
+        return n;
     }
 
     private static int count(Player p, Item item) {

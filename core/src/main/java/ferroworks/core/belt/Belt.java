@@ -51,6 +51,10 @@ public final class Belt {
         return splitter != null;
     }
 
+    public boolean isPairedWith(Belt other) {
+        return splitter != null && splitter == other.splitter;
+    }
+
     public int filter() {
         return filter;
     }

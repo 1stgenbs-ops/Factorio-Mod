@@ -74,7 +74,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
      * @param cards how many upgrade cards there are of each kind
      */
     public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards) {
-        static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of());
+        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of());
         static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.optionalFieldOf("recipe", "").forGetter(Settings::recipe),
                 Codec.STRING.optionalFieldOf("filter", "").forGetter(Settings::filter),
@@ -94,7 +94,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             CARDS.encode(b, s.cards);
         }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b)));
 
-        static Settings of(Factory f, Node n) {
+        public static Settings of(Factory f, Node n) {
             if (n == null) return NONE;
             String recipe = n instanceof Crafter c && !c.isFurnace() && c.recipe() != null ? c.recipe().name() : "";
             String filter = n instanceof Filtered i && i.filter() != 0 ? f.catalog.items.name(i.filter()) : "";
@@ -108,8 +108,13 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             return s.equals(NONE) ? NONE : s;
         }
 
+        /** The same for another machine, which keeps its own size. */
+        public Settings anySize() {
+            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards);
+        }
+
         /** Sets up a machine, except for its cards. Items that have to leave it because the recipe changes go to the player. */
-        void apply(Factory f, Node n, Player player) {
+        public void apply(Factory f, Node n, Player player) {
             if (n instanceof Big b && b.body() != null && !size.equals(BlockPos.ZERO)) {
                 b.body().resize(f, new Shape.Size(size.getX(), size.getY(), size.getZ()));
             }
@@ -139,7 +144,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         }
 
         /** Puts in the cards that are missing. {@code take} gets a kind and a number, and returns how many there were. */
-        void applyCards(Factory f, Node n, ToIntBiFunction<Item, Integer> take) {
+        public void applyCards(Factory f, Node n, ToIntBiFunction<Item, Integer> take) {
             if (!(n instanceof Machine m)) return;
             cards.forEach((name, wanted) -> {
                 int item = item(f, name), more = wanted;

@@ -5,10 +5,16 @@ import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto;
 import ferroworks.core.fluid.Box;
+import ferroworks.core.save.RegionStore;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInput;
+import java.io.DataInputStream;
 import java.io.DataOutput;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.function.IntPredicate;
 
@@ -119,6 +125,37 @@ public abstract class Node {
     public void save(Factory f, DataOutput out) throws IOException {}
 
     public void load(Factory f, DataInput in, int version) throws IOException {}
+
+    /**
+     * Takes over from the machine that stood here before: the same one that looked another way, or one of the same kind.
+     * What has no place in this one goes to the sink.
+     */
+    public void takeOver(Factory f, Node old, ItemSink sink) {
+        if (old.proto == proto) {
+            // Saved and loaded again, nothing gets lost.
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try {
+                old.save(f, new DataOutputStream(bytes));
+                load(f, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())), RegionStore.VERSION);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return;
+        }
+        follow(old);
+        old.drops(f, (item, n) -> {
+            int left = n - put(f, item, n);
+            if (left > 0) sink.accept(item, left);
+        });
+    }
+
+    /** Takes over what a player has set on another machine of this kind. */
+    protected void follow(Node old) {}
+
+    /** Puts in up to this many of something that was in another machine, and returns how many fitted. */
+    protected int put(Factory f, int item, int n) {
+        return 0;
+    }
 
     protected static void saveItem(Factory f, DataOutput out, int item) throws IOException {
         out.writeUTF(f.catalog.items.name(item));

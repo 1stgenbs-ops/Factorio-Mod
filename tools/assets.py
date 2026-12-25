@@ -1655,7 +1655,12 @@ def language():
         "title": "Research", "start": "Start", "queue": "Add to queue", "cancel": "Cancel", "done": "Finished", "cost": "Needs",
         "gives": "Gives", "time": "%s s in one lab", "lab_speed": "Labs work %s%% faster", "finished": "Research finished: %s",
         "locked": "Not researched yet", "unknown": "There is no technology called %s"}.items()}
-    t["key.ferroworks.turn"] = "Turn Blueprint"
+    t |= {f"key.{ID}.{k}": v for k, v in {"turn": "Turn Blueprint or Machine", "copy": "Copy Settings of a Machine", "paste": "Paste Settings"}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "turn.same": "This works the same from every side", "turn.big": "Take a wall block out first. A finished machine cannot turn",
+        "settings.none": "Nothing to copy here", "settings.empty": "Copy the settings of another machine first",
+        "settings.copied": "Copied the settings of: %s", "settings.pasted": "Same settings now as: %s",
+        "settings.other": "These settings are for another kind of machine: %s", "settings.cards": "Same settings now, but %s upgrade cards are missing"}.items()}
     t |= {f"message.{ID}.blueprint.{k}": v for k, v in {
         "corner": "First corner set. Right-click the opposite corner", "too_big": "At most %s blocks along each side",
         "too_many": "At most %s blocks in one blueprint", "nothing": "Nothing here can be copied", "saved": "Saved %s blocks. Right-click to build, R to turn",

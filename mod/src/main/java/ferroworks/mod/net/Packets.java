@@ -22,10 +22,12 @@ import ferroworks.core.power.Battery;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.block.Handling;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.research.ResearchData;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.longs.LongList;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -36,6 +38,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import java.util.ArrayList;
@@ -49,7 +52,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("5");
+        PayloadRegistrar r = event.registrar("6");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -59,6 +62,9 @@ public final class Packets {
                 BlueprintItem.set(s, BlueprintItem.get(s).turned());
                 return;
             }
+        });
+        r.playToServer(Act.TYPE, Act.CODEC, (p, c) -> {
+            if (c.player() instanceof ServerPlayer player) Handling.act(player, p.pos, p.deed);
         });
         r.playToClient(ResearchState.TYPE, ResearchState.CODEC, (p, c) -> ClientHooks.receiver.research(p, c.player().registryAccess()));
         r.playToServer(Queue.TYPE, Queue.CODEC, (p, c) -> {
@@ -241,6 +247,18 @@ public final class Packets {
 
         @Override
         public Type<Turn> type() {
+            return TYPE;
+        }
+    }
+
+    /** The player has pressed a key while looking at a machine. */
+    public record Act(BlockPos pos, Handling.Deed deed) implements CustomPacketPayload {
+        public static final Type<Act> TYPE = new Type<>(Ferroworks.id("act"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Act> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Act::pos,
+                NeoForgeStreamCodecs.enumCodec(Handling.Deed.class), Act::deed, Act::new);
+
+        @Override
+        public Type<Act> type() {
             return TYPE;
         }
     }

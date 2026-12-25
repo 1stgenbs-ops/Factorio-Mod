@@ -2,6 +2,7 @@ package ferroworks.mod.research;
 
 import ferroworks.core.Research;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.block.Handling;
 import ferroworks.mod.net.Packets;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -45,6 +46,7 @@ public final class ResearchData extends SavedData {
         bus.addListener((ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % SYNC == 0) get(e.getServer()).sync();
         });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> Handling.forget(e.getEntity()));
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) PacketDistributor.sendToPlayer(p, Packets.ResearchState.of(get(p.server).research));
         });

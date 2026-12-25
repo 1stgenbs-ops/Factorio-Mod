@@ -1,5 +1,6 @@
 package ferroworks.core;
 
+import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Belts;
 import ferroworks.core.fluid.Boiler;
 import ferroworks.core.fluid.Cooler;
@@ -399,6 +400,43 @@ public final class Factory {
         powerDirty |= matters(n);
         relink.remove(n);
         touchAround(n);
+    }
+
+    /**
+     * Puts another machine in the place of this one, or the same one looking another way, and returns it. Settings and
+     * what was inside go along as far as they fit, and the rest goes to the sink.
+     */
+    public Node swap(Node old, Proto p, Dir dir, boolean exit, Node.ItemSink sink) {
+        prepareSave();
+        belts.lines();
+        Node now = create(nextId++, p, old.pos, dir, exit);
+        now.damage = Math.min(old.damage, p.health() - 1);
+        if (now instanceof BeltNode b) {
+            int[][] items = belts.tileItems(((BeltNode) old).belt);
+            remove(old, (item, n) -> {});
+            b.takeOver(this, (BeltNode) old, items, sink);
+        } else {
+            now.takeOver(this, old, sink);
+            remove(old, (item, n) -> {});
+        }
+        add(now);
+        return now;
+    }
+
+    /** The other end of an underground belt, or the other half of a splitter, or null. */
+    public BeltNode mate(BeltNode b) {
+        flush();
+        belts.lines();
+        if (b.isSplitter()) {
+            if (!b.belt.paired()) return null;
+            for (Dir side : new Dir[]{b.dir.left(), b.dir.right()}) {
+                if (at(Pos.step(b.pos, side)) instanceof BeltNode o && b.belt.isPairedWith(o.belt)) return o;
+            }
+            return null;
+        }
+        if (b.belt.kind == Belt.Kind.ENTRY) return b.belt.out() == null ? null : (BeltNode) at(b.belt.out().pos);
+        if (b.belt.kind == Belt.Kind.EXIT) for (Belt in : b.belt.ins()) if (in.kind == Belt.Kind.ENTRY && in.dir == b.dir) return (BeltNode) at(in.pos);
+        return null;
     }
 
     /** Takes health away and returns true when nothing is left. The caller then removes the machine. */

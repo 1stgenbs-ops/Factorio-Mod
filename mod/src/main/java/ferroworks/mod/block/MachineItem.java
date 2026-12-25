@@ -22,7 +22,7 @@ import java.util.List;
 
 /** Places one machine block. */
 public class MachineItem extends BlockItem {
-    private final MachineBlock machine;
+    final MachineBlock machine;
 
     public MachineItem(MachineBlock block, Properties properties) {
         super(block, properties);

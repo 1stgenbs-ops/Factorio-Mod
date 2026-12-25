@@ -4,10 +4,12 @@ import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Proto;
 import ferroworks.core.belt.Belt;
+import ferroworks.core.belt.Belts;
 
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.Arrays;
 
 /** A belt, one end of an underground belt, or a splitter. Items on it are handled by {@link ferroworks.core.belt.Belts}. */
 public final class BeltNode extends Node implements Filtered {
@@ -40,6 +42,26 @@ public final class BeltNode extends Node implements Filtered {
     @Override
     public void setFilter(int item) {
         if (isSplitter()) belt.setFilter(item);
+    }
+
+    /**
+     * Takes over the settings and items of the belt that was here before. {@code items} are those of
+     * {@link ferroworks.core.belt.Belts#tileItems}.
+     */
+    public void takeOver(Factory f, BeltNode old, int[][] items, ItemSink sink) {
+        if (isSplitter() && old.isSplitter()) {
+            belt.setFirst(old.belt.first());
+            belt.setFilter(old.belt.filter());
+        }
+        int[][] kept = new int[2][];
+        for (int l = 0; l < 2; l++) {
+            int n = 0;
+            // Those on the way below the ground come out.
+            while (n < items[l].length && items[l][n + 1] < Belts.TILE) n += 2;
+            kept[l] = Arrays.copyOf(items[l], n);
+            for (int i = n; i < items[l].length; i += 2) sink.accept(items[l][i], 1);
+        }
+        f.belts.setTileItems(belt, kept);
     }
 
     @Override

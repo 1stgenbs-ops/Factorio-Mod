@@ -18,7 +18,11 @@ final class TestCatalog {
         c.add(Proto.inserter("inserter", (int) (0.042 * Inserter.CYCLE), 1, 13_200, 400, false));
         c.add(Proto.inserter("burner_inserter", (int) (0.039 * Inserter.CYCLE), 1, 94_200, 0, true));
         c.add(Proto.chest("chest", 32));
+        c.add(Proto.chest("steel_chest", 48));
+        c.add(Proto.underground("fast_underground", 48, 6));
         c.add(Proto.furnace("stone_furnace", 1000, 90_000, true, 2000));
+        c.add(Proto.furnace("steel_furnace", 2000, 90_000, true, 4000));
+        c.add(Proto.furnace("electric_furnace", 2000, 180_000, false, 1000));
         c.add(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4000));
         c.add(Proto.control("hall", "crafting"));
         c.add(Proto.frame("frame"));

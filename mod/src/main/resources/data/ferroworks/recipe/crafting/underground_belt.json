@@ -5,11 +5,11 @@
   "ingredients": [
     {
       "tag": "c:plates/iron",
-      "count": 10
+      "count": 5
     },
     {
       "item": "ferroworks:transport_belt",
-      "count": 5
+      "count": 3
     }
   ],
   "results": [

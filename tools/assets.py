@@ -1784,7 +1784,7 @@ TAGS = {"iron_plate": "plates/iron", "copper_plate": "plates/copper", "tin_plate
         "raw_tin": "raw_materials/tin", "plastic": "plates/plastic", "sulfur": "dusts/sulfur", "raw_uranium": "raw_materials/uranium"}
 VANILLA_TAGS = {"minecraft:raw_iron": "raw_materials/iron", "minecraft:raw_copper": "raw_materials/copper",
                 "minecraft:iron_ingot": "ingots/iron", "minecraft:copper_ingot": "ingots/copper",
-                "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
+                "minecraft:blue_dye": "dyes/blue", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
 
 
 def ingredient(item, count=None):
@@ -1814,7 +1814,22 @@ def machine_recipe(file, category, seconds, ingredients, result, count=1):
           | ({"part": True} if result in PARTS or category in ("smelting", "alloying") else {}))
 
 
+# What players can make at a crafting table: how many come out, and what goes in. Assemblers ask for the same.
+BY_HAND = {}
+# The seconds that an assembler takes for them.
+SECONDS = {"iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
+           "burner_inserter": 0.5, "inserter": 0.5, "long_inserter": 0.5, "wooden_chest": 0.5, "iron_chest": 0.5, "stone_furnace": 0.5, "burner_drill": 2, "electric_drill": 2,
+           "alloy_kiln": 2, "assembler": 0.5, "lab": 2, "red_science": 5, "alloy_frame": 1, "blueprint": 1, "assembly_hall": 5, "boiler": 0.5, "steam_engine": 0.5,
+           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS}
+
+
+def by_hand(result, count, parts):
+    less = math.gcd(count, *parts.values())
+    BY_HAND[result] = (count // less, {item: n // less for item, n in parts.items()})
+
+
 def table_recipe(result, count, rows, **keys):
+    by_hand(result, count, {item: "".join(rows).count(k) for k, item in keys.items()})
     write(DATA / ID / f"recipe/table/{result}.json", {
         "type": f"{ID}:researched" if result in LOCKED else "minecraft:crafting_shaped", "category": "misc", "pattern": rows,
         "key": {k: ingredient(v) for k, v in keys.items()}, "result": {"id": name(result), "count": count}})
@@ -1827,34 +1842,14 @@ def recipes():
     machine_recipe("steel_plate", "smelting", 16, {"iron_plate": 5}, "steel_plate")
     machine_recipe("bronze_plate", "alloying", 6.4, {"copper_plate": 3, "tin_plate": 1}, "bronze_plate", 4)
     made = [  # output, count, seconds, ingredients
-        ("iron_gear", 1, 0.5, {"iron_plate": 2}), ("iron_stick", 2, 0.5, {"iron_plate": 1}), ("copper_cable", 2, 0.5, {"copper_plate": 1}),
-        ("circuit", 1, 0.5, {"iron_plate": 1, "copper_cable": 3}), ("pipe", 1, 0.5, {"iron_plate": 1}),
-        ("transport_belt", 2, 0.5, {"iron_plate": 1, "iron_gear": 1}), ("fast_transport_belt", 1, 0.5, {"iron_gear": 5, "transport_belt": 1}),
-        ("underground_belt", 2, 1, {"iron_plate": 10, "transport_belt": 5}), ("fast_underground_belt", 2, 2, {"iron_gear": 40, "underground_belt": 2}),
-        ("splitter", 2, 1, {"circuit": 5, "iron_plate": 5, "transport_belt": 4}),
-        ("fast_splitter", 2, 2, {"splitter": 2, "iron_gear": 10, "circuit": 10}),
-        ("burner_inserter", 1, 0.5, {"iron_plate": 1, "iron_gear": 1}), ("inserter", 1, 0.5, {"circuit": 1, "iron_gear": 1, "iron_plate": 1}),
-        ("long_inserter", 1, 0.5, {"iron_gear": 1, "iron_plate": 1, "inserter": 1}),
-        ("fast_inserter", 1, 0.5, {"circuit": 2, "iron_plate": 2, "inserter": 1}), ("iron_chest", 1, 0.5, {"iron_plate": 8}),
-        ("burner_drill", 1, 2, {"iron_gear": 3, "iron_plate": 3, "stone_furnace": 1}),
-        ("electric_drill", 1, 2, {"circuit": 3, "iron_gear": 5, "iron_plate": 10}),
-        ("steel_furnace", 1, 3, {"steel_plate": 6, "stone_brick": 10}), ("alloy_kiln", 1, 2, {"stone_furnace": 1, "stone_brick": 5, "iron_gear": 3}),
-        ("assembler", 1, 0.5, {"circuit": 3, "iron_gear": 5, "iron_plate": 9}),
-        ("assembler_2", 1, 0.5, {"assembler": 1, "circuit": 3, "iron_gear": 5, "steel_plate": 2}),
-        ("lab", 1, 2, {"circuit": 10, "iron_gear": 10, "transport_belt": 4}),
-        ("red_science", 1, 5, {"copper_plate": 1, "iron_gear": 1}), ("green_science", 1, 6, {"inserter": 1, "transport_belt": 1}),
-        ("alloy_frame", 1, 1, {"bronze_plate": 6, "iron_stick": 4}),
-        ("input_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}),
-        ("output_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}),
-        ("assembly_hall", 1, 5, {"blueprint": 1, "circuit": 10, "iron_gear": 10, "bronze_plate": 10}),
-        ("boiler", 1, 0.5, {"stone_furnace": 1, "pipe": 4, "bronze_plate": 2}),
-        ("steam_engine", 1, 0.5, {"iron_gear": 8, "pipe": 5, "bronze_plate": 10}),
-        ("offshore_pump", 1, 0.5, {"iron_gear": 1, "pipe": 3, "bronze_plate": 2}),
+        ("fast_transport_belt", 1, 0.5, {"iron_gear": 5, "transport_belt": 1}), ("fast_underground_belt", 2, 2, {"iron_gear": 40, "underground_belt": 2}),
+        ("fast_splitter", 2, 2, {"splitter": 2, "iron_gear": 10, "circuit": 10}), ("fast_inserter", 1, 0.5, {"circuit": 2, "iron_plate": 2, "inserter": 1}),
+        ("steel_furnace", 1, 3, {"steel_plate": 6, "stone_brick": 10}), ("assembler_2", 1, 0.5, {"assembler": 1, "circuit": 3, "iron_gear": 5, "steel_plate": 2}),
+        ("green_science", 1, 6, {"inserter": 1, "transport_belt": 1}),
+        ("input_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}), ("output_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}),
         ("power_coupler", 1, 1, {"circuit": 5, "copper_cable": 10, "iron_plate": 10}),
         ("medium_pole", 1, 0.5, {"iron_stick": 4, "steel_plate": 2, "copper_plate": 2}),
-        ("magazine", 1, 1, {"iron_plate": 4}), ("piercing_magazine", 2, 6, {"magazine": 2, "steel_plate": 1, "copper_plate": 2}),
-        ("gun_turret", 1, 8, {"iron_gear": 10, "copper_plate": 10, "iron_plate": 20}), ("wall", 1, 0.5, {"stone_brick": 5}),
-        ("repair_kit", 1, 0.5, {"circuit": 2, "iron_gear": 1}),
+        ("piercing_magazine", 2, 6, {"magazine": 2, "steel_plate": 1, "copper_plate": 2}),
         ("engine_unit", 1, 10, {"steel_plate": 1, "iron_gear": 1, "pipe": 2}),
         ("underground_pipe", 2, 0.5, {"pipe": 10, "iron_plate": 5}), ("storage_tank", 1, 3, {"iron_plate": 20, "steel_plate": 5}),
         ("pumpjack", 1, 5, {"steel_plate": 5, "iron_gear": 10, "circuit": 5, "pipe": 10}),
@@ -1976,13 +1971,21 @@ def recipes():
     table_recipe("red_science", 1, ["G", "P"], G=g, P="copper_plate")
     table_recipe("small_pole", 2, ["WSW", " S ", " S "], W=w, S="minecraft:stick")
     for out, n, one in (("iron_stick", 2, p), ("copper_cable", 2, "copper_plate")):
+        by_hand(out, n, {one: 1})
         write(DATA / ID / f"recipe/table/{out}.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
               "ingredients": [ingredient(one)], "result": {"id": name(out), "count": n}})
+    by_hand("blueprint", 1, {"minecraft:paper": 2, "minecraft:blue_dye": 1})
     write(DATA / ID / "recipe/table/blueprint.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
           "ingredients": [{"item": "minecraft:paper"}, {"item": "minecraft:paper"}, {"tag": "c:dyes/blue"}], "result": {"id": name("blueprint"), "count": 1}})
     # Tin smelts in vanilla furnaces too, so the first bronze needs no special start.
     write(DATA / ID / "recipe/table/tin_plate.json", {"type": "minecraft:smelting", "category": "misc", "cookingtime": 200,
           "experience": 0.5, "ingredient": ingredient("raw_tin"), "result": {"id": name("tin_plate")}})
+
+
+def assembler_recipes():
+    """What assemblers make of the things that players can make by hand, once all of those are known."""
+    for out, (count, parts) in BY_HAND.items():
+        machine_recipe(out, "crafting", SECONDS[out], parts, out, count)
 
 
 def technologies():
@@ -2149,4 +2152,5 @@ if __name__ == "__main__":
     small_machines.write_all(sys.modules[__name__])
     enemies_look.write_all(sys.modules[__name__])
     combat.write_all(sys.modules[__name__])
+    assembler_recipes()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

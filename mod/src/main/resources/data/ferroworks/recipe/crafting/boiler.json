@@ -4,16 +4,16 @@
   "seconds": 0.5,
   "ingredients": [
     {
-      "item": "ferroworks:stone_furnace",
-      "count": 1
+      "tag": "c:plates/bronze",
+      "count": 2
     },
     {
       "item": "ferroworks:pipe",
-      "count": 4
+      "count": 3
     },
     {
-      "tag": "c:plates/bronze",
-      "count": 2
+      "item": "ferroworks:stone_furnace",
+      "count": 1
     }
   ],
   "results": [

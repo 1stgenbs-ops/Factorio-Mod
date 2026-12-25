@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "minecraft:cobblestone",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:stone_furnace",
+      "count": 1
+    }
+  ]
+}

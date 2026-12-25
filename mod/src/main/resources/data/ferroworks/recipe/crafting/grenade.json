@@ -5,11 +5,11 @@
   "ingredients": [
     {
       "tag": "c:plates/iron",
-      "count": 5
+      "count": 3
     },
     {
       "item": "minecraft:coal",
-      "count": 10
+      "count": 4
     }
   ],
   "results": [

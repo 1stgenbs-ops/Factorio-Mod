@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:wires/copper",
+      "count": 2
+    },
+    {
+      "item": "minecraft:stick",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:small_pole",
+      "count": 2
+    }
+  ]
+}

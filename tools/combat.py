@@ -24,15 +24,15 @@ ITEMS = {
     "rocket": "Rocket", "explosive_rocket": "Explosive Rocket", "flame_fuel": "Flamethrower Fuel", "grenade": "Grenade", "cluster_grenade": "Cluster Grenade",
     "poison_capsule": "Poison Capsule", "slowdown_capsule": "Slowdown Capsule", "explosives": "Explosives",
 }
+# Seconds in an assembler for what players can also make by hand.
+SECONDS = {"pistol": 5, "submachine_gun": 10, "shotgun": 10, "shotgun_shells": 3, "grenade": 8}
 # Recipes of assemblers: output, count, seconds, ingredients
 MADE = [
-    ("pistol", 1, 5, {"copper_plate": 5, "iron_plate": 5}), ("submachine_gun", 1, 10, {"iron_gear": 10, "copper_plate": 5, "iron_plate": 10}),
-    ("shotgun", 1, 10, {"iron_plate": 15, "iron_gear": 5, "copper_plate": 10, "minecraft:stripped_oak_log": 5}),
     ("combat_shotgun", 1, 10, {"steel_plate": 15, "iron_gear": 5, "copper_plate": 10, "minecraft:stripped_oak_log": 10}),
     ("rocket_launcher", 1, 10, {"iron_plate": 5, "iron_gear": 5, "circuit": 5}), ("flamethrower", 1, 10, {"steel_plate": 5, "iron_gear": 10}),
-    ("uranium_magazine", 1, 10, {"piercing_magazine": 1, "uranium_238": 1}), ("shotgun_shells", 1, 3, {"copper_plate": 2, "iron_plate": 2}),
+    ("uranium_magazine", 1, 10, {"piercing_magazine": 1, "uranium_238": 1}),
     ("piercing_shells", 1, 8, {"shotgun_shells": 2, "copper_plate": 5, "steel_plate": 2}), ("rocket", 1, 4, {"iron_plate": 2, "explosives": 1}),
-    ("explosive_rocket", 1, 8, {"rocket": 1, "explosives": 2}), ("grenade", 1, 8, {"iron_plate": 5, "minecraft:coal": 10}),
+    ("explosive_rocket", 1, 8, {"rocket": 1, "explosives": 2}),
     ("cluster_grenade", 1, 8, {"grenade": 7, "explosives": 5, "steel_plate": 5}),
     ("poison_capsule", 1, 8, {"steel_plate": 3, "circuit": 3, "minecraft:coal": 10}),
     ("slowdown_capsule", 1, 8, {"steel_plate": 2, "circuit": 2, "minecraft:coal": 5}),

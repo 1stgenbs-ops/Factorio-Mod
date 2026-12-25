@@ -4,16 +4,16 @@
   "seconds": 2,
   "ingredients": [
     {
-      "item": "ferroworks:circuit",
-      "count": 3
+      "tag": "c:plates/iron",
+      "count": 4
     },
     {
       "tag": "c:gears/iron",
-      "count": 5
+      "count": 3
     },
     {
-      "tag": "c:plates/iron",
-      "count": 10
+      "item": "ferroworks:circuit",
+      "count": 2
     }
   ],
   "results": [

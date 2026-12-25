@@ -4,11 +4,11 @@
   "seconds": 0.5,
   "ingredients": [
     {
-      "tag": "c:gears/iron",
+      "tag": "c:plates/iron",
       "count": 1
     },
     {
-      "tag": "c:plates/iron",
+      "tag": "c:gears/iron",
       "count": 1
     },
     {

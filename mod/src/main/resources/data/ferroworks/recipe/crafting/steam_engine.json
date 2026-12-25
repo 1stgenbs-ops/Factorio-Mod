@@ -4,16 +4,16 @@
   "seconds": 0.5,
   "ingredients": [
     {
+      "tag": "c:plates/bronze",
+      "count": 4
+    },
+    {
       "tag": "c:gears/iron",
-      "count": 8
+      "count": 4
     },
     {
       "item": "ferroworks:pipe",
-      "count": 5
-    },
-    {
-      "tag": "c:plates/bronze",
-      "count": 10
+      "count": 1
     }
   ],
   "results": [

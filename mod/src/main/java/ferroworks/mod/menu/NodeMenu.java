@@ -42,6 +42,9 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.Comparator;
@@ -134,6 +137,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     public final List<RecipeHolder<MachineRecipe>> recipes;
     /** Height of the part above the player's inventory. */
     public final int top;
+    private final Level level;
     private final Container container;
     private final Factory factory;
     private final Node node;
@@ -176,11 +180,12 @@ public final class NodeMenu extends AbstractContainerMenu {
         this.factory = factory;
         this.node = node;
         this.pos = pos;
+        level = inv.player.level();
         layout = Layout.of(proto);
         gauges = Gauges.of(proto);
         container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node);
         data = node == null ? new SimpleContainerData(FLUIDS + 2 * gauges.size()) : new NodeData();
-        recipes = inv.player.level().getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
+        recipes = level.getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable() && hasRoom(proto, h.value()))
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
 
@@ -553,7 +558,8 @@ public final class NodeMenu extends AbstractContainerMenu {
                 MachineRecipe r = recipe();
                 return r != null && slot < r.ingredients().size() && r.ingredients().get(slot).test(s);
             }
-            return recipes.stream().anyMatch(h -> h.value().ingredients().get(0).test(s));
+            return recipes.stream().anyMatch(h -> h.value().ingredients().get(0).test(s)) || proto.category().equals(MachineRecipe.SMELTING)
+                    && level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(s), level).isPresent();
         }
     }
 }

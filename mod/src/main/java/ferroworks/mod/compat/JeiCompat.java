@@ -12,6 +12,7 @@ import ferroworks.mod.research.ResearchedRecipe;
 import ferroworks.mod.research.Technology;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -85,6 +86,8 @@ public final class JeiCompat implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration r) {
         TYPES.forEach((name, type) -> machines(name).forEach(m -> r.addRecipeCatalyst(m, type)));
+        // Our furnaces also take whatever ordinary ones do.
+        machines(MachineRecipe.SMELTING).forEach(m -> r.addRecipeCatalyst(m, RecipeTypes.SMELTING));
     }
 
     @Override

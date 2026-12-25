@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "minecraft:stripped_oak_log",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:wooden_chest",
+      "count": 1
+    }
+  ]
+}

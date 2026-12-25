@@ -4,16 +4,16 @@
   "seconds": 8,
   "ingredients": [
     {
+      "tag": "c:plates/iron",
+      "count": 3
+    },
+    {
       "tag": "c:gears/iron",
-      "count": 10
+      "count": 4
     },
     {
       "tag": "c:plates/copper",
-      "count": 10
-    },
-    {
-      "tag": "c:plates/iron",
-      "count": 20
+      "count": 2
     }
   ],
   "results": [

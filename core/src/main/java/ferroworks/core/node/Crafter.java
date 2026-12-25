@@ -350,14 +350,20 @@ public final class Crafter extends Machine implements Big {
     }
 
     private Recipe smelting(int item) {
-        for (Recipe r : f.catalog.inCategory(proto.category())) if (r.in()[0].item() == item && f.unlocked(r)) return r;
+        for (Recipe r : f.catalog.startingWith(proto.category(), item)) if (f.unlocked(r)) return r;
         return null;
     }
 
     @Override
     public int accepts(int item) {
+        if (burnsFirst(item)) return burner.accepts(f, item);
         int n = acceptsIngredient(f.catalog.main(item));
         return n == 0 && burner != null ? burner.accepts(f, item) : n;
+    }
+
+    /** Logs can be fuel or become charcoal. A cold furnace burns them, because it could do neither otherwise. */
+    private boolean burnsFirst(int item) {
+        return burner != null && burner.count == 0 && burner.accepts(f, item) > 0;
     }
 
     private int acceptsIngredient(int item) {
@@ -387,7 +393,7 @@ public final class Crafter extends Machine implements Big {
     public void insert(int item, int n) {
         int fuel = item;
         item = f.catalog.main(item);
-        if (acceptsIngredient(item) == 0) {
+        if (burnsFirst(fuel) || acceptsIngredient(item) == 0) {
             burner.insert(fuel, n);
         } else {
             if (isFurnace() && (recipe == null || recipe.in()[0].item() != item)) use(smelting(item));

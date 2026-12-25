@@ -28,6 +28,8 @@ public final class Catalog {
     private final Map<Integer, Integer> ammo = new HashMap<>();
     private final Map<Integer, Long> fuels = new HashMap<>();
     private final Map<String, List<Recipe>> byCategory = new HashMap<>();
+    /** For furnaces: recipes by their category and first ingredient. */
+    private final Map<String, Map<Integer, List<Recipe>>> byFirst = new HashMap<>();
 
     public Proto add(Proto p) {
         protos.put(p.name(), p);
@@ -37,18 +39,25 @@ public final class Catalog {
     public void add(Recipe r) {
         recipes.put(r.name(), r);
         byCategory.computeIfAbsent(r.category(), k -> new ArrayList<>()).add(r);
+        if (r.in().length > 0) byFirst.computeIfAbsent(r.category(), k -> new HashMap<>()).computeIfAbsent(r.in()[0].item(), k -> new ArrayList<>()).add(r);
     }
 
     /** Drops recipes and fuels so that a datapack reload can add them again. Item ids stay valid. */
     public void clearData() {
         recipes.clear();
         byCategory.clear();
+        byFirst.clear();
         fuels.clear();
         stands.clear();
     }
 
     public List<Recipe> inCategory(String category) {
         return byCategory.getOrDefault(category, List.of());
+    }
+
+    /** Recipes whose first ingredient is this item. */
+    public List<Recipe> startingWith(String category, int item) {
+        return byFirst.getOrDefault(category, Map.of()).getOrDefault(item, List.of());
     }
 
     /** Lets machines treat an item as another one, such as the tin plate of another mod as ours. */

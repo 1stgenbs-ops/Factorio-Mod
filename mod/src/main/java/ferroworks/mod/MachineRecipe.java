@@ -135,11 +135,34 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
         recipes.getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().usable()).sorted(Comparator.comparing(RecipeHolder::id))
                 .forEach(h -> c.add(h.value().toCore(c, h.id().toString())));
+        smelting(c, recipes);
         for (Item item : BuiltInRegistries.ITEM) {
             int ticks = new ItemStack(item).getBurnTime(null);
             // Buckets would have to give the empty bucket back.
             if (ticks > 0 && !item.hasCraftingRemainingItem()) c.fuel(Content.id(c, item), ticks * JOULES_PER_BURN_TICK);
         }
+    }
+
+    /** The category of furnaces, and how long they take for what an ordinary furnace does in one tick. As fast as a plate. */
+    public static final String SMELTING = "smelting";
+    private static final int MS_PER_COOKING_TICK = 16;
+
+    /**
+     * Whatever an ordinary furnace smelts, ours smelt too, such as sand, food and the ores of other mods. Our own recipes
+     * come first where both know an item. Each item gets a recipe of its own, so that it does not turn into another one.
+     */
+    private static void smelting(Catalog c, RecipeManager recipes) {
+        recipes.getAllRecipesFor(RecipeType.SMELTING).stream().sorted(Comparator.comparing(RecipeHolder::id)).forEach(h -> {
+            ItemStack made = h.value().getResultItem(net.minecraft.core.RegistryAccess.EMPTY);
+            if (made.isEmpty() || !made.isComponentsPatchEmpty()) return;
+            for (ItemStack s : h.value().getIngredients().get(0).getItems()) {
+                int item = Content.id(c, s.getItem());
+                if (!s.isComponentsPatchEmpty() || !c.startingWith(SMELTING, c.main(item)).isEmpty()) continue;
+                c.add(new Recipe(h.id() + "/" + BuiltInRegistries.ITEM.getKey(s.getItem()).toString().replace(':', '/'), SMELTING,
+                        Math.max(1, h.value().getCookingTime() * MS_PER_COOKING_TICK),
+                        new Stack[]{new Stack(c.main(item), 1)}, new Stack[]{new Stack(Content.id(c, made.getItem()), made.getCount())}));
+            }
+        });
     }
 
     private Recipe toCore(Catalog c, String name) {

@@ -422,7 +422,7 @@
   "message.ferroworks.help.slowdown_capsule": "Makes everything within 7 blocks much slower for 30 seconds",
   "message.ferroworks.help.assembler_3": "Takes one fluid at the back, for recipes that need it. Has room for four upgrade cards",
   "message.ferroworks.help.beacon": "Shares its cards with all machines up to 3 blocks away, at one and a half times their strength. Several beacons add up, but each one adds less",
-  "message.ferroworks.help.train_rail": "Goes into rails and purple science packs",
+  "message.ferroworks.help.train_rail": "An older rail piece. Craft it into a rail",
   "message.ferroworks.beacon.shares": "Serves %s machines",
   "message.ferroworks.beacon.shares.one": "Serves one machine",
   "message.ferroworks.beacon.felt": "Beacons in reach",

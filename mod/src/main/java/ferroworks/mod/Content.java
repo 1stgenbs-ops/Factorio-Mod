@@ -369,7 +369,10 @@ public final class Content {
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
                 "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "rocket_fuel", "rocket_control_unit", "satellite", "train_rail", "uranium_235", "uranium_238")) {
             Item.Properties many = new Item.Properties().stacksTo(99);
-            TAB.add(name.equals("train_rail") ? ITEMS.register(name, () -> new HintItem(many, name)) : ITEMS.registerSimpleItem(name, many));
+            // The old train rail item stays registered, so that stacks in old saves still load, but it is no longer in the creative tab:
+            // the placeable rail is the only rail item, and old train rails can be crafted into rails.
+            if (name.equals("train_rail")) ITEMS.register(name, () -> new HintItem(many, name));
+            else TAB.add(ITEMS.registerSimpleItem(name, many));
         }
         TAB.addAll(List.of(RAW_URANIUM, FUEL_CELL, USED_CELL));
         TAB.add(ITEMS.registerSimpleItem("barrel", new Item.Properties().stacksTo(16)));

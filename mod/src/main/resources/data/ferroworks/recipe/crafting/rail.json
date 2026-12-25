@@ -5,10 +5,14 @@
   "ingredients": [
     {
       "item": "minecraft:cobblestone",
-      "count": 6
+      "count": 1
     },
     {
-      "item": "ferroworks:train_rail",
+      "tag": "c:plates/steel",
+      "count": 1
+    },
+    {
+      "tag": "c:rods/iron",
       "count": 1
     }
   ],

@@ -1,5 +1,5 @@
 {
-  "icon": "ferroworks:train_rail",
+  "icon": "ferroworks:rail",
   "requires": [
     "ferroworks:logistics_2",
     "ferroworks:engines"
@@ -11,6 +11,6 @@
   "units": 75,
   "seconds": 30,
   "unlocks": [
-    "ferroworks:train_rail"
+    "ferroworks:rail"
   ]
 }

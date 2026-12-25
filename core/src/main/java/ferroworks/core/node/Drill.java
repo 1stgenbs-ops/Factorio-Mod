@@ -23,6 +23,8 @@ public final class Drill extends Machine {
     private long progress;
     /** Mined item that waits for room, or 0. */
     private int held;
+    /** How many more of it cards have added. */
+    private int more;
     private Node target;
     private Belt belt;
     /** When to try again to hand the item over to something outside of the factory. */
@@ -101,7 +103,7 @@ public final class Drill extends Machine {
             rest(Status.NO_RESOURCES);
             return;
         }
-        progress += (long) work(f) * proto.speed() * 50;
+        progress += (long) work(f) * proto.speed() * cardSpeed() / 20;
         while (progress >= NEEDED) {
             progress -= NEEDED;
             if (next >= cells.length) next = 0;
@@ -109,6 +111,7 @@ public final class Drill extends Machine {
             held = f.deposits.mine(cell);
             if (held == 0 || f.deposits.amount(cell) == 0) survey(f);
             else next++;
+            more = held == 0 ? 0 : extra();
             if (held != 0 && !deliver(f)) {
                 progress = 0;
                 return;
@@ -117,7 +120,19 @@ public final class Drill extends Machine {
         }
     }
 
+    /** Hands over what it holds. Returns true when nothing is left. */
     private boolean deliver(Factory f) {
+        while (handOver(f)) {
+            if (more == 0) {
+                held = 0;
+                return true;
+            }
+            more--;
+        }
+        return false;
+    }
+
+    private boolean handOver(Factory f) {
         if (belt != null) {
             if (!f.belts.put(belt, Belts.nearLane(belt, dir), held)) return false;
         } else if (f.time() >= retry && target != null && target.accepts(held) > 0) {
@@ -126,14 +141,13 @@ public final class Drill extends Machine {
             if (f.time() >= retry && target != null && target.silent()) retry = f.time() + LOOK;
             return false;
         }
-        held = 0;
         return true;
     }
 
     @Override
     public void drops(Factory f, ItemSink sink) {
         super.drops(f, sink);
-        if (held != 0) sink.accept(held, 1);
+        if (held != 0) sink.accept(held, 1 + more);
     }
 
     @Override
@@ -142,6 +156,7 @@ public final class Drill extends Machine {
         out.writeInt(next);
         out.writeLong(progress);
         saveItem(f, out, held);
+        out.writeInt(more);
     }
 
     @Override
@@ -150,5 +165,6 @@ public final class Drill extends Machine {
         next = in.readInt();
         progress = in.readLong();
         held = loadItem(f, in);
+        if (version >= 5) more = in.readInt();
     }
 }

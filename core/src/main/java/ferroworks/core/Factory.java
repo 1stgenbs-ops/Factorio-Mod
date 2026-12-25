@@ -8,7 +8,11 @@ import ferroworks.core.fluid.Fluids;
 import ferroworks.core.fluid.Pump;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Segment;
+import ferroworks.core.fluid.Turbine;
+import ferroworks.core.fluid.Vat;
 import ferroworks.core.node.BeltNode;
+import ferroworks.core.node.Big;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
@@ -17,6 +21,7 @@ import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
 import ferroworks.core.node.Turret;
@@ -55,6 +60,9 @@ public final class Factory {
 
         /** The machine takes or gives other fluids now, so pipes next to it may look different. */
         default void portsChanged(Node n) {}
+
+        /** A big machine was completed, changed or broken. */
+        default void reshaped(Body b) {}
     }
 
     public Watcher watcher = i -> {};
@@ -89,6 +97,11 @@ public final class Factory {
     public interface Outside {
         /** Something that takes and gives items on this side of a block, or null when there can never be anything. */
         Node at(long pos, Dir side);
+
+        /** False when a block that is not part of the factory stands here. */
+        default boolean free(long pos) {
+            return true;
+        }
     }
 
     public Outside outside = (pos, side) -> null;
@@ -106,10 +119,13 @@ public final class Factory {
     private final List<Inserter> inserters = new ArrayList<>();
     /** Everything with fluid in it. */
     private final List<Node> fluidNodes = new ArrayList<>();
-    private final List<FluidNode> fluidTickers = new ArrayList<>();
+    private final List<Node> fluidTickers = new ArrayList<>();
     private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
     private final List<Coupler> couplers = new ArrayList<>();
+    private final List<Body> bodies = new ArrayList<>();
+    /** Big machines that have to look at their blocks again. */
+    private final Set<Body> loose = new LinkedHashSet<>();
     private List<PowerNet> nets = List.of();
     private List<Segment> segments = List.of();
     private final Set<Node> relink = new LinkedHashSet<>();
@@ -231,6 +247,9 @@ public final class Factory {
             case ENGINE -> new Engine(this, id, p, pos, dir);
             case COUPLER -> new Coupler(id, p, pos, dir, exit);
             case PORT -> new Port(id, p, pos, dir);
+            case CASING, GLASS, INNER -> new Part(id, p, pos, dir);
+            case TURBINE -> new Turbine(this, id, p, pos, dir);
+            case VAT -> new Vat(this, id, p, pos, dir);
         };
     }
 
@@ -243,7 +262,7 @@ public final class Factory {
             case Inserter i -> inserters.add(i);
             case Crafter c -> {
                 crafters.add(c);
-                if (c.proto.isControl()) controls.add(c);
+                if (c.proto.isHall()) controls.add(c);
                 hallsDirty |= !controls.isEmpty();
             }
             case Frame fr -> hallsDirty |= !controls.isEmpty();
@@ -254,14 +273,39 @@ public final class Factory {
             case Pole p -> poles.add(p);
             case Coupler c -> couplers.add(c);
             case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack -> fluidTickers.add(f);
+            case Vat v -> fluidTickers.add(v);
             default -> {}
         }
+        if (n instanceof Big b && b.body() != null) {
+            bodies.add(b.body());
+            loose.add(b.body());
+        }
+        loosenBodies(n.pos);
         if (n.boxes().length > 0) {
             fluidNodes.add(n);
             loosenFluids();
         }
-        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port);
+        powerDirty |= matters(n);
         touchAround(n);
+    }
+
+    /** True for what changes the electric networks when it comes or goes. */
+    private static boolean matters(Node n) {
+        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port || n instanceof Part);
+    }
+
+    private void loosenBodies(long pos) {
+        for (Body b : bodies) if (b.covers(pos)) loose.add(b);
+    }
+
+    /** Lets a big machine look at its blocks again, for changes that the factory cannot see. */
+    public void recheck(Body b) {
+        loose.add(b);
+    }
+
+    /** The control blocks of all big machines. */
+    public List<Body> bodies() {
+        return Collections.unmodifiableList(bodies);
     }
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
@@ -269,6 +313,7 @@ public final class Factory {
         for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
+        bodies.sort(Comparator.comparingLong(b -> b.control.id));
     }
 
     /** Removes a node and hands everything inside it to the sink. The block itself is not included. */
@@ -298,13 +343,25 @@ public final class Factory {
             case Pole p -> poles.remove(p);
             case Coupler c -> couplers.remove(c);
             case FluidNode f -> fluidTickers.remove(f);
+            case Vat v -> fluidTickers.remove(v);
             default -> {}
         }
+        if (n instanceof Big b && b.body() != null) {
+            Body gone = b.body();
+            bodies.remove(gone);
+            loose.remove(gone);
+            if (gone.complete()) {
+                gone.end(this);
+                watcher.reshaped(gone);
+            }
+            for (Body o : bodies) if (!o.complete() && o.touches(gone)) loose.add(o);
+        }
+        loosenBodies(n.pos);
         if (n.boxes().length > 0) {
             loosenFluids();
             fluidNodes.remove(n);
         }
-        powerDirty |= !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port);
+        powerDirty |= matters(n);
         relink.remove(n);
         touchAround(n);
     }
@@ -339,6 +396,15 @@ public final class Factory {
             List<Crafter> changed = Halls.update(this, controls);
             changed.forEach(this::touchAround);
             powerDirty |= !changed.isEmpty();
+        }
+        if (!loose.isEmpty()) {
+            List<Body> todo = List.copyOf(loose);
+            loose.clear();
+            for (Body b : Body.update(this, todo, bodies)) {
+                powerDirty = true;
+                for (Port p : b.ports()) touchAround(p);
+                watcher.reshaped(b);
+            }
         }
         if (!relink.isEmpty()) {
             for (Node n : relink) n.link(this);

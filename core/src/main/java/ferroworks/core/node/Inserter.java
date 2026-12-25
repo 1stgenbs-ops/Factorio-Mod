@@ -11,7 +11,7 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 
-/** Moves one item at a time from the block behind it to the block in front of it. */
+/** Moves items from the block behind it to the block in front of it: one at a time, or a handful of the same kind. */
 public final class Inserter extends Machine implements Filtered {
     /** One full swing there and back. */
     public static final int CYCLE = 1 << 20;
@@ -20,6 +20,8 @@ public final class Inserter extends Machine implements Filtered {
     /** 0 above the source, {@link #HALF} above the target. */
     private int phase;
     private int held;
+    /** How many of it. */
+    private int count;
     /** Only this item is moved, unless it is 0. */
     private int filter;
     /** Set while nothing the inserter touches can have changed. */
@@ -43,6 +45,7 @@ public final class Inserter extends Machine implements Filtered {
     /** On a client: takes over what the server says. */
     public void show(int held, int phase) {
         this.held = held;
+        count = held == 0 ? 0 : 1;
         this.phase = phase;
     }
 
@@ -54,6 +57,15 @@ public final class Inserter extends Machine implements Filtered {
 
     public int held() {
         return held;
+    }
+
+    public int count() {
+        return count;
+    }
+
+    /** How many items it can carry. */
+    public int hand() {
+        return Math.max(1, proto.supply());
     }
 
     @Override
@@ -119,13 +131,20 @@ public final class Inserter extends Machine implements Filtered {
         return burner != null && burner.count == 0 && burner.accepts(f, item) > 0;
     }
 
+    /** How many of a wanted item to carry at once. */
+    private int room(int item) {
+        return target == null ? hand() : Math.min(hand(), target.accepts(item));
+    }
+
     private boolean pick() {
-        int item = 0;
+        int item = 0, n = 0;
         if (sourceBelt != null) {
             item = f.belts.take(sourceBelt, this::wanted);
+            n = 1;
         } else if (source != null) {
             item = source.offers(this::wanted);
-            if (item != 0 && source.extract(item, 1) == 0) item = 0;
+            if (item != 0) n = source.extract(item, wantsFuel(item) ? 1 : room(item));
+            if (n == 0) item = 0;
         }
         if (item == 0) {
             rest(Status.NO_INPUT);
@@ -136,20 +155,26 @@ public final class Inserter extends Machine implements Filtered {
             burner.insert(item, 1);
             return false;
         }
+        if (sourceBelt != null) {
+            // Whatever else is within reach right now.
+            int same = item;
+            for (int max = room(item); n < max && f.belts.take(sourceBelt, i -> i == same) != 0; ) n++;
+        }
         held = item;
+        count = n;
         f.watcher.inserterTurned(this);
         return true;
     }
 
     private boolean drop() {
         if (targetBelt != null) {
-            if (f.belts.put(targetBelt, Belts.farLane(targetBelt, dir), held)) {
-                held = 0;
-                f.watcher.inserterTurned(this);
-                return true;
-            }
-        } else if (target != null && target.accepts(held) > 0) {
-            target.insert(held, 1);
+            while (count > 0 && f.belts.put(targetBelt, Belts.farLane(targetBelt, dir), held)) count--;
+        } else if (target != null) {
+            int n = Math.min(count, target.accepts(held));
+            if (n > 0) target.insert(held, n);
+            count -= Math.max(0, n);
+        }
+        if (count == 0) {
             held = 0;
             f.watcher.inserterTurned(this);
             return true;
@@ -170,7 +195,7 @@ public final class Inserter extends Machine implements Filtered {
     @Override
     public void drops(Factory f, ItemSink sink) {
         super.drops(f, sink);
-        if (held != 0) sink.accept(held, 1);
+        if (held != 0) sink.accept(held, count);
     }
 
     @Override
@@ -178,6 +203,7 @@ public final class Inserter extends Machine implements Filtered {
         super.save(f, out);
         out.writeInt(phase);
         saveItem(f, out, held);
+        out.writeInt(count);
         saveItem(f, out, filter);
     }
 
@@ -186,6 +212,7 @@ public final class Inserter extends Machine implements Filtered {
         super.load(f, in, version);
         phase = in.readInt();
         held = loadItem(f, in);
+        count = version >= 5 ? in.readInt() : held == 0 ? 0 : 1;
         filter = loadItem(f, in);
     }
 }

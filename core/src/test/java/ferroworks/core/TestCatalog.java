@@ -57,6 +57,21 @@ final class TestCatalog {
                 f(c, "water", 50, "crude_oil", 100), f(c, "gas", 55, "light_oil", 45, "heavy_oil", 25)));
         c.add(new Recipe("plastic", "chemistry", 1000, s(c, "coal", 1), s(c, "plastic", 2), f(c, "gas", 20), new Stack[0]));
         c.add(new Recipe("cracking", "chemistry", 2000, new Stack[0], new Stack[0], f(c, "light_oil", 30, "water", 30), f(c, "gas", 20)));
+        c.add(Proto.casing("casing", false));
+        c.add(Proto.casing("glass", true));
+        for (Shape.Cell cell : List.of(Shape.Cell.COIL, Shape.Cell.TRAY, Shape.Cell.SHAFT, Shape.Cell.BLADE)) {
+            c.add(Proto.inner(cell.name().toLowerCase(), cell));
+        }
+        c.add(Proto.furnace("blast_furnace", 2000, 144_000, false, 1000).slots(2).shape(Shape.FURNACE));
+        c.add(Proto.crafter("tower", 1000, 336_000, false, "oil", 6000).slots(3).shape(Shape.TOWER));
+        c.add(Proto.turbine("turbine", 1_800_000));
+        c.add(Proto.vat("vat", 25_000));
+        c.add(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3000).slots(2));
+        c.add(Proto.inserter("bulk_inserter", (int) (0.115 * Inserter.CYCLE), 1, 46_700, 1000, false).hand(8));
+        c.cards.put(c.items.id("speed_card"), new Card(20, 50, 0, 0));
+        c.cards.put(c.items.id("efficiency_card"), new Card(0, -30, 0, 0));
+        c.cards.put(c.items.id("productivity_card"), new Card(-5, 40, 5, 4));
+        c.add(new Recipe("circuit", "crafting", 500, s(c, "iron_plate", 1), s(c, "circuit", 1), new Stack[0], new Stack[0], true));
         return c;
     }
 

@@ -50,6 +50,11 @@ public abstract class Node {
         return Box.NONE;
     }
 
+    /** What it gives off while it works, in thousandths per minute. */
+    public int pollution() {
+        return proto.pollution();
+    }
+
     // ---- Items ----
 
     /** How many of this item the node takes right now. */

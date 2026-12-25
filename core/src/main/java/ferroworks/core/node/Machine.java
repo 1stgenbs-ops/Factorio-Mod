@@ -1,5 +1,6 @@
 package ferroworks.core.node;
 
+import ferroworks.core.Card;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Proto;
@@ -25,6 +26,12 @@ public abstract class Machine extends Node {
     private static final int INTAKE = 10;
     /** Joules from such a cable that are not used yet. */
     private long intake;
+    /** Upgrades. */
+    public final Cards cards = new Cards();
+    /** What the cards make of the speed and of the power, in thousandths, and how much more comes out. */
+    private int cardSpeed = 1000, cardPower = 1000, cardPollution = 1000, cardExtra;
+    /** Thousandths of an extra item or cycle that are saved up. */
+    private int saved;
 
     protected Machine(long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
@@ -37,6 +44,81 @@ public abstract class Machine extends Node {
         perTick = watts / 20;
         drainPerTick = drain / 20;
     }
+
+    // ---- Upgrades ----
+
+    /** The least that cards leave of the speed or the power, in thousandths. */
+    private static final int LEAST = 200;
+
+    /** How many small machines share the cards. */
+    protected int cardMachines() {
+        return 1;
+    }
+
+    /** How many cards fit in. */
+    public final int cardSlots() {
+        return proto.slots() * cardMachines();
+    }
+
+    /** Puts up to this many cards in and returns how many fitted. */
+    public final int addCards(Factory f, int item, int n) {
+        Card card = f.catalog.cards.get(item);
+        n = card == null ? 0 : Math.min(n, cardSlots() - cards.total());
+        if (n <= 0) return 0;
+        cards.add(item, card, n);
+        tune();
+        return n;
+    }
+
+    /** Takes up to this many cards out and returns how many there were. */
+    public final int takeCards(int item, int n) {
+        n = cards.take(item, n);
+        if (n > 0) tune();
+        return n;
+    }
+
+    /** Works out speed and power again, after the cards or the machine have changed. */
+    protected void tune() {
+        cardSpeed = Math.max(LEAST, 1000 + cards.effect(Card::speed, cardMachines(), cardSlots()));
+        cardPower = Math.max(LEAST, 1000 + cards.effect(Card::power, cardMachines(), cardSlots()));
+        cardPollution = Math.max(0, 1000 + cards.effect(Card::pollution, cardMachines(), cardSlots()));
+        cardExtra = cards.effect(Card::extra, cardMachines(), cardSlots());
+        if (proto.slots() > 0) setPower(proto.watts() * (long) cardPower / 1000, proto.drain());
+    }
+
+    /** In thousandths of what it is without cards. */
+    public final int cardSpeed() {
+        return cardSpeed;
+    }
+
+    public final int cardPower() {
+        return cardPower;
+    }
+
+    /** What the cards do to pollution, which also follows the power. */
+    public final int cardPollution() {
+        return (int) ((long) cardPower * cardPollution / 1000);
+    }
+
+    /** Extra items, in thousandths. */
+    public final int cardExtra() {
+        return cardExtra;
+    }
+
+    /** Saves up what the cards add for each piece of work and returns how many more are due now. */
+    protected final int extra() {
+        saved += cardExtra;
+        int n = saved / 1000;
+        saved %= 1000;
+        return n;
+    }
+
+    @Override
+    public int pollution() {
+        return (int) ((long) proto.pollution() * cardMachines() * cardPollution() / 1000);
+    }
+
+    // ---- Power ----
 
     public final boolean needsElectricity() {
         return burner == null && perTick > 0;
@@ -87,17 +169,25 @@ public abstract class Machine extends Node {
     @Override
     public void drops(Factory f, ItemSink sink) {
         if (burner != null && burner.count > 0) sink.accept(burner.item, burner.count);
+        for (int i = 0; i < cards.kinds(); i++) sink.accept(cards.item(i), cards.count(i));
     }
 
     @Override
     public void save(Factory f, DataOutput out) throws IOException {
         out.writeLong(demand);
         if (burner != null) burner.save(f, out);
+        cards.save(f, out);
+        if (cards.kinds() > 0) out.writeInt(saved);
     }
 
     @Override
     public void load(Factory f, DataInput in, int version) throws IOException {
         demand = in.readLong();
         if (burner != null) burner.load(f, in);
+        if (version < 5) return;
+        int kinds = cards.load(f, in);
+        if (kinds == 0) return;
+        saved = in.readInt();
+        tune();
     }
 }

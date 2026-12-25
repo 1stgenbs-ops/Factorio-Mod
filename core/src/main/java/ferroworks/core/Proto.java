@@ -11,14 +11,19 @@ import java.util.List;
  * @param speed     belts: units per tick. Crafters, drills and labs: thousandths. Inserters: cycle units per tick.
  *                  Ports: thousandths of an item per tick
  * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, or drill border
- * @param supply    pole supply area width, chest slots, how many machines a control block needs, or 1 for output blocks
- * @param category  recipe category for crafters
+ * @param supply    pole supply area width, chest slots, how many machines a control block needs, how many items an
+ *                  inserter carries, or 1 for output blocks
+ * @param category  recipe category for crafters, or what a part of a big machine is, see {@link Shape.Cell}
  * @param pollution per minute, in thousandths
  * @param health    what enemies have to take away before it breaks
  * @param ports     openings for the fluids of recipes
+ * @param slots     how many upgrade cards fit in
+ * @param shape     for the control block of a big machine: its form. All other numbers are then for one of the small
+ *                  machines that it replaces. Otherwise null
  */
 public record Proto(String name, Kind kind, int watts, int drain, boolean burner,
-                    int speed, int reach, int supply, String category, int pollution, int health, Ports ports) {
+                    int speed, int reach, int supply, String category, int pollution, int health, Ports ports,
+                    int slots, Shape shape) {
 
     /**
      * Where the fluids of a crafter go in and out, given for one that faces north. Water uses the last way in, the
@@ -34,19 +39,35 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
 
     public enum Kind {
         BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, FRAME,
-        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER, PORT
+        PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER, PORT,
+        /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
+        CASING, GLASS, INNER, TURBINE, VAT
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
-        this(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, 200, Ports.NONE);
+        this(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, 200, Ports.NONE, 0, null);
     }
 
     public Proto health(int health) {
-        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports);
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
     }
 
     public Proto ports(List<Dir> in, List<Dir> out) {
-        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, new Ports(in, out));
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, new Ports(in, out), slots, shape);
+    }
+
+    public Proto slots(int slots) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
+    }
+
+    /** Makes it the control block of a big machine. */
+    public Proto shape(Shape shape) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
+    }
+
+    /** Makes an inserter carry this many items at once. */
+    public Proto hand(int items) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, items, category, pollution, health, ports, slots, shape);
     }
 
     public static Proto belt(String name, int speed) {
@@ -123,8 +144,34 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return kind == Kind.BELT || kind == Kind.UNDERGROUND || kind == Kind.SPLITTER;
     }
 
-    public boolean isControl() {
+    /** True for the control block of a cube of machines, see {@link Halls}. */
+    public boolean isHall() {
         return kind == Kind.CRAFTER && supply > 0;
+    }
+
+    /** True for the control block of any larger machine. */
+    public boolean isControl() {
+        return isHall() || shape != null;
+    }
+
+    /** A wall block of big machines. */
+    public static Proto casing(String name, boolean glass) {
+        return new Proto(name, glass ? Kind.GLASS : Kind.CASING, 0, 0, false, 0, 0, 0, "", 0);
+    }
+
+    /** Something that belongs inside of a big machine. */
+    public static Proto inner(String name, Shape.Cell cell) {
+        return new Proto(name, Kind.INNER, 0, 0, false, 0, 0, 0, cell.name(), 0);
+    }
+
+    /** @param watts that one of the turbines it replaces can make */
+    public static Proto turbine(String name, int watts) {
+        return new Proto(name, Kind.TURBINE, watts, 0, false, 0, 0, 0, "", 0).shape(Shape.TURBINE);
+    }
+
+    /** @param units how much fluid fits in each block of space */
+    public static Proto vat(String name, int units) {
+        return new Proto(name, Kind.VAT, 0, 0, false, 0, 0, units, "", 0).shape(Shape.TANK);
     }
 
     /** An underground pipe. @param reach blocks to the other end */

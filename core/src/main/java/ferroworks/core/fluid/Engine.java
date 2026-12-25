@@ -5,7 +5,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.Proto;
 
 /** Steam engine: makes as much electricity as its network asks for. */
-public final class Engine extends FluidNode {
+public final class Engine extends FluidNode implements Generator {
     private long reserved;
     /** Joules made in the last tick. */
     public long output;
@@ -15,7 +15,7 @@ public final class Engine extends FluidNode {
         demand = 0;
     }
 
-    /** Sets steam aside for this tick and returns the energy it could give. */
+    @Override
     public long reserve() {
         Segment s = boxes[0].segment;
         long steam = Math.min(proto.watts() / 20 / Boiler.JOULES_PER_MILLI, s.amount - s.reserved);
@@ -23,10 +23,12 @@ public final class Engine extends FluidNode {
         return reserved = steam * Boiler.JOULES_PER_MILLI;
     }
 
+    @Override
     public long reserved() {
         return reserved;
     }
 
+    @Override
     public void produce(long joules) {
         output = joules;
         Segment s = boxes[0].segment;

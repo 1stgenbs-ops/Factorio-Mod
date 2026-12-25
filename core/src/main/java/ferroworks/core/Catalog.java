@@ -16,6 +16,8 @@ public final class Catalog {
     public int[] packs = {};
     /** The item that stands for oil in {@link Deposits}. Only pumpjacks take it out. */
     public int oil;
+    /** Upgrade cards by their item. */
+    public final Map<Integer, Card> cards = new LinkedHashMap<>();
     private final Map<Integer, Integer> stackSizes = new HashMap<>();
     private final Map<Integer, Integer> stands = new HashMap<>();
     /** Damage of one shot, by the item. */

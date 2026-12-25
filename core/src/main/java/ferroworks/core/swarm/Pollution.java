@@ -88,7 +88,7 @@ public final class Pollution {
         for (int i = (int) (time % SECOND), n = nodes.size(); i < n; i += SECOND) {
             Node m = nodes.get(i);
             if (m.proto.pollution() == 0 || m.status != Node.Status.WORKING && m.status != Node.Status.LOW_POWER) continue;
-            counting.merge(Cell.at(m.pos), (long) m.proto.pollution(), Long::sum);
+            counting.merge(Cell.at(m.pos), (long) m.pollution(), Long::sum);
         }
         if (time % SECOND != SECOND - 1) return;
         Map<Long, Long> old = sources;

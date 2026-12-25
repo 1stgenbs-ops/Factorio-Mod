@@ -22,7 +22,7 @@ public final class Box {
 
     public final Node owner;
     public final Flow flow;
-    public final Port[] ports;
+    public Port[] ports;
     /** In thousandths of a unit. */
     public final long capacity;
     private int only;
@@ -64,9 +64,20 @@ public final class Box {
     /** Sets the box up for another fluid. What does not belong in it is lost. The segments must be loose. */
     public void use(int fluid) {
         only = fluid;
-        if (this.fluid == fluid) return;
+        if (fluid == 0 || this.fluid == fluid) return;
         this.fluid = 0;
         amount = 0;
+    }
+
+    /** Like {@link #use}, for a box whose openings move. */
+    public void open(int fluid, Port... ports) {
+        use(fluid);
+        this.ports = ports;
+    }
+
+    /** What it held when the segments were last taken apart, or 0. */
+    public int lastFluid() {
+        return amount > 0 ? fluid : 0;
     }
 
     public static void save(Factory f, Box[] boxes, DataOutput out) throws IOException {

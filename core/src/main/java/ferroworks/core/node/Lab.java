@@ -70,7 +70,7 @@ public final class Lab extends Machine {
             rest(Status.NO_INPUT);
             return;
         }
-        long speed = (long) work(f) * proto.speed() / FULL * (100 + f.research.labBonus()) / 100;
+        long speed = (long) work(f) * proto.speed() / FULL * (100 + f.research.labBonus()) / 100 * cardSpeed() / 1000;
         long parts = Math.min(most, speed * Research.UNIT / (t.seconds() * 20_000L));
         if (parts == 0) return;
         for (int i = 0; i < count.length; i++) {
@@ -83,7 +83,7 @@ public final class Lab extends Machine {
             }
             if (took) changed();
         }
-        f.research.advance(parts);
+        f.research.advance(Math.min(f.research.remaining(), parts * (1000 + cardExtra()) / 1000));
     }
 
     @Override

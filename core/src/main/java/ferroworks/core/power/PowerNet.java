@@ -2,7 +2,8 @@ package ferroworks.core.power;
 
 import ferroworks.core.Pos;
 import ferroworks.core.Factory;
-import ferroworks.core.fluid.Engine;
+import ferroworks.core.fluid.Generator;
+import ferroworks.core.fluid.Turbine;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
@@ -16,7 +17,7 @@ import java.util.Map;
 public final class PowerNet {
     public final List<Pole> poles = new ArrayList<>();
     public final List<Machine> consumers = new ArrayList<>();
-    public final List<Engine> engines = new ArrayList<>();
+    public final List<Generator> engines = new ArrayList<>();
     public final List<Coupler> couplers = new ArrayList<>();
     /** Share of the demand that was met, 0 to {@link Machine#FULL}. */
     public int satisfaction;
@@ -36,7 +37,7 @@ public final class PowerNet {
             cables += c.brings();
             wanted += c.wants();
         }
-        for (Engine e : engines) steam += e.reserve();
+        for (Generator e : engines) steam += e.reserve();
         capacity = cables + steam;
         supply = Math.min(demand, capacity);
         satisfaction = demand == 0 ? (capacity > 0 ? Machine.FULL : 0) : (int) (supply * Machine.FULL / demand);
@@ -55,7 +56,7 @@ public final class PowerNet {
         }
         left = used;
         for (int i = 0; i < engines.size(); i++) {
-            Engine e = engines.get(i);
+            Generator e = engines.get(i);
             // Same share for every engine; the last one also takes what rounding left over.
             long share = steam == 0 ? 0 : i == engines.size() - 1 ? left : used * e.reserved() / steam;
             share = Math.min(share, e.reserved());
@@ -74,10 +75,7 @@ public final class PowerNet {
 
     /** Builds all networks of a factory from its poles. */
     public static List<PowerNet> build(Factory f, List<Pole> poles, List<Node> nodes) {
-        for (Node n : nodes) {
-            if (n instanceof Machine m) m.net = null;
-            if (n instanceof Engine e) e.net = null;
-        }
+        for (Node n : nodes) if (n instanceof Machine m) m.net = null;
         Map<Long, List<Pole>> grid = new HashMap<>();
         for (Pole p : poles) {
             p.net = null;
@@ -116,15 +114,16 @@ public final class PowerNet {
                     for (int x = -half; x <= half; x++) {
                         Node n = f.at(Pos.add(p.pos, x, y, z));
                         if (n != null) n = n.master();
-                        if (n instanceof Engine e && e.net == null) e.net = p.net;
-                        else if (n instanceof Machine m && (m.needsElectricity() || m instanceof Coupler) && m.net == null) m.net = p.net;
+                        if (n instanceof Machine m && (m.needsElectricity() || m instanceof Coupler || m instanceof Generator) && m.net == null) m.net = p.net;
                     }
                 }
             }
         }
         for (Node n : nodes) {
-            if (n instanceof Engine e && e.net != null) e.net.engines.add(e);
-            else if (n instanceof Coupler c && c.net != null) c.net.couplers.add(c);
+            if (n instanceof Generator g) {
+                if (((Machine) n).net != null) ((Machine) n).net.engines.add(g);
+                else if (n instanceof Turbine t) t.idle();
+            } else if (n instanceof Coupler c && c.net != null) c.net.couplers.add(c);
             else if (n instanceof Machine m && m.net != null) m.net.consumers.add(m);
             else if (n instanceof Machine m && m.intake() > 0) nets.add(alone(m));
         }

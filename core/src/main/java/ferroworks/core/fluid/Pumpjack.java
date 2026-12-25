@@ -56,11 +56,11 @@ public final class Pumpjack extends FluidNode {
             rest(Status.OUTPUT_FULL);
             return;
         }
-        progress += (long) work(f) * proto.speed() * 50;
+        progress += (long) work(f) * proto.speed() * cardSpeed() / 20;
         if (progress < NEEDED) return;
         progress -= NEEDED;
         f.deposits.tap(seep, FLOOR);
-        out.fill(boxes[0].only(), amount);
+        out.fill(boxes[0].only(), amount * (1000 + cardExtra()) / 1000);
     }
 
     @Override

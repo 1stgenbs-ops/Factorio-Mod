@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 3
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 3
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:poison_capsule",
+      "count": 1
+    }
+  ]
+}

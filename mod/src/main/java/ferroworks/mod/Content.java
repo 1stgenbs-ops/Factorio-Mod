@@ -8,6 +8,7 @@ import ferroworks.core.Proto.Kind;
 import ferroworks.core.Shape;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.swarm.Species;
+import ferroworks.core.swarm.Worm;
 import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
@@ -16,13 +17,16 @@ import ferroworks.mod.block.TarBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.card.CardItem;
+import ferroworks.mod.combat.Arsenal;
 import ferroworks.mod.link.PipeFluid;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchedRecipe;
+import ferroworks.mod.swarm.Acid;
 import ferroworks.mod.swarm.MeterItem;
 import ferroworks.mod.swarm.NestBlock;
 import ferroworks.mod.swarm.RepairItem;
 import ferroworks.mod.swarm.Skitter;
+import ferroworks.mod.swarm.WormMob;
 import ferroworks.mod.worldgen.CraterFeature;
 import ferroworks.mod.worldgen.DepositFeature;
 import ferroworks.mod.worldgen.TarPoolFeature;
@@ -302,6 +306,35 @@ public final class Content {
         for (DeferredBlock<?> b : List.of(ASH, ASH_ROCK, RUST_SOIL, RUST_ROCK, TAR)) TAB.add(ITEMS.registerSimpleBlockItem(b));
     }
 
+    // ---- Combat ----
+
+    public static final Map<Worm, Supplier<EntityType<WormMob>>> WORMS = new EnumMap<>(Worm.class);
+    public static final Supplier<EntityType<Acid>> ACID = ENTITIES.register("acid", () -> EntityType.Builder.<Acid>of(Acid::new, MobCategory.MISC)
+            .sized(0.3F, 0.3F).clientTrackingRange(8).updateInterval(20).build("acid"));
+
+    static {
+        DeferredItem<Item> uranium = ITEMS.registerSimpleItem("uranium_magazine");
+        AMMO.put(uranium, 24);
+        TAB.add(uranium);
+        TAB.addAll(Arsenal.TAB);
+        skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0xB98A4E);
+        skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0xA8453A);
+        skitter(Species.BIG_SPITTER, 0.98F, 1.5F, 0x4A6FA5);
+        skitter(Species.GIANT_SPITTER, 1.4F, 2.2F, 0x4F8A4B);
+        worm(Worm.SMALL, 0.9F, 1.7F, 0xB98A4E);
+        worm(Worm.MEDIUM, 1.1F, 2.2F, 0xA8453A);
+        worm(Worm.BIG, 1.4F, 2.9F, 0x4A6FA5);
+        worm(Worm.GIANT, 1.8F, 3.8F, 0x4F8A4B);
+    }
+
+    private static void worm(Worm w, float width, float height, int color) {
+        String name = w.name().toLowerCase(Locale.ROOT) + "_worm";
+        Supplier<EntityType<WormMob>> type = ENTITIES.register(name, () -> EntityType.Builder.<WormMob>of((t, l) -> new WormMob(t, l, w), MobCategory.MISC)
+                .sized(width, height).eyeHeight(height * 0.85F).clientTrackingRange(8).build(name));
+        WORMS.put(w, type);
+        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0xE0B0A0, new Item.Properties())));
+    }
+
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
     public static final Supplier<RecipeType<MachineRecipe>> RECIPE_TYPE = RECIPE_TYPES.register("machine", () -> RecipeType.simple(Ferroworks.id("machine")));
     public static final Supplier<RecipeSerializer<MachineRecipe>> RECIPE_SERIALIZER = SERIALIZERS.register("machine", MachineRecipe.Serializer::new);
@@ -347,11 +380,17 @@ public final class Content {
     }
 
     private static void skitter(Species s, float width, float height, int color) {
-        String name = s.name().toLowerCase(Locale.ROOT) + "_skitter";
+        String name = name(s);
         Supplier<EntityType<Skitter>> type = ENTITIES.register(name, () -> EntityType.Builder.<Skitter>of((t, l) -> new Skitter(t, l, s), MobCategory.MISC)
                 .sized(width, height).clientTrackingRange(8).build(name));
         SKITTERS.put(s, type);
-        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0x2A1D1A, new Item.Properties())));
+        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, s.spits() ? 0xB8DC2E : 0x2A1D1A, new Item.Properties())));
+    }
+
+    /** The name of an enemy in the registry and of its picture. */
+    public static String name(Species s) {
+        String name = s.name().toLowerCase(Locale.ROOT);
+        return s.spits() ? name : name + "_skitter";
     }
 
     private static void floor(String name, float speed) {
@@ -371,6 +410,7 @@ public final class Content {
     static void register(IEventBus bus) {
         for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, PARTICLES, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
+        bus.addListener((EntityAttributeCreationEvent e) -> WORMS.forEach((w, t) -> e.put(t.get(), WormMob.attributes(w).build())));
     }
 
     /** A catalog with all machines and stack sizes but without recipes. */

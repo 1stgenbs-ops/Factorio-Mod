@@ -1,0 +1,28 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 4,
+  "ingredients": [
+    {
+      "item": "minecraft:coal",
+      "count": 1
+    },
+    {
+      "tag": "c:dusts/sulfur",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "amount": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:explosives",
+      "count": 2
+    }
+  ],
+  "part": true
+}

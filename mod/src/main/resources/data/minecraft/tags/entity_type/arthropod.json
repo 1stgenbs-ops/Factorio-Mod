@@ -3,6 +3,14 @@
     "ferroworks:small_skitter",
     "ferroworks:medium_skitter",
     "ferroworks:big_skitter",
-    "ferroworks:giant_skitter"
+    "ferroworks:giant_skitter",
+    "ferroworks:small_spitter",
+    "ferroworks:medium_spitter",
+    "ferroworks:big_spitter",
+    "ferroworks:giant_spitter",
+    "ferroworks:small_worm",
+    "ferroworks:medium_worm",
+    "ferroworks:big_worm",
+    "ferroworks:giant_worm"
   ]
 }

@@ -21,7 +21,7 @@ import java.util.Set;
  * land that is not loaded. Real enemies appear where players are, which is up to the caller.
  */
 public final class Hive {
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     public static final int NEST_HEALTH = 350;
     /** The height of a nest whose land nobody has seen yet. */
     public static final int NO_HEIGHT = Integer.MIN_VALUE;
@@ -61,6 +61,8 @@ public final class Hive {
         private final int[] waiting = new int[Species.ALL.length];
         /** Seconds until they leave, or -1 while there are none. */
         private int gather = -1;
+        /** For the caller: whether it has already got its worms. */
+        public boolean worms;
         /** For the caller: enemies that live here, and ticks until the next one. */
         public int guards, cooldown;
 
@@ -258,12 +260,16 @@ public final class Hive {
         groups.put(g.id, g);
     }
 
-    /** Sends units from one place to another, whether or not a nest has paid for them. */
+    /**
+     * Sends units from one place to another, whether or not a nest has paid for them.
+     *
+     * @param s their species, or null for a mixture
+     */
     public Group muster(int x, int z, long target, Species s, int count) {
         List<Long> route = route(Cell.at(x, z), target);
         if (route == null) return null;
         Group g = new Group(nextId++, x, z, target);
-        g.waiting[s.ordinal()] = count;
+        for (int i = 0; i < count; i++) g.waiting[(s == null ? Species.pick(evolution, random) : s).ordinal()]++;
         g.route.addAll(route);
         groups.put(g.id, g);
         return g;
@@ -360,6 +366,7 @@ public final class Hive {
             out.writeInt(n.next.ordinal());
             out.writeInt(n.gather);
             for (int w : n.waiting) out.writeInt(w);
+            out.writeBoolean(n.worms);
         }
         out.writeInt(groups.size());
         for (Group g : groups.values()) {
@@ -378,6 +385,8 @@ public final class Hive {
         int version = in.readInt();
         if (version > VERSION) throw new IOException("made by a newer version of the mod (format " + version + ")");
         pollution.load(in);
+        // Before spitters there were four.
+        int species = version < 2 ? 4 : Species.ALL.length;
         evolution = in.readDouble();
         nextId = in.readLong();
         expand = in.readInt();
@@ -389,13 +398,14 @@ public final class Hive {
             n.stored = in.readLong();
             n.next = Species.ALL[in.readInt()];
             n.gather = in.readInt();
-            for (int k = 0; k < n.waiting.length; k++) n.waiting[k] = in.readInt();
+            for (int k = 0; k < species; k++) n.waiting[k] = in.readInt();
+            n.worms = version >= 2 && in.readBoolean();
             keep(n);
         }
         for (int i = in.readInt(); i > 0; i--) {
             Group g = new Group(in.readLong(), in.readInt(), in.readInt(), in.readLong());
             for (int k = in.readInt(); k > 0; k--) g.route.add(in.readLong());
-            for (int k = 0; k < g.waiting.length; k++) g.waiting[k] = in.readInt();
+            for (int k = 0; k < species; k++) g.waiting[k] = in.readInt();
             groups.put(g.id, g);
         }
     }

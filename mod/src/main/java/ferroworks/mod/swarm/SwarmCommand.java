@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import ferroworks.core.swarm.Cell;
-import ferroworks.core.swarm.Species;
 import ferroworks.mod.FactoryLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -25,8 +24,7 @@ public final class SwarmCommand {
                     BlockPos at = BlockPos.containing(c.getSource().getPosition());
                     double angle = c.getSource().getLevel().random.nextDouble() * Math.PI * 2;
                     int count = IntegerArgumentType.getInteger(c, "count");
-                    Species s = Species.pick(swarm.hive.evolution(), new java.util.Random());
-                    if (swarm.hive.muster(at.getX() + (int) (Math.cos(angle) * AWAY), at.getZ() + (int) (Math.sin(angle) * AWAY), Cell.at(at.getX(), at.getZ()), s, count) == null) {
+                    if (swarm.hive.muster(at.getX() + (int) (Math.cos(angle) * AWAY), at.getZ() + (int) (Math.sin(angle) * AWAY), Cell.at(at.getX(), at.getZ()), null, count) == null) {
                         c.getSource().sendFailure(Component.translatable("message.ferroworks.attack.no_way"));
                         return 0;
                     }

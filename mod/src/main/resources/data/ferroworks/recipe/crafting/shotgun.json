@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 15
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 10
+    },
+    {
+      "item": "minecraft:stripped_oak_log",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:shotgun",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:flamethrower",
+  "requires": [
+    "ferroworks:military_2",
+    "ferroworks:oil_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 50,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:flamethrower",
+    "ferroworks:flame_fuel"
+  ]
+}

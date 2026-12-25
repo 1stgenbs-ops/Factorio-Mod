@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 2
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:slowdown_capsule",
+      "count": 1
+    }
+  ]
+}

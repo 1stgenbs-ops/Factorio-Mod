@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:combat_shotgun",
+  "requires": [
+    "ferroworks:military_2",
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 100,
+  "seconds": 60,
+  "unlocks": [
+    "ferroworks:combat_shotgun",
+    "ferroworks:poison_capsule",
+    "ferroworks:slowdown_capsule"
+  ]
+}

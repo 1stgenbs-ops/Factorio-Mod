@@ -1,0 +1,23 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 6,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "crude_oil",
+      "amount": 100
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:flame_fuel",
+      "count": 1
+    }
+  ]
+}

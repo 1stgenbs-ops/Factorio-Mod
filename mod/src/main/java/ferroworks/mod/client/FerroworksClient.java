@@ -72,6 +72,7 @@ public final class FerroworksClient {
         });
 
         IEventBus game = NeoForge.EVENT_BUS;
+        GunClient.register(bus, game);
         game.addListener((ClientTickEvent.Post e) -> {
             Minecraft mc = Minecraft.getInstance();
             while (RESEARCH.consumeClick()) if (mc.level != null) mc.setScreen(new ResearchScreen());

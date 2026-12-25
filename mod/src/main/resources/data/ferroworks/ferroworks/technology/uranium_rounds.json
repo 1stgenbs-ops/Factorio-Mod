@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:uranium_magazine",
+  "requires": [
+    "ferroworks:uranium_processing",
+    "ferroworks:military_4"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 1000,
+  "seconds": 45,
+  "unlocks": [
+    "ferroworks:uranium_magazine"
+  ]
+}

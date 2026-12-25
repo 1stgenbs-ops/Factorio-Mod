@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 5,
+  "ingredients": [
+    {
+      "tag": "c:plates/copper",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:pistol",
+      "count": 1
+    }
+  ]
+}

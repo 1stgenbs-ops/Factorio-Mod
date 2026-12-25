@@ -10,9 +10,12 @@ import math
 import random
 import shutil
 import struct
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+import combat
 
 ID = "ferroworks"
 ROOT = Path(__file__).resolve().parent.parent / "mod/src/main/resources"
@@ -110,7 +113,7 @@ TECHNOLOGIES = {
     "chemical_reactors": ("Chemical Reactors", ["big_machines", "advanced_oil"], 1, 1, 250, 30, ["chemical_reactor", "stirrer"], 0, 1),
     "assembly_lines": ("Assembly Lines", ["big_machines", "electric_engines", "logistics_3"], 1, 1, 400, 30, ["assembly_line", "line_track", "robot_arm"], 0, 1),
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
-}
+} | combat.TECHNOLOGIES
 # What stands for a technology that only gives recipes.
 ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"}
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
@@ -124,7 +127,7 @@ ITEMS = {
     "battery": "Battery", "processing_unit": "Processing Unit", "electric_engine_unit": "Electric Engine Unit", "barrel": "Empty Barrel",
     "raw_uranium": "Raw Uranium", "uranium_235": "Uranium-235", "uranium_238": "Uranium-238", "fuel_cell": "Uranium Fuel Cell", "used_fuel_cell": "Used Fuel Cell",
     "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
-}
+} | combat.ITEMS
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
           "heavy_oil": ("Heavy Oil", (178, 74, 34)), "light_oil": ("Light Oil", (232, 180, 62)), "petroleum_gas": ("Petroleum Gas", (150, 84, 190)), "hot_steam": ("Superheated Steam", (246, 251, 255)),
@@ -1418,21 +1421,29 @@ def nests():
         item_model(name, name)
 
 
+def skin(size, seed, spot):
+    """An empty picture for an enemy, and the brush for it."""
+    rng = random.Random(seed)
+    img = Image.new("RGBA", size)
+
+    def part(u, v, w, h, l, color, spots, rings=0):
+        """Paints the faces of a box of w by h by l in the layout of entity textures."""
+        for x0, y0, x1, y1, light in ((u + l, v, u + l + w, v + l, 1.12), (u + l + w, v, u + l + 2 * w, v + l, 0.6),
+                                      (u, v + l, u + 2 * l + 2 * w, v + l + h, 0.85)):
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    dark = 0.72 if rings and y >= v + l and (y - v - l) % rings == rings - 1 else 1
+                    img.putpixel((x, y), shade(color, light * dark * rng.uniform(0.9, 1.08)) + (255,))
+        for _ in range(spots):
+            x, y = rng.randrange(u + l, u + l + w - 1), rng.randrange(v, v + l - 1)
+            ImageDraw.Draw(img).rectangle((x, y, x + 1, y + 1), spot)
+
+    return img, part
+
+
 def skitters():
     for i, (kind, (shell, spot)) in enumerate(SKITTERS.items()):
-        rng = random.Random(60 + i)
-        img = Image.new("RGBA", (64, 32))
-
-        def part(u, v, w, h, l, color, spots):
-            """Paints the faces of a box of w by h by l in the layout of entity textures."""
-            for x0, y0, x1, y1, light in ((u + l, v, u + l + w, v + l, 1.12), (u + l + w, v, u + l + 2 * w, v + l, 0.6),
-                                          (u, v + l, u + 2 * l + 2 * w, v + l + h, 0.85)):
-                for y in range(y0, y1):
-                    for x in range(x0, x1):
-                        img.putpixel((x, y), shade(color, light * rng.uniform(0.9, 1.08)) + (255,))
-            for _ in range(spots):
-                x, y = rng.randrange(u + l, u + l + w - 1), rng.randrange(v, v + l - 1)
-                ImageDraw.Draw(img).rectangle((x, y, x + 1, y + 1), spot)
+        img, part = skin((64, 32), 60 + i, spot)
 
         part(0, 0, 9, 5, 11, shell, 7)
         part(0, 16, 7, 2, 7, shade(shell, 1.12), 4)
@@ -1442,7 +1453,6 @@ def skitters():
         for x in (44, 48):  # eyes on the front of the head
             ImageDraw.Draw(img).rectangle((x, 5, x + 1, 6), (255, 206, 70))
         save(img, f"entity/{kind}_skitter")
-        write(ASSETS / f"models/item/{kind}_skitter_spawn_egg.json", {"parent": "minecraft:item/template_spawn_egg"})
 
 
 def deposits():
@@ -1537,7 +1547,7 @@ def items():
     d.line([(8, 7), (11, 7)], (226, 236, 250))
     d.point((11, 10), (226, 236, 250))
     save(img, "item/blueprint")
-    for name, tip in (("magazine", (206, 160, 74)), ("piercing_magazine", (190, 70, 60))):
+    for name, tip in (("magazine", (206, 160, 74)), ("piercing_magazine", (190, 70, 60)), ("uranium_magazine", (120, 222, 70))):
         img, d = blank()
         d.rectangle((4, 5, 11, 14), (86, 92, 88), (48, 52, 50))
         d.line([(5, 6), (5, 13)], (124, 130, 126))
@@ -1673,9 +1683,7 @@ def language():
                                               "centrifuging": "Centrifuging"}.items()}
     t |= {f"config.jade.plugin_{ID}": "Ferroworks", f"config.jade.plugin_{ID}.machine": "State of machines", f"config.jade.plugin_{ID}.deposit": "Ore left in deposits"}
     t |= {f"block.{ID}.nest": "Skitter Nest", f"block.{ID}.nest_crust": "Nest Crust"}
-    for k in SKITTERS:
-        t[f"entity.{ID}.{k}_skitter"] = f"{k.title()} Skitter"
-        t[f"item.{ID}.{k}_skitter_spawn_egg"] = f"{k.title()} Skitter Spawn Egg"
+    t |= combat.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
     t |= {f"message.{ID}.attack": "Your factory is under attack at %s, %s, %s", f"message.{ID}.meter.air": "Pollution: %s",
           f"message.{ID}.meter.nests": "Nests: %s", f"message.{ID}.meter.evolution": "Enemy evolution: %s%%",
@@ -1917,6 +1925,7 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
+        *combat.MADE,
         *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
         ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
         ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
@@ -2073,8 +2082,6 @@ def enemies():
     write(tags / "nest_ground.json", {"values": [f"#minecraft:{t}" for t in ("dirt", "sand", "terracotta", "base_stone_overworld", "snow")]
                                       + ["minecraft:gravel", "minecraft:sandstone", "minecraft:red_sandstone", name("ash"), name("ash_rock"), name("rust_rock"), name("oily_ground")]})
     write(DATA / ID / "damage_type/bullet.json", {"message_id": f"{ID}.bullet", "scaling": "never", "exhaustion": 0.1})
-    write(DATA / "minecraft/tags/damage_type/no_knockback.json", {"values": [name("bullet")]})
-    write(DATA / "minecraft/tags/entity_type/arthropod.json", {"values": [name(f"{k}_skitter") for k in SKITTERS]})
 
 
 def links():
@@ -2197,4 +2204,5 @@ if __name__ == "__main__":
         shutil.rmtree(d, ignore_errors=True)
     for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
+    combat.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

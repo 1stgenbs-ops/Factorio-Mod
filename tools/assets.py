@@ -21,6 +21,7 @@ import enemies as enemies_look
 import giants
 import large_machines
 import late
+import look
 import robots
 import small_machines
 
@@ -2337,4 +2338,5 @@ if __name__ == "__main__":
     giants.write_all(sys.modules[__name__])
     assembler_recipes()
     bridges.write_all(sys.modules[__name__])
+    look.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

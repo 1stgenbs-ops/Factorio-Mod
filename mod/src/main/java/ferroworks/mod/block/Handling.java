@@ -12,7 +12,6 @@ import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
-import ferroworks.mod.Gears;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import net.minecraft.advancements.CriteriaTriggers;
@@ -94,14 +93,6 @@ public final class Handling {
 
     private static void turn(ServerLevel level, BlockPos pos, boolean round, boolean back) {
         BlockState s = level.getBlockState(pos);
-        if (s.hasProperty(MachineBlock.UPRIGHT)) {
-            // From one of the three axes to the next.
-            Direction.Axis[] all = Direction.Axis.values();
-            Direction.Axis next = all[(MachineBlock.direction(MachineBlock.dir(s)).getAxis().ordinal() + (back ? 2 : 1)) % 3];
-            if (Gears.clash(level, ((MachineBlock) s.getBlock()).proto, pos, next)) return;
-            level.setBlockAndUpdate(pos, MachineBlock.along(s, next));
-            return;
-        }
         Direction d = s.getValue(MachineBlock.FACING);
         s = s.setValue(MachineBlock.FACING, round ? d.getOpposite() : back ? d.getCounterClockWise() : d.getClockWise());
         // What was the entrance is the exit now.

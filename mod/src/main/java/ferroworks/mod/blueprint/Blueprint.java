@@ -228,7 +228,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             BlockStateProperties.FACING_HOPPER, BlockStateProperties.AXIS, BlockStateProperties.HORIZONTAL_AXIS, BlockStateProperties.HALF,
             BlockStateProperties.SLAB_TYPE, BlockStateProperties.STAIRS_SHAPE, BlockStateProperties.ATTACH_FACE,
             BlockStateProperties.ROTATION_16, BlockStateProperties.MODE_COMPARATOR, BlockStateProperties.DELAY,
-            BlockStateProperties.INVERTED, MachineBlock.EXIT, MachineBlock.UPRIGHT);
+            BlockStateProperties.INVERTED, MachineBlock.EXIT);
 
     /** The state to build in a copy, or null for what cannot be copied, such as air, fluids, doors and beds. */
     public static BlockState asBuilt(BlockState s) {

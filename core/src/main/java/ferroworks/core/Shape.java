@@ -37,11 +37,11 @@ public enum Shape {
     /** A crankshaft from the front to the back. */
     ENGINE(new Size(3, 3, 5)),
     /**
-     * A pumpjack as high as a house, and the only form that is no box. It comes as one item, see {@link #isWhole}. The
-     * control block is the well, with an outlet on both sides. Behind it a mast carries the beam, and at the back is the
+     * A pumpjack with a walking beam, and the only form that is no box. It comes as one item, see {@link #isWhole}. The
+     * control block is the well, with an outlet on both sides. Behind it a post carries the beam, and at the back is the
      * gearbox with the cranks. What the beam and the cranks pass through has to stay free.
      */
-    GIANT(new Size(3, 7, 9));
+    GIANT(new Size(3, 4, 5));
 
     /** How many small machines a cube is worth, how many machines are joined, and how many engines one with a crankshaft
      *  and pumpjacks a giant one replaces. */
@@ -171,15 +171,14 @@ public enum Shape {
 
     /** @param middle whether it is in the plane in which the beam swings */
     private static Cell giant(boolean middle, int y, int z) {
-        if (y == 0) return z == 0 ? Cell.WALL : Cell.SKID;
+        if (y == 0) return z == 0 ? Cell.WALL : middle && (z == 2 || z == 3) ? Cell.MAST : Cell.SKID;
         if (middle) {
-            if (z == 4 && y < 5 || z == 7 && y < 3) return Cell.MAST;
-            // One can walk through below the front of the beam. Over its back is nothing.
-            return y > 5 && z > 2 || z > 0 && z < 4 && y < 3 ? Cell.OUTSIDE : Cell.OPEN;
+            // The post under the bearing, and the gearbox.
+            if (z == 2 ? y < 3 : z > 2 && y == 1) return Cell.MAST;
+            return z == 1 && y == 1 ? Cell.OUTSIDE : Cell.OPEN;
         }
-        // The legs of the mast, the cranks, and the rods that go up from them.
-        boolean taken = z >= 3 && z < 6 ? y < 5 : z >= 6 && (y < 4 || z == 7 && y < 6);
-        return taken ? Cell.OPEN : Cell.OUTSIDE;
+        // The cranks, and the rods that go up from them.
+        return z > 2 ? Cell.OPEN : Cell.OUTSIDE;
     }
 
     /** How many blocks of fuel stand on each other in a reactor. */

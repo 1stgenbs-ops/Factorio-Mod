@@ -322,11 +322,6 @@ public final class Content {
         machine(Proto.coupler("power_coupler", 10_000_000).health(200));
         machine(Proto.turret("gun_turret", 2, 18).health(400));
         machine(Proto.wall("wall").health(350));
-        // The teeth of two wheels meet at 16 for each block between their axles.
-        machine(Proto.gear("axle", 0).health(100));
-        machine(Proto.gear("small_gear_wheel", 8).health(100));
-        machine(Proto.gear("gear_wheel", 24).health(150));
-        machine(Proto.gear("giant_gear_wheel", 40).health(200));
         for (Role role : Role.values()) machine(Proto.chest(Robots.chest(role), 48, role).health(350));
         // Areas of 50 and 110 blocks across. The four pads together give 2 MW.
         machine(Proto.roboport("roboport", 25, 55, 2_100_000).health(500));

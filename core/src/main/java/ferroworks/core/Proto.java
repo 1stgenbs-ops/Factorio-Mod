@@ -47,9 +47,7 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
         CASING, GLASS, INNER, TURBINE, VAT,
         REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
-        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT,
-        /** Wheels with teeth, and axles. They are there to be looked at. */
-        GEAR
+        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -192,11 +190,6 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** Something that belongs inside of a big machine. */
     public static Proto inner(String name, Shape.Cell cell) {
         return new Proto(name, Kind.INNER, 0, 0, false, 0, 0, 0, cell.name(), 0);
-    }
-
-    /** @param teeth of the wheel, always a multiple of eight so that wheels meet at whole blocks. 0 for an axle */
-    public static Proto gear(String name, int teeth) {
-        return new Proto(name, Kind.GEAR, 0, 0, false, 0, 0, teeth, "", 0);
     }
 
     private static final String BROUGHT = "brought";

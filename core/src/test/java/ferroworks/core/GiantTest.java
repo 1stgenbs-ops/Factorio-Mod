@@ -35,8 +35,8 @@ class GiantTest {
             Body b = giant(Pos.of(100 * front.ordinal(), 70, 5), front);
             assertTrue(b.complete(), front + ": " + b.fault());
             assertEquals(Shape.GIANTS, b.units());
-            // Two outlets, the skid and the mast with the gearbox.
-            assertEquals(2 + 24 + 4 + 2, b.brought().size());
+            // Two outlets, the slab, and the post with the gearbox.
+            assertEquals(2 + 10 + 2 + 4, b.brought().size());
             for (long p : b.brought()) {
                 if (f.at(p) instanceof Part) assertSame(b.control, f.at(p).master());
                 assertSame(b, f.wholeAt(p));
@@ -63,15 +63,15 @@ class GiantTest {
     @Test
     void nothingMayStandWhereTheBeamSwings() {
         Body b = giant(Pos.of(0, 70, 0), Dir.NORTH);
-        assertEquals(Cell.OPEN, b.cell(b.at(1, 5, 1)));
-        f.place("chest", b.at(1, 5, 1), Dir.NORTH);
+        assertEquals(Cell.OPEN, b.cell(b.at(1, 3, 1)));
+        f.place("chest", b.at(1, 3, 1), Dir.NORTH);
         f.segments();
         assertFalse(b.complete());
-        f.remove(f.at(b.at(1, 5, 1)), (item, n) -> {});
+        f.remove(f.at(b.at(1, 3, 1)), (item, n) -> {});
         f.segments();
         assertTrue(b.complete());
-        // Below the front of the beam is a way through.
-        f.place("chest", b.at(1, 1, 2), Dir.NORTH);
+        // Below the front of the beam is a gap.
+        f.place("chest", b.at(1, 1, 1), Dir.NORTH);
         f.segments();
         assertTrue(b.complete());
     }

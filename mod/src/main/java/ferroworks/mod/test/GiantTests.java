@@ -1,7 +1,6 @@
 package ferroworks.mod.test;
 
 import ferroworks.core.fluid.Pumpjack;
-import ferroworks.core.gear.Gear;
 import ferroworks.core.node.Body;
 import ferroworks.core.node.Node;
 import ferroworks.mod.Content;
@@ -10,14 +9,10 @@ import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
-import ferroworks.mod.net.Packets;
-import io.netty.buffer.Unpooled;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -32,7 +27,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import java.util.List;
 
@@ -42,7 +36,7 @@ import static ferroworks.mod.test.FactoryTests.node;
 import static ferroworks.mod.test.FactoryTests.ours;
 import static ferroworks.mod.test.FactoryTests.put;
 
-/** Machines that are a single item but take up many blocks, and gear wheels. */
+/** Machines that are a single item but take up many blocks. */
 @GameTestHolder(Ferroworks.ID)
 @PrefixGameTestTemplate(false)
 public final class GiantTests {
@@ -98,7 +92,7 @@ public final class GiantTests {
         Body b = p.body();
         h.assertTrue(b.complete(), "complete at once, but " + b.fault());
         h.assertTrue(machines(h) == 1 + b.brought().size(), "all of its blocks are there");
-        h.assertTrue(node(h, new BlockPos(7, 6, 6)) != null && node(h, new BlockPos(6, 2, 2)) != null, "the mast and an outlet stand where they should");
+        h.assertTrue(node(h, new BlockPos(7, 4, 4)) != null && node(h, new BlockPos(6, 2, 2)) != null, "the mast and an outlet stand where they should");
         h.setBlock(5, 2, 2, Content.MACHINES.get("storage_tank").get());
         h.onEachTick(() -> factory(h).feed(p, Math.max(0, p.demand - p.intake())));
         h.succeedWhen(() -> {
@@ -110,7 +104,7 @@ public final class GiantTests {
     /** Any of its blocks takes all the others with it, and there is one item for all of them. */
     @GameTest(template = HALL, batch = "giant_breaks")
     public static void anyBlockTakesTheWholeGiant(GameTestHelper h) {
-        for (BlockPos broken : List.of(new BlockPos(7, 4, 6), new BlockPos(8, 2, 10), new BlockPos(6, 2, 2), new BlockPos(7, 2, 2))) {
+        for (BlockPos broken : List.of(new BlockPos(7, 4, 4), new BlockPos(8, 2, 6), new BlockPos(6, 2, 2), new BlockPos(7, 2, 2))) {
             giant(h);
             h.getLevel().destroyBlock(h.absolutePos(broken), true);
             h.assertTrue(machines(h) == 0, "something is left after breaking " + broken);
@@ -119,10 +113,10 @@ public final class GiantTests {
         }
         // Enemies leave nothing.
         Pumpjack p = giant(h);
-        Node mast = node(h, new BlockPos(7, 4, 6));
+        Node mast = node(h, new BlockPos(7, 4, 4));
         h.assertFalse(FactoryLevel.get(h.getLevel()).hurt(mast, 1000), "still stands");
         h.assertTrue(p.damage == 1000 && mast.damage == 0, "all blocks share their health");
-        h.assertTrue(FactoryLevel.get(h.getLevel()).hurt(node(h, new BlockPos(8, 2, 9)), 300), "destroyed");
+        h.assertTrue(FactoryLevel.get(h.getLevel()).hurt(node(h, new BlockPos(8, 2, 5)), 300), "destroyed");
         h.assertTrue(machines(h) == 0 && dropped(h, "giant_pumpjack") == 0, "all of it is gone");
         h.succeed();
     }
@@ -135,7 +129,7 @@ public final class GiantTests {
         h.assertFalse(click(h, p, 7, 1, 2, Direction.UP), "no oil");
         h.setBlock(7, 1, 2, Content.OIL_SEEP.get());
         // On the ground, and where the beam moves.
-        for (BlockPos wrong : List.of(new BlockPos(8, 2, 10), new BlockPos(7, 7, 4))) {
+        for (BlockPos wrong : List.of(new BlockPos(8, 2, 6), new BlockPos(7, 5, 3))) {
             h.setBlock(wrong, Blocks.GLASS);
             h.assertFalse(click(h, p, 7, 1, 2, Direction.UP), "no room at " + wrong);
             h.assertTrue(machines(h) == 0 && p.getMainHandItem().getCount() == 1, "nothing is placed");
@@ -151,14 +145,14 @@ public final class GiantTests {
     public static void giantStaysInOnePiece(GameTestHelper h) {
         Pumpjack p = giant(h);
         int all = machines(h);
-        BlockPos pos = BlockPos.of(p.pos), mast = h.absolutePos(new BlockPos(7, 4, 6));
+        BlockPos pos = BlockPos.of(p.pos), mast = h.absolutePos(new BlockPos(7, 4, 4));
         for (BlockPos at : List.of(pos, mast)) {
             BlockState s = h.getLevel().getBlockState(at);
             h.getLevel().setBlockAndUpdate(at, s.cycle(MachineBlock.FACING));
             h.assertTrue(h.getLevel().getBlockState(at) == s, "turns back");
         }
         h.assertTrue(machines(h) == all && p.body().complete(), "nothing has changed");
-        Blueprint b = Blueprint.copy(h.getLevel(), factory(h), h.absolutePos(new BlockPos(6, 2, 2)), h.absolutePos(new BlockPos(8, 8, 10)));
+        Blueprint b = Blueprint.copy(h.getLevel(), factory(h), h.absolutePos(new BlockPos(6, 2, 2)), h.absolutePos(new BlockPos(8, 5, 6)));
         h.assertTrue(b.blocks().size() == 1, "a single block, not " + b.blocks().size());
         BlockState outlet = h.getLevel().getBlockState(h.absolutePos(new BlockPos(6, 2, 2)));
         h.getLevel().destroyBlock(pos, false);
@@ -168,60 +162,6 @@ public final class GiantTests {
         BlockPos there = b.origin(pos).offset(b.blocks().get(0).offset());
         BlueprintItem.paste(h.getLevel(), holding(h, "giant_pumpjack", 1), b, pos.offset(pos.subtract(there)));
         h.assertTrue(machines(h) == all && ((Pumpjack) node(h, new BlockPos(7, 2, 2))).body() != null, "built again, " + machines(h) + " blocks");
-        h.succeed();
-    }
-
-    // ---- Gears ----
-
-    private static Gear gear(GameTestHelper h, int x, int y, int z) {
-        factory(h).trains();
-        return node(h, new BlockPos(x, y, z)) instanceof Gear g ? g : null;
-    }
-
-    /** Held against the side of another wheel, a wheel goes where their teeth meet. */
-    @GameTest(template = HALL, batch = "gears")
-    public static void wheelsGoWhereTheirTeethMeet(GameTestHelper h) {
-        h.setBlock(3, 5, 7, Blocks.STONE);
-        h.assertTrue(click(h, holding(h, "axle", 1), 3, 5, 7, Direction.NORTH), "an axle on a wall");
-        h.assertTrue(click(h, holding(h, "gear_wheel", 1), 3, 5, 6, Direction.NORTH), "a wheel on the axle");
-        Gear first = gear(h, 3, 5, 5), axle = gear(h, 3, 5, 6);
-        h.assertTrue(first != null && first.axis() == axle.axis() && first.train() == axle.train(), "they turn together");
-        h.assertTrue(click(h, holding(h, "giant_gear_wheel", 1), 3, 5, 5, Direction.EAST), "the next wheel");
-        Gear second = gear(h, 7, 5, 5);
-        h.assertTrue(second != null && second.train() == first.train(), "four blocks further");
-        h.assertTrue(Math.abs(second.ratio() / first.ratio() + 0.6) < 1e-9, "slower and the other way round, " + second.ratio() / first.ratio());
-        // Wheels do not cut into each other, but axles go anywhere.
-        h.setBlock(5, 5, 6, Blocks.STONE);
-        Player p = holding(h, "small_gear_wheel", 1);
-        h.assertFalse(click(h, p, 5, 5, 6, Direction.NORTH), "no room between the two");
-        h.assertTrue(p.getMainHandItem().getCount() == 1 && gear(h, 5, 5, 5) == null, "it is not placed");
-        h.assertTrue(click(h, holding(h, "axle", 1), 5, 5, 6, Direction.NORTH), "an axle fits");
-        // Upright, on the ground.
-        h.setBlock(2, 1, 2, Blocks.STONE);
-        h.assertTrue(click(h, holding(h, "small_gear_wheel", 1), 2, 1, 2, Direction.UP), "on the ground");
-        h.assertTrue(click(h, holding(h, "small_gear_wheel", 1), 2, 2, 2, Direction.EAST), "beside it");
-        h.assertTrue(gear(h, 3, 2, 2).axis() == ferroworks.core.Dir.UP && gear(h, 3, 2, 2).train() == gear(h, 2, 2, 2).train(), "both lie flat");
-        h.getLevel().destroyBlock(h.absolutePos(new BlockPos(7, 5, 5)), true);
-        h.assertTrue(dropped(h, "giant_gear_wheel") == 1 && gear(h, 7, 5, 5) == null, "it can be picked up");
-        h.succeed();
-    }
-
-    /** They come back as they were, whichever way their axles go. */
-    @GameTest(template = ROOM, batch = "gears")
-    public static void gearsAreCopied(GameTestHelper h) {
-        for (Direction.Axis axis : Direction.Axis.values()) {
-            BlockPos pos = new BlockPos(2 + 2 * axis.ordinal(), 2, 2);
-            h.setBlock(pos, MachineBlock.along(Content.MACHINES.get("small_gear_wheel").get().defaultBlockState(), axis));
-            Gear g = gear(h, pos.getX(), 2, 2);
-            h.assertTrue(MachineBlock.direction(g.axis()).getAxis() == axis, "axle along " + axis);
-            // Players are told the same.
-            var b = new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess(), ConnectionType.NEOFORGE);
-            Packets.Nodes.CODEC.encode(b, Packets.Nodes.of(factory(h), List.of(g), new LongArrayList()));
-            h.assertTrue(Packets.Nodes.CODEC.decode(b).added().get(0).dir() == g.dir, "sent along " + axis);
-        }
-        Blueprint b = Blueprint.copy(h.getLevel(), factory(h), h.absolutePos(new BlockPos(2, 2, 2)), h.absolutePos(new BlockPos(6, 2, 2)));
-        h.assertTrue(b.blocks().size() == 3, "all three");
-        for (Blueprint.Entry e : b.blocks()) h.assertTrue(e.state() == h.getLevel().getBlockState(h.absolutePos(new BlockPos(2, 2, 2)).offset(e.offset())), "as they are");
         h.succeed();
     }
 }

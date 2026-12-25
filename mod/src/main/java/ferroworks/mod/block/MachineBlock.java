@@ -7,7 +7,6 @@ import ferroworks.core.Shape;
 import ferroworks.core.Proto.Kind;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
-import ferroworks.mod.Gears;
 import ferroworks.mod.Giants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,18 +52,13 @@ public class MachineBlock extends Block {
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
     /** How full an accumulator is, in quarters. */
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, 4);
-    /** Gears whose axle goes up. The others have it in the direction in which they face. */
-    public static final BooleanProperty UPRIGHT = BooleanProperty.create("upright");
     public static final EnumProperty<BeltShape> SHAPE = EnumProperty.create("shape", BeltShape.class);
 
-    private static final VoxelShape FOOT = box(0, 0, 0, 16, 8, 16), MAST = box(2, 0, 2, 14, 16, 14), BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
+    private static final VoxelShape FOOT = box(0, 0, 0, 16, 4, 16), MAST = box(2, 0, 2, 14, 16, 14), BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
             INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), TUNNEL = box(3, 0, 3, 13, 12, 13), POLE = box(6, 0, 6, 10, 16, 10),
             CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), INNER = box(1, 1, 1, 15, 15, 15), WALL = box(0, 0, 0, 16, 24, 16),
             // The arm can be clicked, too.
             ARM = Shapes.or(INSERTER, box(5, 5, 5, 11, 14, 11));
-    /** For axles along x, y and z. */
-    private static final VoxelShape[] AXLES = {box(0, 5, 5, 16, 11, 11), box(5, 0, 5, 11, 16, 11), box(5, 5, 0, 11, 11, 16)},
-            WHEELS = {Shapes.or(AXLES[0], box(5, 0, 0, 11, 16, 16)), Shapes.or(AXLES[1], box(0, 5, 0, 16, 11, 16)), Shapes.or(AXLES[2], box(0, 0, 5, 16, 16, 11))};
 
     /** How a belt looks. The names tell where the items come from, or which way it slopes. */
     public enum BeltShape implements StringRepresentable {
@@ -87,7 +81,6 @@ public class MachineBlock extends Block {
         BlockState s = stateDefinition.any().setValue(FACING, Direction.NORTH);
         if (s.hasProperty(EXIT)) s = s.setValue(EXIT, false);
         if (s.hasProperty(ACTIVE)) s = s.setValue(ACTIVE, false);
-        if (s.hasProperty(UPRIGHT)) s = s.setValue(UPRIGHT, false);
         if (s.hasProperty(CHARGE)) s = s.setValue(CHARGE, 0);
         if (s.hasProperty(SHAPE)) s = s.setValue(SHAPE, BeltShape.STRAIGHT);
         for (Direction d : Direction.values()) {
@@ -113,7 +106,6 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case GEAR -> b.add(UPRIGHT);
             case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON, ROBOPORT -> b.add(ACTIVE);
             case BATTERY -> b.add(BUILDING.get().isControl() ? ACTIVE : CHARGE);
             case PIPE, HEAT_PIPE -> {
@@ -151,17 +143,11 @@ public class MachineBlock extends Block {
     // ---- Geometry ----
 
     public static Dir dir(BlockState s) {
-        if (s.hasProperty(UPRIGHT) && s.getValue(UPRIGHT)) return Dir.UP;
         return Dir.valueOf(s.getValue(FACING).name());
     }
 
     public static Direction direction(Dir d) {
         return Direction.valueOf(d.name());
-    }
-
-    /** The state of a gear with its axle in this direction. */
-    public static BlockState along(BlockState gear, Direction.Axis axis) {
-        return gear.setValue(UPRIGHT, axis == Direction.Axis.Y).setValue(FACING, axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH);
     }
 
     @Override
@@ -177,10 +163,6 @@ public class MachineBlock extends Block {
             case CHEST -> CHEST;
             case TURRET -> TURRET;
             case INNER -> INNER;
-            case GEAR -> {
-                VoxelShape[] any = proto.supply() == 0 ? AXLES : WHEELS;
-                yield any[direction(dir(s)).getAxis().ordinal()];
-            }
             default -> Shapes.block();
         };
     }
@@ -234,7 +216,6 @@ public class MachineBlock extends Block {
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext c) {
         Direction ahead = c.getHorizontalDirection();
-        if (Gears.is(proto)) return along(defaultBlockState(), Gears.axis(c.getLevel(), proto, c.getClickedPos(), c.getClickedFace()));
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
         boolean front = proto.isControl() || switch (proto.kind()) {
             case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, BATTERY -> true;

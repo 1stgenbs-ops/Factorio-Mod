@@ -4,7 +4,6 @@ import ferroworks.core.Dir;
 import ferroworks.core.Proto;
 import ferroworks.mod.Compass;
 import ferroworks.mod.Content;
-import ferroworks.mod.Gears;
 import ferroworks.mod.Giants;
 import ferroworks.mod.worldgen.DepositMap;
 import ferroworks.mod.worldgen.OilFields;
@@ -52,15 +51,6 @@ public class MachineItem extends BlockItem {
         } else if (machine.proto.kind() == Proto.Kind.PUMPJACK && !machine.proto.isControl()) {
             if (level.getBlockState(pos.below()).is(Content.OIL_SEEP)) return c;
             missing = "needs_oil";
-        } else if (Gears.is(machine.proto)) {
-            Direction side = c.getClickedFace();
-            BlockPos there = c.replacingClickedOnBlock() ? null : Gears.beside(level, machine.proto, pos.relative(side, -1), side);
-            if (there != null) c = BlockPlaceContext.at(c, there, side);
-            // Where something else stands, the context goes on to the place beside it.
-            boolean free = there == null || c.getClickedPos().equals(there) && !level.isOutsideBuildHeight(there);
-            pos = c.getClickedPos();
-            if (free && !Gears.clash(level, machine.proto, pos, Gears.axis(level, machine.proto, pos, side))) return c;
-            missing = free ? "gear.clash" : "gear.blocked";
         } else if (Giants.is(machine.proto)) {
             BlockPos seep = pos.below(), wrong = null;
             Dir front = MachineBlock.dir(machine.getStateForPlacement(c));
@@ -121,7 +111,6 @@ public class MachineItem extends BlockItem {
             case CHEST -> machine.proto.category().isEmpty() ? null : machine.proto.name();
             case TUNNEL -> "tunnel";
             case COUPLER -> "coupler";
-            case GEAR -> machine.proto.supply() == 0 ? "axle" : "gear_wheel";
             case SPLITTER -> "splitter";
             case PORT -> machine.proto.name();
             case CASING -> machine.proto.isShield() ? machine.proto.name() : "casing";

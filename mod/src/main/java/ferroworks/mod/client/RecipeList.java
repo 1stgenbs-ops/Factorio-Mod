@@ -56,7 +56,6 @@ final class RecipeList {
             if (!(made instanceof MachineItem m)) return PARTS;
             return switch (m.proto().kind()) {
                 case BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, PIPE, TUNNEL, TANK, PUMP, MOVER, VAT -> TRANSPORT;
-                case GEAR -> PARTS;
                 case POLE, SOLAR, BATTERY, BOILER, ENGINE, TURBINE, REACTOR, COOLER, HEAT_PIPE, EXCHANGER, COUPLER -> POWER;
                 case TURRET, WALL -> COMBAT;
                 case CASING -> m.proto().isShield() || m.proto().name().equals("concrete_casing") ? POWER : MACHINES;

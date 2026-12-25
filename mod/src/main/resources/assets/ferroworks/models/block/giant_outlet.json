@@ -2,14 +2,14 @@
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
+    "green": "ferroworks:block/giant_green",
+    "deep": "ferroworks:block/giant_deep",
+    "amber": "ferroworks:block/giant_amber",
     "dark": "ferroworks:block/giant_dark",
-    "deck": "ferroworks:block/giant_deck",
-    "side": "ferroworks:block/giant_side",
-    "red": "ferroworks:block/giant_red",
-    "cream": "ferroworks:block/giant_cream",
+    "pad": "ferroworks:block/giant_pad",
     "port": "ferroworks:block/giant_port",
     "pipe": "ferroworks:block/pipe",
-    "particle": "ferroworks:block/giant_dark"
+    "particle": "ferroworks:block/giant_green"
   },
   "elements": [
     {
@@ -20,48 +20,48 @@
       ],
       "to": [
         16,
-        3,
+        4,
         16
       ],
       "faces": {
         "north": {
-          "texture": "#side",
+          "texture": "#pad",
           "uv": [
             0,
-            13,
+            12,
             16,
             16
           ]
         },
         "south": {
-          "texture": "#side",
+          "texture": "#pad",
           "uv": [
             0,
-            13,
+            12,
             16,
             16
           ]
         },
         "east": {
-          "texture": "#side",
+          "texture": "#pad",
           "uv": [
             0,
-            13,
+            12,
             16,
             16
           ]
         },
         "west": {
-          "texture": "#side",
+          "texture": "#pad",
           "uv": [
             0,
-            13,
+            12,
             16,
             16
           ]
         },
         "up": {
-          "texture": "#deck",
+          "texture": "#pad",
           "uv": [
             0,
             0,
@@ -70,7 +70,7 @@
           ]
         },
         "down": {
-          "texture": "#dark",
+          "texture": "#pad",
           "uv": [
             0,
             0,
@@ -83,7 +83,7 @@
     {
       "from": [
         3,
-        3,
+        4,
         3
       ],
       "to": [
@@ -98,7 +98,7 @@
             3,
             3,
             13,
-            13
+            12
           ]
         },
         "south": {
@@ -107,7 +107,7 @@
             3,
             3,
             13,
-            13
+            12
           ]
         },
         "east": {
@@ -116,7 +116,7 @@
             3,
             3,
             13,
-            13
+            12
           ]
         },
         "west": {
@@ -125,11 +125,11 @@
             3,
             3,
             13,
-            13
+            12
           ]
         },
         "up": {
-          "texture": "#red",
+          "texture": "#green",
           "uv": [
             3,
             3,
@@ -138,7 +138,7 @@
           ]
         },
         "down": {
-          "texture": "#red",
+          "texture": "#green",
           "uv": [
             3,
             3,

@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 38412057,
+    "separation": 16,
+    "spacing": 42
+  },
+  "structures": [
+    {
+      "structure": "ferroworks:ruined_factory_compound",
+      "weight": 1
+    }
+  ]
+}

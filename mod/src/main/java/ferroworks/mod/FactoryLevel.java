@@ -255,7 +255,8 @@ public final class FactoryLevel {
             if (e.getLevel() instanceof ServerLevel l && ALL.containsKey(l)) get(l).loaded.remove(e.getChunk().getPos().toLong());
         });
         bus.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> {
-            if (e.getLevel() instanceof ServerLevel l) get(l).robots.placed(e.getPos());
+            // Machines only come after this event, see below.
+            if (e.getLevel() instanceof ServerLevel l && !(e.getPlacedBlock().getBlock() instanceof MachineBlock)) get(l).robots.placed(e.getPos());
         });
         bus.addListener((ChunkWatchEvent.Sent e) -> get(e.getLevel()).watched(e.getPlayer(), e.getPos()));
         bus.addListener((OnDatapackSyncEvent e) -> {
@@ -324,6 +325,7 @@ public final class FactoryLevel {
             level.destroyBlock(pos, true);
             return;
         }
+        robots.placed(pos);
     }
 
     private boolean create(MachineBlock block, BlockState s, BlockPos pos) {

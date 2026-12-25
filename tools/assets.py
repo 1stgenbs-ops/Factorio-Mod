@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 
 import combat
 import enemies as enemies_look
+import robots
 import small_machines
 
 ID = "ferroworks"
@@ -117,7 +118,7 @@ TECHNOLOGIES = {
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
     "faster_labs": ("Faster Labs", ["lab_speed_2"], 1, 1, 400, 30, [], 15, 1),
     "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
-} | combat.TECHNOLOGIES
+} | combat.TECHNOLOGIES | robots.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20}
 # What stands for a technology that only gives recipes.
@@ -133,7 +134,7 @@ ITEMS = {
     "battery": "Battery", "processing_unit": "Processing Unit", "electric_engine_unit": "Electric Engine Unit", "barrel": "Empty Barrel",
     "raw_uranium": "Raw Uranium", "uranium_235": "Uranium-235", "uranium_238": "Uranium-238", "fuel_cell": "Uranium Fuel Cell", "used_fuel_cell": "Used Fuel Cell",
     "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
-} | combat.ITEMS
+} | combat.ITEMS | robots.ITEMS
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
           "heavy_oil": ("Heavy Oil", (178, 74, 34)), "light_oil": ("Light Oil", (232, 180, 62)), "petroleum_gas": ("Petroleum Gas", (150, 84, 190)), "hot_steam": ("Superheated Steam", (246, 251, 255)),
@@ -1864,7 +1865,7 @@ def ingredient(item, count=None):
 # Productivity cards help with parts of other things, but not with machines or with plates from ingots, which could go in circles.
 PARTS = {"iron_gear", "iron_stick", "copper_cable", "circuit", "plastic", "sulfur", "advanced_circuit", "engine_unit", "red_science",
          "green_science", "blue_science", "solid_fuel", "fuel_cell",
-         "battery", "processing_unit", "electric_engine_unit"}
+         "battery", "processing_unit", "electric_engine_unit"} | robots.PARTS
 
 
 def fluid_recipe(file, category, seconds, ingredients, fluids, results, fluid_results, part=True, chances=None):
@@ -1926,7 +1927,7 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
-        *combat.MADE,
+        *combat.MADE, *robots.MADE,
         *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
         ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
         ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
@@ -2269,5 +2270,6 @@ if __name__ == "__main__":
     small_machines.write_all(sys.modules[__name__])
     enemies_look.write_all(sys.modules[__name__])
     combat.write_all(sys.modules[__name__])
+    robots.write_all(sys.modules[__name__])
     assembler_recipes()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

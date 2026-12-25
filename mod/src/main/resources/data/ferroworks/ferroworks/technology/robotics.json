@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:flying_robot_frame",
+  "requires": [
+    "ferroworks:electric_engines",
+    "ferroworks:batteries"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 75,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:flying_robot_frame"
+  ]
+}

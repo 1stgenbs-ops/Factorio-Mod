@@ -21,6 +21,7 @@ import ferroworks.mod.combat.Arsenal;
 import ferroworks.mod.link.PipeFluid;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchedRecipe;
+import ferroworks.mod.robot.Robots;
 import ferroworks.mod.swarm.Acid;
 import ferroworks.mod.swarm.MeterItem;
 import ferroworks.mod.swarm.NestBlock;
@@ -319,6 +320,7 @@ public final class Content {
         AMMO.put(uranium, 24);
         TAB.add(uranium);
         TAB.addAll(Arsenal.TAB);
+        TAB.addAll(Robots.TAB);
         skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0x4E4234);
         skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0x4A2622);
         skitter(Species.BIG_SPITTER, 0.98F, 1.5F, 0x2C3A4E);

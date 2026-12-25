@@ -9,6 +9,7 @@ import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchCommand;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.research.Technology;
+import ferroworks.mod.robot.Robots;
 import ferroworks.mod.swarm.SwarmCommand;
 import ferroworks.mod.swarm.SwarmLevel;
 import ferroworks.mod.worldgen.WorldRules;
@@ -30,6 +31,7 @@ public final class Ferroworks {
     public Ferroworks(IEventBus bus) {
         Content.register(bus);
         Arsenal.register(bus);
+        Robots.register(bus);
         SwarmLevel.init();
         WorldRules.init();
         bus.addListener(Packets::register);

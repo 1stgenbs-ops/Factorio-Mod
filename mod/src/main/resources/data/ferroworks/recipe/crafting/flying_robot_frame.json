@@ -1,0 +1,30 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 20,
+  "ingredients": [
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:battery",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:flying_robot_frame",
+      "count": 1
+    }
+  ],
+  "part": true
+}

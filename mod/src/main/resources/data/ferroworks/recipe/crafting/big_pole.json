@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:rods/iron",
+      "count": 8
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:big_pole",
+      "count": 1
+    }
+  ]
+}

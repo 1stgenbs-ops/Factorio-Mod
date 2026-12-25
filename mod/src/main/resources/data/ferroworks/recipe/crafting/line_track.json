@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:express_transport_belt",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 4
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:line_track",
+      "count": 1
+    }
+  ]
+}

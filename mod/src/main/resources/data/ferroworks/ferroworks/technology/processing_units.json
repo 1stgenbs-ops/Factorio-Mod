@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:processing_unit",
+  "requires": [
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 300,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:processing_unit"
+  ]
+}

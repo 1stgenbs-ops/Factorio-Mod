@@ -3,8 +3,8 @@ package ferroworks.mod.menu;
 import ferroworks.core.Catalog;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
-import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
+import ferroworks.core.Proto;
 import ferroworks.core.Recipe;
 import ferroworks.core.Shape;
 import ferroworks.core.Stack;
@@ -22,6 +22,7 @@ import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
+import ferroworks.core.power.Battery;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import ferroworks.mod.MachineRecipe;
@@ -54,7 +55,7 @@ public final class NodeMenu extends AbstractContainerMenu {
      * counted from the control block.
      */
     public static final int WIDTH = 5, HEIGHT = 6, DEPTH = 7, UNITS = 8, FAULT = 9, FAULT_CELL = 10, MISSING = 11, FAULT_X = 12, FAULT_Y = 13, FAULT_Z = 14;
-    /** The two halves of a number that is too large for one: units in a tank, or kilowatts from a turbine. */
+    /** The two halves of a number that is too large for one: units in a tank, kilowatts from a turbine, or kilojoules in a battery. */
     private static final int LARGE = 15;
     /** How many cards fit in, and what those inside do in thousandths. */
     public static final int CARD_SLOTS = 17, SPEED = 18, POWER = 19, POLLUTION = 20, EXTRA = 21;
@@ -63,8 +64,10 @@ public final class NodeMenu extends AbstractContainerMenu {
      * the burning cell in thousandths, and 1 after a shutdown.
      */
     public static final int DEGREES = 22, RODS = 23, MODE = 24, BURNING = 25, TRIPPED = 26;
+    /** Only for batteries: what goes in, or out if it is negative, in thousandths of the most that is possible. */
+    public static final int CURRENT = 27;
     /** How many there are of each of {@link Content#CARDS}. */
-    public static final int CARDS = 27;
+    public static final int CARDS = 28;
     /** Two numbers for each gauge: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
     public static final int FLUIDS = CARDS + 9;
 
@@ -89,7 +92,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         static Layout of(Proto p) {
             return switch (p.kind()) {
                 case CHEST -> new Layout(p.supply(), 0, -1);
-                case CRAFTER -> p.category().equals("oil_processing") ? new Layout(0, 0, -1) : p.ports().size() > 0 ? new Layout(2, 1, -1)
+                case CRAFTER -> p.category().equals("oil_processing") ? new Layout(0, 0, -1) : p.category().equals("chemistry") ? new Layout(2, 1, -1)
                         : p.category().equals("centrifuging") ? new Layout(2, 2, -1) : new Layout(4, 1, p.burner() ? 5 : -1);
                 case REACTOR -> new Layout(1, 1, -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
@@ -109,7 +112,9 @@ public final class NodeMenu extends AbstractContainerMenu {
         static Gauges of(Proto p) {
             if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
             return switch (p.shape()) {
-                case FURNACE -> new Gauges(0, 0);
+                case FURNACE, BANK -> new Gauges(0, 0);
+                case LINE -> new Gauges(1, 0);
+                case VESSEL -> new Gauges(2, 1);
                 case TOWER -> new Gauges(2, 3);
                 case TANK -> new Gauges(1, 0);
                 case TURBINE, REACTOR, COOLER -> new Gauges(1, 1);
@@ -136,6 +141,11 @@ public final class NodeMenu extends AbstractContainerMenu {
     public static boolean hasMenu(Proto p) {
         return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
                 || p.shape() != null || p.slots() > 0 || p.burner() && p.kind() != Kind.INSERTER;
+    }
+
+    /** False for a recipe with more fluids than the machine has openings. */
+    private static boolean hasRoom(Proto p, MachineRecipe r) {
+        return p.shape() != null || r.fluids().size() <= p.ports().in().size() && r.fluidResults().size() <= p.ports().out().size();
     }
 
     /** True when the machine holds items, even if it has no screen. */
@@ -171,7 +181,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node);
         data = node == null ? new SimpleContainerData(FLUIDS + 2 * gauges.size()) : new NodeData();
         recipes = inv.player.level().getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
-                .filter(h -> h.value().category().equals(proto.category()) && h.value().usable())
+                .filter(h -> h.value().category().equals(proto.category()) && h.value().usable() && hasRoom(proto, h.value()))
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
 
         if (proto.kind() == Kind.CHEST) {
@@ -206,7 +216,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         @Override
         public int get(int i) {
             return switch (i) {
-                case PROGRESS -> node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left()
+                case PROGRESS -> node instanceof Battery b && b.capacity() > 0 ? (int) (b.charge() * 1000 / b.capacity()) : node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left()
                         : node instanceof Cooler c && c.most() > 0 ? (int) (c.cooled() * 1000 / c.most()) : 0;
                 case FUEL -> node instanceof Machine m && m.burner != null && m.burner.energyMax > 0
                         ? (int) (m.burner.energy * 1000 / m.burner.energyMax) : 0;
@@ -220,6 +230,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case POWER -> node instanceof Machine m ? m.cardPower() : 0;
                 case POLLUTION -> node instanceof Machine m ? m.cardPollution() : 0;
                 case EXTRA -> node instanceof Machine m ? m.cardExtra() : 0;
+                case CURRENT -> node instanceof Battery b && b.rate() > 0 ? (int) (b.moved * 1000 / b.rate()) : 0;
                 case DEGREES -> node instanceof Reactor r ? r.degrees() : 0;
                 case RODS -> node instanceof Reactor r ? r.rods() : 0;
                 case MODE -> node instanceof Reactor r ? r.mode() : 0;
@@ -233,6 +244,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             return switch (node) {
                 case Vat v -> v.amount() / FluidNode.UNIT;
                 case Turbine t -> t.output * 20 / 1000;
+                case Battery b -> b.charge() / 1000;
                 case Reactor r -> r.made() * 20 / 1000;
                 case Cooler c -> c.cooled() * 20 / FluidNode.UNIT;
                 default -> 0;
@@ -308,7 +320,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The units in a tank, the kilowatts that a turbine or reactor makes, or the units of steam that a tower cools. */
+    /** The units in a tank, the kilowatts that a turbine or reactor makes, the units of steam that a tower cools, or the kilojoules in a battery. */
     public int largeNumber() {
         return (data.get(LARGE) << 15) + data.get(LARGE + 1);
     }

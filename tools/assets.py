@@ -22,6 +22,12 @@ MACHINES = {
     "transport_belt": "Transport Belt", "fast_transport_belt": "Fast Transport Belt",
     "underground_belt": "Underground Belt", "fast_underground_belt": "Fast Underground Belt",
     "splitter": "Splitter", "fast_splitter": "Fast Splitter",
+    "express_transport_belt": "Express Transport Belt", "express_underground_belt": "Express Underground Belt", "express_splitter": "Express Splitter",
+    "steel_chest": "Steel Storage Chest", "fluid_pump": "Fluid Pump", "big_pole": "Big Electric Pole", "substation": "Substation",
+    "solar_panel": "Solar Panel", "accumulator": "Accumulator",
+    "chemical_reactor": "Chemical Reactor Control", "stirrer": "Stirrer",
+    "assembly_line": "Assembly Line Control", "line_track": "Line Track", "robot_arm": "Robot Arm",
+    "battery_bank": "Battery Bank Control", "battery_cell": "Battery Cell",
     "burner_inserter": "Burner Inserter", "inserter": "Inserter", "long_inserter": "Long-Handed Inserter",
     "fast_inserter": "Fast Inserter", "wooden_chest": "Wooden Storage Chest", "iron_chest": "Iron Storage Chest",
     "burner_drill": "Burner Drill", "electric_drill": "Electric Drill", "stone_furnace": "Stone Furnace",
@@ -43,13 +49,15 @@ MACHINES = {
     "cooling_tower": "Cooling Tower Control", "cooling_fins": "Cooling Fins", "centrifuge": "Centrifuge",
 }
 FLOORS = {"concrete": "Concrete", "hazard_concrete": "Hazard Concrete", "refined_concrete": "Refined Concrete", "refined_hazard_concrete": "Refined Hazard Concrete"}
-GROUND = {"ash": "Ash", "ash_rock": "Ash Rock"}
+GROUND = {"ash": "Ash", "ash_rock": "Ash Rock", "rust_soil": "Rust Soil", "rust_rock": "Iron-Stained Rock", "tar": "Tar"}
+# title and what is in it, besides an empty one
+BARRELS = ("water", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas", "sulfuric_acid", "lubricant")
 # name: title, requires, red packs, green packs, units, seconds, unlocks, percent of lab speed, then maybe blue packs and machine recipes
 TECHNOLOGIES = {
     "automation": ("Automation", [], 1, 0, 10, 10, ["assembler", "long_inserter"], 0),
     "logistics": ("Logistics", [], 1, 0, 20, 15, ["underground_belt", "splitter"], 0),
     "electric_mining": ("Electric Mining", [], 1, 0, 25, 10, ["electric_drill"], 0),
-    "steel_processing": ("Steel Processing", [], 1, 0, 50, 5, ["steel_plate"], 0),
+    "steel_processing": ("Steel Processing", [], 1, 0, 50, 5, ["steel_plate", "steel_chest"], 0),
     "power_coupling": ("Power Coupling", [], 1, 0, 20, 10, ["power_coupler"], 0),
     "gun_turrets": ("Gun Turrets", [], 1, 0, 10, 10, ["gun_turret"], 0),
     "walls": ("Reinforced Walls", [], 1, 0, 10, 10, ["wall"], 0),
@@ -59,11 +67,11 @@ TECHNOLOGIES = {
     "piercing_rounds": ("Piercing Rounds", ["gun_turrets", "green_science", "steel_processing"], 1, 1, 20, 15, ["piercing_magazine"], 0),
     "steel_furnaces": ("Steel Furnaces", ["green_science", "steel_processing"], 1, 1, 75, 30, ["steel_furnace"], 0),
     "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 100, 30, [], 20),
-    "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 120, 30, ["medium_pole"], 0),
+    "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 120, 30, ["medium_pole", "big_pole"], 0),
     "logistics_2": ("Logistics 2", ["green_science"], 1, 1, 200, 30, ["fast_transport_belt", "fast_underground_belt", "fast_splitter"], 0),
     "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 100, 30, ["alloy_frame", "input_block", "output_block", "assembly_hall"], 0),
     "engines": ("Engines", ["green_science", "steel_processing"], 1, 1, 100, 15, ["engine_unit"], 0),
-    "fluid_handling": ("Fluid Handling", ["automation_2", "engines"], 1, 1, 50, 15, ["underground_pipe", "storage_tank"], 0),
+    "fluid_handling": ("Fluid Handling", ["automation_2", "engines"], 1, 1, 50, 15, ["underground_pipe", "storage_tank", "fluid_pump", "barrel"], 0),
     "oil_gathering": ("Oil Gathering", ["fluid_handling"], 1, 1, 100, 30, ["pumpjack"], 0),
     "oil_processing": ("Oil Processing", ["oil_gathering"], 1, 1, 100, 30, ["oil_refinery", "chemical_plant"], 0, 0, ["chemistry/solid_fuel_from_petroleum_gas"]),
     "plastics": ("Plastics", ["oil_processing"], 1, 1, 200, 30, ["plastic"], 0),
@@ -90,10 +98,21 @@ TECHNOLOGIES = {
     "cooling_towers": ("Cooling Towers", ["nuclear_power"], 1, 1, 250, 30, ["cooling_tower", "concrete_casing", "cooling_fins"], 0, 1),
     "fuel_recycling": ("Fuel Recycling", ["nuclear_power"], 1, 1, 500, 30, [], 0, 1, ["centrifuging/fuel_recycling"]),
     "enrichment": ("Uranium Enrichment", ["uranium_processing"], 1, 1, 1500, 30, [], 0, 1, ["centrifuging/enrichment"]),
+    "solar_energy": ("Solar Energy", ["power_distribution"], 1, 1, 250, 30, ["solar_panel"], 0),
+    "batteries": ("Batteries", ["sulfur"], 1, 1, 150, 30, ["battery"], 0),
+    "accumulators": ("Accumulators", ["batteries", "power_distribution"], 1, 1, 150, 30, ["accumulator"], 0),
+    "battery_banks": ("Battery Banks", ["accumulators", "big_machines", "blue_science"], 1, 1, 250, 30, ["battery_bank", "battery_cell"], 0, 1),
+    "power_distribution_2": ("Power Distribution 2", ["power_distribution", "blue_science"], 1, 1, 100, 45, ["substation"], 0, 1),
+    "lubricant": ("Lubricant", ["advanced_oil"], 1, 1, 50, 30, [], 0, 1, ["chemistry/lubricant"]),
+    "electric_engines": ("Electric Engines", ["lubricant"], 1, 1, 50, 30, ["electric_engine_unit"], 0, 1),
+    "logistics_3": ("Logistics 3", ["logistics_2", "lubricant"], 1, 1, 300, 15, ["express_transport_belt", "express_underground_belt", "express_splitter"], 0, 1),
+    "processing_units": ("Processing Units", ["blue_science"], 1, 1, 300, 30, ["processing_unit"], 0, 1),
+    "chemical_reactors": ("Chemical Reactors", ["big_machines", "advanced_oil"], 1, 1, 250, 30, ["chemical_reactor", "stirrer"], 0, 1),
+    "assembly_lines": ("Assembly Lines", ["big_machines", "electric_engines", "logistics_3"], 1, 1, 400, 30, ["assembly_line", "line_track", "robot_arm"], 0, 1),
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
 }
 # What stands for a technology that only gives recipes.
-ICONS = {"advanced_oil": "oil_refinery", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"}
+ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"}
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin", "uranium": "raw_uranium"}
 ITEMS = {
@@ -102,13 +121,16 @@ ITEMS = {
     "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
     "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
     "plastic": "Plastic Bar", "sulfur": "Sulfur", "solid_fuel": "Solid Fuel", "advanced_circuit": "Advanced Circuit", "engine_unit": "Engine Unit",
+    "battery": "Battery", "processing_unit": "Processing Unit", "electric_engine_unit": "Electric Engine Unit", "barrel": "Empty Barrel",
     "raw_uranium": "Raw Uranium", "uranium_235": "Uranium-235", "uranium_238": "Uranium-238", "fuel_cell": "Uranium Fuel Cell", "used_fuel_cell": "Used Fuel Cell",
     "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
 }
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
           "heavy_oil": ("Heavy Oil", (178, 74, 34)), "light_oil": ("Light Oil", (232, 180, 62)), "petroleum_gas": ("Petroleum Gas", (150, 84, 190)), "hot_steam": ("Superheated Steam", (246, 251, 255)),
-          "used_steam": ("Used Steam", (180, 188, 200)), "sulfuric_acid": ("Sulfuric Acid", (216, 224, 74))}
+          "used_steam": ("Used Steam", (180, 188, 200)), "sulfuric_acid": ("Sulfuric Acid", (216, 224, 74)),
+          "lubricant": ("Lubricant", (79, 168, 60))}
+ITEMS |= {f"{k}_barrel": f"{FLUIDS[k][0]} Barrel" for k in BARRELS}
 # name: title, shell colour, spot colour
 SKITTERS = {"small": ((185, 138, 78), (120, 82, 44)), "medium": ((168, 69, 58), (98, 36, 34)),
             "big": ((74, 111, 165), (38, 58, 98)), "giant": ((79, 138, 75), (38, 76, 42))}
@@ -289,7 +311,8 @@ def item_model(name, parent=None, **extra):
 
 def belts():
     save(noise(16, (92, 92, 98), 0.05, 1), "block/belt_side")
-    for pre, name, step, mark, paint in (("", "", 3, (232, 184, 50), (214, 168, 44)), ("fast_", "fast_", 6, (222, 70, 54), (196, 58, 46))):
+    for pre, name, step, mark, paint in (("", "", 3, (232, 184, 50), (214, 168, 44)), ("fast_", "fast_", 6, (222, 70, 54), (196, 58, 46)),
+                                         ("express_", "express_", 9, (76, 168, 240), (58, 126, 200))):
         belt_textures(f"{pre}belt", step, mark)
         save(panel(paint, 2), f"block/{pre}belt_hood")
         belt, side = f"{pre}belt_straight", "belt_side"
@@ -340,7 +363,7 @@ def inserters():
 
 
 def chests():
-    for name, c, lines in (("wooden_chest", (156, 112, 64), True), ("iron_chest", METAL["iron"], False)):
+    for name, c, lines in (("wooden_chest", (156, 112, 64), True), ("iron_chest", METAL["iron"], False), ("steel_chest", METAL["steel"], False)):
         side = noise(16, c, 0.06, 6)
         d = ImageDraw.Draw(side)
         if lines:
@@ -413,7 +436,7 @@ def machines():
     a2 = (92, 138, 110)
     top = panel(a2, 35)
     ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a2, 0.5), shade(a2, 1.2))
-    cube("assembler_2", panel(a2, 36), top, gear_face(a2, False, 37), gear_face(a2, True, 37))
+    cube("assembler_2", panel(a2, 36), top, gear_face(a2, False, 37), gear_face(a2, True, 37), port(panel(a2, 36), None))
 
     def flasks(lit):
         w = (206, 210, 214)
@@ -498,13 +521,13 @@ def machines():
     def boiler(lit):
         return fire(panel(b, 21), (3, 7, 12, 13), lit)
 
-    def port(img, inner):
+    def hole(img, inner):
         d = ImageDraw.Draw(img)
         d.ellipse((4, 4, 11, 11), (92, 94, 100), (60, 60, 66))
         d.ellipse((6, 6, 9, 9), inner)
         return img
 
-    cube("boiler", port(panel(b, 22), (52, 96, 190)), port(panel(b, 23), (226, 226, 230)), boiler(False), boiler(True))
+    cube("boiler", hole(panel(b, 22), (52, 96, 190)), hole(panel(b, 23), (226, 226, 230)), boiler(False), boiler(True))
 
     def wheel(lit):
         img = panel(dark, 24)
@@ -515,12 +538,12 @@ def machines():
             d.line([(8 - 5 * math.cos(t), 8 - 5 * math.sin(t)), (8 + 5 * math.cos(t), 8 + 5 * math.sin(t))], shade(b, 0.8))
         return lamp(img, 7, 7, lit)
 
-    s = port(panel(dark, 25), (226, 226, 230))
+    s = hole(panel(dark, 25), (226, 226, 230))
     cube("steam_engine", s, s, wheel(False), wheel(True))
 
     c = (84, 124, 130)
     save(panel(c, 26), "block/offshore_pump")
-    save(port(panel(c, 27), (52, 96, 190)), "block/offshore_pump_port")
+    save(hole(panel(c, 27), (52, 96, 190)), "block/offshore_pump_port")
     model("block/offshore_pump", {"side": "offshore_pump_port", "body": "offshore_pump", "pipe": "pipe"}, [
         box((2, 0, 2), (14, 8, 14), "body"), box((5, 5, 0), (11, 11, 16), {"north": "side", "south": "side", "*": "pipe"}),
         box((0, 5, 5), (16, 11, 11), {"east": "side", "west": "side", "*": "pipe"}), box((5, 8, 5), (11, 16, 11), {"up": "side", "*": "pipe"})])
@@ -925,7 +948,7 @@ def nuclear():
         d.line([(x, y), (x + n, y)], (48, 46, 48))
         d.line([(x, y + 1), (x + n - 1, y + 1)], (92, 88, 88))
     save(img, "block/ash_rock")
-    for name in (*FLOORS, *GROUND):
+    for name in (*FLOORS, "ash", "ash_rock"):
         write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}})
         write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
         item_model(name, name)
@@ -943,6 +966,218 @@ def nuclear():
                     img.putpixel((x, y), (k, k, min(255, k + 3), round(255 * a)))
         save(img, f"particle/plume_{i}")
     write(ASSETS / "particles/plume.json", {"textures": [f"{ID}:plume_{i}" for i in range(4)]})
+
+
+def big_machines_2():
+    """Chemical reactor, assembly line and battery bank."""
+    bronze = METAL["bronze"]
+
+    def flask(img, d, lit):
+        c = (96, 222, 120) if lit else (66, 122, 82)
+        d.rectangle((7, 4, 8, 6), (196, 212, 222))
+        d.polygon([(7, 7), (8, 7), (11, 11), (4, 11)], c, (196, 212, 222))
+        if lit:
+            d.point((7, 9), (214, 255, 220))
+
+    def conveyor(img, d, lit):
+        c = (255, 206, 88) if lit else (134, 118, 76)
+        d.line([(4, 11), (11, 11)], (150, 158, 170))
+        for x in (4, 7, 10):
+            d.rectangle((x, 9, x + 1, 10), c)
+        d.line([(5, 4), (8, 4), (8, 7)], (206, 214, 224))
+        d.point((7, 7), (206, 214, 224))
+        d.point((9, 7), (206, 214, 224))
+
+    def charge(img, d, lit):
+        d.rectangle((5, 5, 10, 11), (36, 42, 50), (150, 158, 170))
+        d.rectangle((7, 4, 8, 4), (150, 158, 170))
+        for y in (6, 8, 10):
+            d.line([(6, y), (9, y)], (88, 240, 208) if lit else (52, 92, 92))
+
+    control("chemical_reactor", "steel_casing", bronze, flask)
+    control("assembly_line", "steel_casing", bronze, conveyor)
+    control("battery_bank", "steel_casing", bronze, charge)
+
+    # A shaft with six paddles. In a finished reactor the game draws it, because it turns.
+    c = (190, 198, 206)
+    img = noise(16, c, 0.03, 150)
+    d = ImageDraw.Draw(img)
+    d.line([(0, 0), (0, 15)], shade(c, 1.12))
+    d.line([(15, 0), (15, 15)], shade(c, 0.72))
+    save(img, "block/stirrer")
+    save(noise(16, bronze, 0.04, 151), "block/stirrer_hub")
+    paddles = [box((x, y, 7.5), (x + 5, y + 4, 8.5), "metal") for x in (0.5, 10.5) for y in (2, 10)]
+    paddles += [box((7.5, y, z), (8.5, y + 4, z + 5), "metal") for z in (0.5, 10.5) for y in (2, 10)]
+    model("block/stirrer", {"metal": "stirrer", "hub": "stirrer_hub"}, [box((7, 0, 7), (9, 16, 9), "metal"), box((6, 5.5, 6), (10, 10.5, 10), "hub"),
+        box((2, 7.5, 7.5), (14, 8.5, 8.5), "hub"), box((7.5, 7.5, 2), (8.5, 8.5, 14), "hub"), *paddles])
+
+    # Rollers between two rails.
+    save(noise(16, (88, 94, 106), 0.05, 152), "block/line_track")
+    img = noise(16, (52, 54, 60), 0.05, 153)
+    d = ImageDraw.Draw(img)
+    for y in range(1, 16, 4):
+        d.rectangle((0, y, 15, y + 1), (150, 156, 166))
+        d.line([(0, y + 2), (15, y + 2)], (34, 36, 40))
+        d.line([(7, y), (8, y)], (240, 190, 70))
+    save(img, "block/line_track_top")
+    model("block/line_track", {"side": "line_track", "top": "line_track_top"}, [
+        box((2, 3, 0), (14, 6, 16), {"up": "top", "*": "side"}), box((1, 3, 0), (2, 7, 16), "side"), box((14, 3, 0), (15, 7, 16), "side"),
+        *(box((x, 0, z), (x + 2, 3, z + 2), "side") for x in (2, 12) for z in (2, 12))])
+
+    # The arm itself moves, so the game draws it on this foot.
+    save(panel((232, 158, 44), 154), "block/robot_arm")
+    save(panel((66, 70, 80), 155), "block/robot_arm_foot")
+    foot = [box((2, 0, 2), (14, 3, 14), "foot"), box((4, 3, 4), (12, 9, 12), "body"), box((5.5, 9, 5.5), (10.5, 12, 10.5), "foot")]
+    model("block/robot_arm", {"body": "robot_arm", "foot": "robot_arm_foot"}, foot)
+    model("block/robot_arm_item", {"body": "robot_arm", "foot": "robot_arm_foot"}, foot + [
+        box((6.5, 12, 6.5), (9.5, 21, 9.5), "body"), box((6.5, 19, -1), (9.5, 22, 9.5), "body"), box((7, 15, -1), (9, 19, 1), "foot")])
+
+    # Cells with a slot in the middle of each side, in which the game lets the charge rise.
+    img = noise(16, (58, 66, 78), 0.04, 156)
+    d = ImageDraw.Draw(img)
+    for x in (0, 15):
+        d.line([(x, 0), (x, 15)], (104, 114, 128))
+    for y in (0, 15):
+        d.line([(0, y), (15, y)], (36, 42, 50))
+    for y in (3, 6, 9, 12):
+        for x in (2, 11):
+            d.line([(x, y), (x + 2, y)], (42, 48, 58))
+    d.rectangle((6, 0, 9, 15), (16, 20, 24), (92, 102, 116))
+    d.rectangle((7, 0, 8, 15), (22, 30, 34))
+    save(img, "block/battery_cell")
+    img = noise(16, (74, 84, 98), 0.04, 157)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 15, 15), None, (104, 114, 128))
+    for x, c in ((3, (206, 70, 58)), (10, (70, 128, 206))):
+        d.rectangle((x, 6, x + 2, 9), c, shade(c, 0.6))
+    save(img, "block/battery_cell_top")
+    model("block/battery_cell", {"side": "battery_cell", "top": "battery_cell_top"}, [box((0, 0, 0), (16, 16, 16), {"up": "top", "down": "top", "*": "side"})])
+    for name in ("stirrer", "line_track", "robot_arm", "battery_cell"):
+        variants(name, {"": name})
+    for name in ("stirrer", "line_track", "battery_cell"):
+        item_model(name, name)
+    item_model("robot_arm", "robot_arm_item", display={"gui": {"rotation": [30, 225, 0], "translation": [0, -2, 0], "scale": [0.48, 0.48, 0.48]}})
+
+
+def sun_and_batteries():
+    # Dark blue glass in a light frame, tilted a little.
+    img = noise(16, (30, 46, 92), 0.08, 160)
+    d = ImageDraw.Draw(img)
+    for v in (0, 5, 10, 15):
+        d.line([(v, 0), (v, 15)], (168, 178, 192))
+        d.line([(0, v), (15, v)], (168, 178, 192))
+    for x in (1, 6, 11):
+        for y in (1, 6, 11):
+            d.line([(x + 1, y), (x + 1, y + 3)], (60, 86, 146))
+            d.line([(x, y + 2), (x + 2, y)], (92, 126, 192))
+    save(img, "block/solar_panel")
+    save(noise(16, (132, 140, 152), 0.05, 161), "block/solar_panel_frame")
+    model("block/solar_panel", {"glass": "solar_panel", "frame": "solar_panel_frame"}, [
+        box((0, 5, 0), (16, 7, 16), {"up": "glass", "*": "frame"}), box((6, 1, 6), (10, 5, 10), "frame"), box((3, 0, 3), (13, 1, 13), "frame")])
+    variants("solar_panel", {"": "solar_panel"})
+    item_model("solar_panel", "solar_panel")
+
+    c = (104, 112, 124)
+    top = panel(c, 162)
+    d = ImageDraw.Draw(top)
+    for x, k in ((3, METAL["copper"]), (9, METAL["tin"])):
+        d.ellipse((x, 5, x + 3, 9), k, shade(k, 0.6))
+    save(top, "block/accumulator_top")
+    for charge in range(5):
+        img = panel(c, 163)
+        d = ImageDraw.Draw(img)
+        d.rectangle((5, 2, 10, 13), (24, 28, 34), shade(c, 0.6))
+        for i in range(4):
+            y = 11 - i * 3
+            d.rectangle((6, y, 9, y + 1), (88, 240, 208) if i < charge else (44, 54, 60))
+        save(img, f"block/accumulator_{charge}")
+        posts = [box((x, 13, 6), (x + 3, 16, 9), "post") for x in (3, 10)]
+        model(f"block/accumulator_{charge}", {"side": f"accumulator_{charge}", "top": "accumulator_top", "post": "stirrer_hub"},
+              [box((1, 0, 1), (15, 13, 15), {"up": "top", "down": "top", "*": "side"}), *posts])
+    write(ASSETS / "blockstates/accumulator.json", {"variants": {f"charge={i}": ref(f"accumulator_{i}") for i in range(5)}})
+    item_model("accumulator", "accumulator_2")
+
+    # A box between two pipes, with arrows that light up while it pumps.
+    c = (84, 112, 150)
+    for suffix, glow in (("", (62, 76, 92)), ("_on", (110, 220, 150))):
+        img = panel(c, 164)
+        d = ImageDraw.Draw(img)
+        d.rectangle((3, 2, 12, 13), (30, 34, 42), shade(c, 0.6))
+        for y in (3, 8):
+            for i in range(4):
+                d.line([(7 - i, y + i), (8 + i, y + i)], glow)
+        save(img, f"block/fluid_pump_top{suffix}")
+        model(f"block/fluid_pump{suffix}", {"side": "fluid_pump", "top": f"fluid_pump_top{suffix}", "pipe": "pipe", "end": "fluid_pump_end"}, [
+            box((2, 2, 3), (14, 14, 13), {"up": "top", "north": "end", "south": "end", "*": "side"}),
+            box((5, 5, 0), (11, 11, 16), "pipe"), box((4.5, 4.5, 0), (11.5, 11.5, 1.5), "pipe"), box((4.5, 4.5, 14.5), (11.5, 11.5, 16), "pipe")])
+    img = panel(c, 165)
+    d = ImageDraw.Draw(img)
+    for x in (5, 8, 11):
+        d.line([(x, 4), (x, 11)], shade(c, 0.55))
+    save(img, "block/fluid_pump")
+    save(port(panel(c, 166), None), "block/fluid_pump_end")
+    variants("fluid_pump", {"active=false": "fluid_pump", "active=true": "fluid_pump_on"})
+    item_model("fluid_pump", "fluid_pump")
+
+    # A mast of four struts with two pairs of arms.
+    save(noise(16, (150, 156, 166), 0.05, 167), "block/big_pole")
+    save(noise(16, (188, 214, 206), 0.05, 168), "block/insulator")
+    mast = [box((x, 0, z), (x + 1.5, 16, z + 1.5), "pole") for x in (4.5, 10) for z in (4.5, 10)]
+    mast += [box((4.5, y, 4.5), (11.5, y + 1, 11.5), "pole") for y in (0, 5, 10)]
+    mast += [box((0, y, 7.2), (16, y + 1.2, 8.8), "pole") for y in (8, 14.8)]
+    mast += [box((x, y, 7.3), (x + 1.4, y + 2.2, 8.7), "tip") for x in (0.2, 14.4) for y in (5.8, 12.6)]
+    model("block/big_pole", {"pole": "big_pole", "tip": "insulator"}, mast)
+    variants("big_pole", {"": "big_pole"})
+    item_model("big_pole", "big_pole")
+
+    c = (134, 142, 150)
+    img = panel(c, 169)
+    d = ImageDraw.Draw(img)
+    for x in range(3, 13, 2):
+        d.line([(x, 3), (x, 10)], shade(c, 0.55))
+    d.rectangle((6, 12, 9, 13), (232, 190, 60))
+    save(img, "block/substation")
+    save(panel(shade(c, 0.85), 170), "block/substation_top")
+    coils = [box((x, 9, z), (x + 3, 14, z + 3), "coil") for x in (2, 11) for z in (2, 11)]
+    model("block/substation", {"side": "substation", "top": "substation_top", "coil": "power_coupler_core", "tip": "insulator"}, [
+        box((1, 0, 1), (15, 9, 15), {"up": "top", "*": "side"}), *coils, box((6.5, 9, 6.5), (9.5, 16, 9.5), "tip")])
+    variants("substation", {"": "substation"})
+    item_model("substation", "substation")
+
+
+def wild_ground():
+    """Rust Flats and Tar Basin."""
+    c = (176, 96, 48)
+    img = noise(16, c, 0.09, 171)
+    rng = random.Random(172)
+    for _ in range(16):
+        img.putpixel((rng.randrange(16), rng.randrange(16)), (rng.choice([(206, 128, 66), (138, 66, 36)])) + (255,))
+    save(img, "block/rust_soil")
+    img = noise(16, (138, 84, 62), 0.07, 173)
+    d = ImageDraw.Draw(img)
+    for x, y, n, k in ((0, 2, 9, (172, 88, 44)), (7, 5, 8, (112, 66, 52)), (2, 8, 7, (190, 104, 50)), (0, 11, 12, (112, 66, 52)), (9, 13, 6, (172, 88, 44))):
+        d.line([(x, y), (x + n, y)], k)
+        d.line([(x + 1, y + 1), (x + n - 2, y + 1)], shade(k, 0.86))
+    save(img, "block/rust_rock")
+    # Slow swells on black.
+    frames, turn = 16, 2 * math.pi
+    img = Image.new("RGBA", (16, 16 * frames))
+    for t in range(frames):
+        for y in range(16):
+            for x in range(16):
+                a, b, c = x / 16 * turn, y / 16 * turn, t / frames * turn
+                v = math.sin(a + 1.4 * math.sin(b + c)) + 0.7 * math.sin(2 * b + a - c)
+                k = 17 + 5 * v + (26 if v > 1.45 else 0)
+                img.putpixel((x, y + 16 * t), (round(k + 1), round(k), round(k + 4 + (8 if v > 1.45 else 0)), 255))
+    save(img, "block/tar")
+    write(ASSETS / "textures/block/tar.png.mcmeta", {"animation": {"frametime": 9, "interpolate": True}})
+    for name in ("rust_soil", "rust_rock", "tar"):
+        parent = {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}}
+        if name == "tar":
+            parent = {"parent": "minecraft:block/block", "textures": {"all": f"{ID}:block/tar", "particle": f"{ID}:block/tar"}, "elements": [box((0, 0, 0), (16, 15, 16), "all")]}
+        write(ASSETS / f"models/block/{name}.json", parent)
+        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
+        item_model(name, name)
 
 
 def cards():
@@ -1377,6 +1612,44 @@ def items():
         for y in (6, 9):
             d.line([(6, y), (9, y)], shade(k, 0.6))
         save(img, f"item/{name}")
+    img, d = blank()
+    d.rectangle((4, 4, 11, 14), (70, 78, 90), (40, 46, 54))
+    d.rectangle((5, 5, 10, 7), METAL["copper"])
+    d.rectangle((6, 2, 9, 3), (196, 204, 212), (120, 126, 134))
+    d.line([(5, 8), (5, 13)], (112, 122, 136))
+    d.line([(6, 10), (9, 10)], (88, 240, 208))
+    d.line([(7, 9), (7, 11)], (88, 240, 208))
+    save(img, "item/battery")
+    img, d = blank()
+    d.rectangle((2, 2, 13, 13), (44, 84, 176), (24, 46, 108))
+    d.rectangle((5, 5, 10, 10), (40, 42, 50), (190, 198, 210))
+    d.rectangle((7, 7, 8, 8), (120, 220, 255))
+    for v in (4, 7, 10):
+        for a, b in (((v, 3), (v, 4)), ((v, 11), (v, 12)), ((3, v), (4, v)), ((11, v), (12, v))):
+            d.line([a, b], (232, 196, 86))
+    save(img, "item/processing_unit")
+    img, d = blank()
+    d.rectangle((2, 5, 11, 12), (92, 104, 122), (52, 60, 72))
+    for x in (4, 6, 8):
+        d.line([(x, 6), (x, 11)], METAL["copper"])
+    d.rectangle((12, 8, 14, 9), (206, 212, 220))
+    d.rectangle((4, 13, 9, 13), (52, 60, 72))
+    d.rectangle((4, 3, 7, 4), (232, 190, 60), (150, 118, 40))
+    save(img, "item/electric_engine_unit")
+    for name in ("barrel", *(f"{k}_barrel" for k in BARRELS)):
+        img, d = blank()
+        c = (138, 146, 158)
+        d.rectangle((3, 2, 12, 14), c, shade(c, 0.5))
+        d.line([(4, 3), (4, 13)], shade(c, 1.3))
+        d.line([(11, 3), (11, 13)], shade(c, 0.75))
+        if name != "barrel":
+            k = FLUIDS[name.removesuffix("_barrel")][1]
+            d.rectangle((4, 6, 11, 10), k)
+            d.line([(4, 6), (4, 10)], tuple(min(255, v + 50) for v in k))
+            d.rectangle((5, 1, 10, 2), k, shade(k, 0.6))
+        for y in (5, 11):
+            d.line([(3, y), (12, y)], shade(c, 0.6))
+        save(img, f"item/{name}")
     for name in ITEMS:
         item_model(name)
 
@@ -1511,11 +1784,14 @@ def language():
         "worth.furnace": "As good as %s electric furnaces", "worth.tower": "As good as %s refineries", "worth.turbine": "As good as %s steam engines",
         "empty.reactor": "Needs at least one full column of fuel channels with a control rod above it", "empty.cooler": "Needs at least one full layer of cooling fins",
         "worth.reactor": "Makes up to %s MW of heat", "worth.cooler": "Cools up to %s steam per second",
-        "worth.tank": "Holds %s units", "needed": "Still needed:", "blueprint": "Click the control block with an empty blueprint to see and add them"}.items()}
+        "worth.tank": "Holds %s units", "empty.vessel": "Needs at least one stirrer", "worth.vessel": "As good as %s chemical plants",
+        "empty.line": "Needs at least one station of two robot arms", "worth.line": "As good as %s Assemblers Mk 2",
+        "empty.bank": "Needs at least one full layer of battery cells", "worth.bank": "As good as %s accumulators", "needed": "Still needed:", "blueprint": "Click the control block with an empty blueprint to see and add them"}.items()}
     t |= {f"message.{ID}.cell.{k}": v for k, v in {
         "edge": "casing", "wall": "casing, glass, input or output block", "control": "control block", "open": "nothing", "coil": "heating coil",
         "tray": "distillation tray", "shaft": "turbine shaft", "blade": "turbine blade", "shield_edge": "shielded casing",
-        "shield_wall": "shielded casing, glass, input or output block", "fuel": "fuel channel", "rod": "control rod", "fin": "cooling fins"}.items()}
+        "shield_wall": "shielded casing, glass, input or output block", "fuel": "fuel channel", "rod": "control rod", "fin": "cooling fins",
+        "stirrer": "stirrer", "track": "line track", "arm": "robot arm", "cell": "battery cell"}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
         "size": "Size", "size.width": "Width, from %s to %s", "size.height": "Height, from %s to %s", "size.depth": "Depth, from %s to %s",
         "size.fast": "Hold shift for larger steps", "pour": "Empty", "pour.help": "Shift-click pours everything away",
@@ -1526,11 +1802,27 @@ def language():
         "card.speed": "Speed", "card.power": "Power", "card.pollution": "Pollution", "card.extra": "Extra items", "card.in": "Upgrades: %s of %s",
         "card.parts": "Extra items only for plates, parts, oil products and science packs", "card.help": "Sneak and right-click a machine to put it in",
         "card.short.speed_card": "Speed 1", "card.short.efficiency_card": "Efficiency 1", "card.short.productivity_card": "Productivity 1"}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "battery": "%s of %s MJ", "battery.charges": "%s of %s MJ, takes in %s kW", "battery.gives": "%s of %s MJ, gives %s kW",
+        "network.sun": "Sunlight gives %s kW", "network.batteries": "Batteries hold %s of %s MJ",
+        "power.charges": "Takes in %s of %s", "power.gives": "Gives %s of %s", "power.rests": "At rest. Takes in or gives up to %2$s",
+        "help.solar_panel": "Makes up to 60 kW by day under the open sky. Rain takes some of it",
+        "help.accumulator": "Stores 5 MJ of spare power and gives it back when the network runs short, for the night after solar panels",
+        "help.fluid_pump": "Moves fluid one way, from the pipe behind it to the pipe in front, 1,200 units a second. Needs power",
+        "help.assembler_2": "Takes one fluid at the back, for recipes that need it",
+        "help.chemical_reactor": "Does the work of 12 or more chemical plants with a fifth less power. Place it, choose a size, then click it with an empty blueprint",
+        "help.stirrer": "Hangs in the middle of a chemical reactor. Each one is as good as 4 chemical plants",
+        "help.assembly_line": "Does the work of 12 Assemblers Mk 2 for each station, with a fifth less power. Place it, choose a length, then click it with an empty blueprint",
+        "help.line_track": "Lies along the middle of an assembly line and carries what is being made",
+        "help.robot_arm": "Two of them, on both sides of the track, make a station of an assembly line",
+        "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, then click it with an empty blueprint",
+        "help.battery_cell": "Fills a battery bank. Each one is as good as an accumulator, and only full layers count"}.items()}
+    t |= {f"biome.{ID}.rust_flats": "Rust Flats", f"biome.{ID}.tar_basin": "Tar Basin"}
     t |= {f"recipe.{ID}.{r.replace('/', '.')}": r.split("/")[1].replace("_", " ").capitalize() for v in TECHNOLOGIES.values() for r in (v[9] if len(v) > 9 else [])}
     t |= {f"status.{ID}.{k}": v for k, v in {
         "overheated": "Shut down, too hot", "too_cold": "Not hot enough", "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
         "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "no_input_block": "Needs an input block", "no_output_block": "Needs an output block", "incomplete": "Not complete. Hold a blueprint to see what is missing"}.items()}
+        "no_sun": "No sunlight", "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "no_input_block": "Needs an input block", "no_output_block": "Needs an output block", "incomplete": "Not complete. Hold a blueprint to see what is missing"}.items()}
     write(ASSETS / "lang/en_us.json", t)
 
 
@@ -1557,7 +1849,8 @@ def ingredient(item, count=None):
 
 # Productivity cards help with parts of other things, but not with machines or with plates from ingots, which could go in circles.
 PARTS = {"iron_gear", "iron_stick", "copper_cable", "circuit", "plastic", "sulfur", "advanced_circuit", "engine_unit", "red_science",
-         "green_science", "blue_science", "solid_fuel", "fuel_cell"}
+         "green_science", "blue_science", "solid_fuel", "fuel_cell",
+         "battery", "processing_unit", "electric_engine_unit"}
 
 
 def fluid_recipe(file, category, seconds, ingredients, fluids, results, fluid_results, part=True, chances=None):
@@ -1647,10 +1940,33 @@ def recipes():
         ("concrete_casing", 2, 1, {"concrete": 8, "steel_plate": 1}), ("cooling_fins", 4, 1, {"steel_plate": 2, "copper_plate": 4, "pipe": 1}),
         ("cooling_tower", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "pipe": 20}),
         ("hazard_concrete", 10, 0.5, {"concrete": 10}), ("refined_hazard_concrete", 10, 0.5, {"refined_concrete": 10}),
+        ("steel_chest", 1, 0.5, {"steel_plate": 8}), ("barrel", 1, 1, {"steel_plate": 1}),
+        ("fluid_pump", 1, 2, {"engine_unit": 1, "steel_plate": 1, "pipe": 1}),
+        ("big_pole", 1, 0.5, {"iron_stick": 8, "steel_plate": 5, "copper_plate": 5}),
+        ("substation", 1, 0.5, {"steel_plate": 10, "advanced_circuit": 5, "copper_cable": 12}),
+        ("solar_panel", 1, 10, {"copper_plate": 40, "circuit": 15, "steel_plate": 5}),
+        ("accumulator", 1, 10, {"iron_plate": 2, "battery": 5}), ("battery_cell", 1, 10, {"steel_plate": 2, "battery": 5}),
+        ("battery_bank", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "copper_cable": 50}),
+        ("stirrer", 1, 8, {"chemical_plant": 2, "electric_engine_unit": 2, "steel_plate": 10, "pipe": 10}),
+        ("chemical_reactor", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "pipe": 20}),
+        ("robot_arm", 1, 8, {"assembler_2": 3, "electric_engine_unit": 4, "steel_plate": 10, "advanced_circuit": 5}),
+        ("line_track", 1, 1, {"express_transport_belt": 1, "steel_plate": 4, "iron_gear": 4}),
+        ("assembly_line", 1, 10, {"blueprint": 1, "processing_unit": 5, "steel_plate": 20, "iron_gear": 20}),
     ]
     fluid_recipe("concrete", "chemistry", 10, {"stone_brick": 5, "minecraft:raw_iron": 1}, {"water": 100}, {"concrete": 10}, {}, False)
     fluid_recipe("refined_concrete", "chemistry", 15, {"concrete": 20, "steel_plate": 2}, {"water": 100}, {"refined_concrete": 10}, {}, False)
     fluid_recipe("sulfuric_acid", "chemistry", 1, {"sulfur": 5, "iron_plate": 1}, {"water": 100}, {}, {"sulfuric_acid": 50})
+    fluid_recipe("lubricant", "chemistry", 1, {}, {"heavy_oil": 10}, {}, {"lubricant": 10})
+    fluid_recipe("battery", "chemistry", 4, {"iron_plate": 1, "copper_plate": 1}, {"sulfuric_acid": 20}, {"battery": 1}, {})
+    fluid_recipe("processing_unit", "crafting", 10, {"circuit": 20, "advanced_circuit": 2}, {"sulfuric_acid": 5}, {"processing_unit": 1}, {})
+    fluid_recipe("electric_engine_unit", "crafting", 10, {"engine_unit": 1, "circuit": 2}, {"lubricant": 15}, {"electric_engine_unit": 1}, {})
+    fluid_recipe("express_transport_belt", "crafting", 0.5, {"iron_gear": 10, "fast_transport_belt": 1}, {"lubricant": 20}, {"express_transport_belt": 1}, {}, False)
+    fluid_recipe("express_underground_belt", "crafting", 2, {"iron_gear": 64, "fast_underground_belt": 2}, {"lubricant": 40}, {"express_underground_belt": 2}, {}, False)
+    # A splitter of Factorio is two blocks here.
+    fluid_recipe("express_splitter", "crafting", 2, {"fast_splitter": 2, "iron_gear": 10, "advanced_circuit": 10}, {"lubricant": 80}, {"express_splitter": 2}, {}, False)
+    for fluid in BARRELS:
+        fluid_recipe(f"fill_{fluid}_barrel", "chemistry", 0.2, {"barrel": 1}, {fluid: 50}, {f"{fluid}_barrel": 1}, {}, False)
+        fluid_recipe(f"empty_{fluid}_barrel", "chemistry", 0.2, {f"{fluid}_barrel": 1}, {}, {"barrel": 1}, {fluid: 50}, False)
     fluid_recipe("uranium_processing", "centrifuging", 12, {"raw_uranium": 10}, {}, {"uranium_235": 1, "uranium_238": 1}, {}, True, {"uranium_235": 0.007, "uranium_238": 0.993})
     fluid_recipe("enrichment", "centrifuging", 60, {"uranium_235": 40, "uranium_238": 5}, {}, {"uranium_235": 41, "uranium_238": 2}, {})
     fluid_recipe("fuel_recycling", "centrifuging", 60, {"used_fuel_cell": 5}, {}, {"uranium_238": 3}, {})
@@ -1738,10 +2054,10 @@ def tags_and_loot():
         path = DATA / f"c/tags/item/{kind}.json"
         values = json.loads(path.read_text())["values"] if path.exists() else []
         write(path, {"values": values + [f"#c:{tag}"]})
-    blocks = [name(m) for m in MACHINES if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS] + [name(b) for b in (*FLOORS, "ash_rock")]
+    blocks = [name(m) for m in MACHINES if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS] + [name(b) for b in (*FLOORS, "ash_rock", "rust_rock")]
     write(DATA / "minecraft/tags/block/mineable/pickaxe.json", {"values": blocks})
     write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest"), name("nest"), name("nest_crust")]})
-    write(DATA / "minecraft/tags/block/mineable/shovel.json", {"values": [name("oily_ground"), name("ash")]})
+    write(DATA / "minecraft/tags/block/mineable/shovel.json", {"values": [name("oily_ground"), name("ash"), name("rust_soil"), name("tar")]})
     for m in [*MACHINES, "oily_ground", *FLOORS, *GROUND]:
         write(DATA / ID / f"loot_table/blocks/{m}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": name(m)}],
@@ -1755,7 +2071,7 @@ def enemies():
         "planks", "wooden_stairs", "wooden_slabs", "wooden_doors", "wooden_fences", "fence_gates", "wooden_trapdoors", "doors", "walls", "wool", "beds")]
         + ["#c:glass_blocks", "#c:glass_panes", "#c:chests", "#c:player_workstations/crafting_tables", "#c:player_workstations/furnaces", "#c:barrels"]})
     write(tags / "nest_ground.json", {"values": [f"#minecraft:{t}" for t in ("dirt", "sand", "terracotta", "base_stone_overworld", "snow")]
-                                      + ["minecraft:gravel", "minecraft:sandstone", "minecraft:red_sandstone", name("ash"), name("ash_rock")]})
+                                      + ["minecraft:gravel", "minecraft:sandstone", "minecraft:red_sandstone", name("ash"), name("ash_rock"), name("rust_rock"), name("oily_ground")]})
     write(DATA / ID / "damage_type/bullet.json", {"message_id": f"{ID}.bullet", "scaling": "never", "exhaustion": 0.1})
     write(DATA / "minecraft/tags/damage_type/no_knockback.json", {"values": [name("bullet")]})
     write(DATA / "minecraft/tags/entity_type/arthropod.json", {"values": [name(f"{k}_skitter") for k in SKITTERS]})
@@ -1777,29 +2093,48 @@ def worldgen():
     write(DATA / ID / "worldgen/placed_feature/deposits.json", {"feature": f"{ID}:deposits", "placement": []})
     write(DATA / ID / "neoforge/biome_modifier/deposits.json", {
         "type": "neoforge:add_features", "biomes": "#minecraft:is_overworld", "features": f"{ID}:deposits", "step": "underground_ores"})
-    ashen_craters()
+    biomes()
 
 
-def ashen_craters():
-    """Grey land with craters and dead trees. TerraBlender puts it into the world, but the biome is there without it, too."""
-    def placed(file, *placement):
-        write(DATA / ID / f"worldgen/placed_feature/{file}.json", {"feature": f"{ID}:{file}", "placement": [*placement, {"type": "minecraft:biome"}]})
+def biomes():
+    """Wild land. TerraBlender puts it into the world, but the biomes are there without it, too."""
+    def placed(file, *placement, feature=None):
+        write(DATA / ID / f"worldgen/placed_feature/{file}.json", {"feature": f"{ID}:{feature or file}", "placement": [*placement, {"type": "minecraft:biome"}]})
 
-    write(DATA / ID / "worldgen/configured_feature/crater.json", {"type": f"{ID}:crater", "config": {}})
-    placed("crater", {"type": "minecraft:rarity_filter", "chance": 3}, {"type": "minecraft:in_square"}, {"type": "minecraft:heightmap", "heightmap": "OCEAN_FLOOR_WG"})
+    def configured(file, kind, config):
+        write(DATA / ID / f"worldgen/configured_feature/{file}.json", {"type": kind, "config": config})
 
     def state(block, **properties):
         return {"type": "minecraft:simple_state_provider", "state": {"Name": block} | ({"Properties": properties} if properties else {})}
 
-    write(DATA / ID / "worldgen/configured_feature/dead_tree.json", {"type": "minecraft:tree", "config": {
+    def height(kind):
+        return {"type": "minecraft:heightmap", "heightmap": kind}
+
+    def one_in(chance):
+        return {"type": "minecraft:rarity_filter", "chance": chance}
+
+    square = {"type": "minecraft:in_square"}
+    configured("crater", f"{ID}:crater", {})
+    placed("crater", one_in(3), square, height("OCEAN_FLOOR_WG"))
+    configured("tar_pool", f"{ID}:tar_pool", {})
+    placed("tar_pool", {"type": "minecraft:count", "count": 3}, square, height("OCEAN_FLOOR_WG"))
+    configured("rust_boulder", "minecraft:forest_rock", {"state": {"Name": name("rust_rock")}})
+    placed("rust_boulder", one_in(3), square, height("OCEAN_FLOOR"))
+    configured("dead_tree", "minecraft:tree", {
         "trunk_provider": state("minecraft:dark_oak_log", axis="y"), "foliage_provider": state("minecraft:air"), "dirt_provider": state(f"{ID}:ash_rock"),
         "trunk_placer": {"type": "minecraft:forking_trunk_placer", "base_height": 4, "height_rand_a": 2, "height_rand_b": 2},
         "foliage_placer": {"type": "minecraft:blob_foliage_placer", "radius": 0, "offset": 0, "height": 0},
         "minimum_size": {"type": "minecraft:two_layers_feature_size", "limit": 1, "lower_size": 0, "upper_size": 1},
-        "decorators": [], "ignore_vines": True, "force_dirt": False}})
-    on_ash = {"type": "minecraft:block_predicate_filter", "predicate": {"type": "minecraft:matching_blocks", "offset": [0, -1, 0], "blocks": [name("ash"), name("ash_rock")]}}
-    placed("dead_tree", {"type": "minecraft:rarity_filter", "chance": 2}, {"type": "minecraft:in_square"}, {"type": "minecraft:heightmap", "heightmap": "OCEAN_FLOOR"}, on_ash)
-    write(DATA / "minecraft/tags/block/dead_bush_may_place_on.json", {"values": [name("ash"), name("ash_rock")]})
+        "decorators": [], "ignore_vines": True, "force_dirt": False})
+
+    def on(*blocks):
+        return {"type": "minecraft:block_predicate_filter", "predicate": {"type": "minecraft:matching_blocks", "offset": [0, -1, 0], "blocks": [name(b) for b in blocks]}}
+
+    placed("dead_tree", one_in(2), square, height("OCEAN_FLOOR"), on("ash", "ash_rock"))
+    placed("tar_tree", {"type": "minecraft:count", "count": 2}, square, height("OCEAN_FLOOR"), on("oily_ground", "minecraft:mud"), feature="dead_tree")
+    write(DATA / "minecraft/tags/block/dead_bush_may_place_on.json", {"values": [name("ash"), name("ash_rock"), name("rust_soil"), name("oily_ground"), "minecraft:mud"]})
+    # Dry grass grows on it.
+    write(DATA / "minecraft/tags/block/dirt.json", {"values": [name("rust_soil")]})
     ores = [f"minecraft:ore_{o}" for o in (
         "dirt gravel granite_upper granite_lower diorite_upper diorite_lower andesite_upper andesite_lower tuff coal_upper coal_lower iron_upper iron_middle iron_small "
         "gold gold_lower redstone redstone_lower diamond diamond_medium diamond_large diamond_buried lapis lapis_buried copper").split()]
@@ -1807,24 +2142,35 @@ def ashen_craters():
     def spawn(kind, weight, least=4, most=4):
         return {"type": f"minecraft:{kind}", "weight": weight, "minCount": least, "maxCount": most}
 
-    write(DATA / ID / "worldgen/biome/ashen_craters.json", {
-        "has_precipitation": False, "temperature": 1.2, "downfall": 0.0, "creature_spawn_probability": 0.02,
-        "effects": {"sky_color": 0x8E8C8A, "fog_color": 0xA09A94, "water_color": 0x5E6A60, "water_fog_color": 0x2A302C, "grass_color": 0x7A7464, "foliage_color": 0x6E6656,
-                    "particle": {"options": {"type": "minecraft:white_ash"}, "probability": 0.008},
-                    "mood_sound": {"sound": "minecraft:ambient.cave", "tick_delay": 6000, "block_search_extent": 8, "offset": 2.0}},
-        "carvers": {"air": ["minecraft:cave", "minecraft:cave_extra_underground"]},
-        # The order inside of each step is the one of Minecraft's own biomes, which the game insists on.
-        "features": [[f"{ID}:crater"], ["minecraft:lake_lava_underground"], ["minecraft:amethyst_geode"], ["minecraft:monster_room", "minecraft:monster_room_deep"], [], [],
-                     [*ores, "minecraft:underwater_magma"], [], ["minecraft:spring_water", "minecraft:spring_lava"],
-                     ["minecraft:glow_lichen", "minecraft:patch_dead_bush_badlands", f"{ID}:dead_tree"], []],
-        "spawn_costs": {}, "spawners": {
-            "monster": [spawn("spider", 100), spawn("zombie", 95), spawn("zombie_villager", 5, 1, 1), spawn("skeleton", 100), spawn("creeper", 100), spawn("slime", 100),
-                        spawn("enderman", 10, 1), spawn("witch", 5, 1, 1)],
-            "ambient": [spawn("bat", 10, 8, 8)], "underground_water_creature": [spawn("glow_squid", 10, 4, 6)],
-            "creature": [], "axolotls": [], "water_creature": [], "water_ambient": [], "misc": []}})
-    write(DATA / "minecraft/tags/worldgen/biome/is_overworld.json", {"values": [name("ashen_craters")]})
-    write(DATA / "c/tags/worldgen/biome/is_wasteland.json", {"values": [name("ashen_craters")]})
-    write(DATA / "c/tags/worldgen/biome/is_dry/overworld.json", {"values": [name("ashen_craters")]})
+    def biome(file, temperature, downfall, effects, raw, rocks, plants, animals=()):
+        write(DATA / ID / f"worldgen/biome/{file}.json", {
+            "has_precipitation": downfall > 0, "temperature": temperature, "downfall": downfall, "creature_spawn_probability": 0.02,
+            "effects": effects | {"mood_sound": {"sound": "minecraft:ambient.cave", "tick_delay": 6000, "block_search_extent": 8, "offset": 2.0}},
+            "carvers": {"air": ["minecraft:cave", "minecraft:cave_extra_underground"]},
+            # The order inside of each step is the one of Minecraft's own biomes, which the game insists on.
+            "features": [raw, ["minecraft:lake_lava_underground"], ["minecraft:amethyst_geode", *rocks], ["minecraft:monster_room", "minecraft:monster_room_deep"], [], [],
+                         [*ores, "minecraft:underwater_magma"], [], ["minecraft:spring_water", "minecraft:spring_lava"],
+                         ["minecraft:glow_lichen", *plants], []],
+            "spawn_costs": {}, "spawners": {
+                "monster": [spawn("spider", 100), spawn("zombie", 95), spawn("zombie_villager", 5, 1, 1), spawn("skeleton", 100), spawn("creeper", 100), spawn("slime", 100),
+                            spawn("enderman", 10, 1), spawn("witch", 5, 1, 1)],
+                "ambient": [spawn("bat", 10, 8, 8)], "underground_water_creature": [spawn("glow_squid", 10, 4, 6)],
+                "creature": [*animals], "axolotls": [], "water_creature": [], "water_ambient": [], "misc": []}})
+
+    biome("ashen_craters", 1.2, 0.0, {
+        "sky_color": 0x8E8C8A, "fog_color": 0xA09A94, "water_color": 0x5E6A60, "water_fog_color": 0x2A302C, "grass_color": 0x7A7464, "foliage_color": 0x6E6656,
+        "particle": {"options": {"type": "minecraft:white_ash"}, "probability": 0.008}},
+        [f"{ID}:crater"], [], ["minecraft:patch_dead_bush_badlands", f"{ID}:dead_tree"])
+    biome("rust_flats", 1.6, 0.0, {
+        "sky_color": 0xA8B4C0, "fog_color": 0xDCB48C, "water_color": 0x8A6A44, "water_fog_color": 0x4A3420, "grass_color": 0xC8A050, "foliage_color": 0xB08A48},
+        [], [f"{ID}:rust_boulder"], ["minecraft:patch_grass_savanna", "minecraft:patch_dead_bush"], [spawn("rabbit", 4, 2, 3), spawn("armadillo", 6, 2, 3)])
+    biome("tar_basin", 0.9, 0.4, {
+        "sky_color": 0x6E7272, "fog_color": 0x4C4E4A, "water_color": 0x2E2C26, "water_fog_color": 0x0E0D0B, "grass_color": 0x4E4C34, "foliage_color": 0x46442E,
+        "particle": {"options": {"type": "minecraft:ash"}, "probability": 0.004}},
+        [f"{ID}:tar_pool"], [], ["minecraft:patch_dead_bush", f"{ID}:tar_tree"])
+    write(DATA / "minecraft/tags/worldgen/biome/is_overworld.json", {"values": [name(b) for b in ("ashen_craters", "rust_flats", "tar_basin")]})
+    write(DATA / "c/tags/worldgen/biome/is_wasteland.json", {"values": [name(b) for b in ("ashen_craters", "rust_flats", "tar_basin")]})
+    write(DATA / "c/tags/worldgen/biome/is_dry/overworld.json", {"values": [name(b) for b in ("ashen_craters", "rust_flats")]})
 
 
 def test_rooms():
@@ -1849,6 +2195,6 @@ def test_rooms():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, big_machines, nuclear, cards, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
+    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

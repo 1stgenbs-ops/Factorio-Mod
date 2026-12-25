@@ -7,6 +7,7 @@ import ferroworks.core.fluid.Engine;
 import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Fluids;
+import ferroworks.core.fluid.Mover;
 import ferroworks.core.fluid.Pump;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Reactor;
@@ -29,8 +30,10 @@ import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
 import ferroworks.core.node.Turret;
 import ferroworks.core.node.Wall;
+import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.power.PowerNet;
+import ferroworks.core.power.Solar;
 import ferroworks.core.swarm.Pollution;
 
 import java.util.ArrayList;
@@ -114,6 +117,8 @@ public final class Factory {
 
     /** Whether reactors go on when they are too hot, until they melt, instead of shutting down. */
     public boolean meltdown;
+    /** How bright the sun shines, in thousandths. */
+    public int sun;
 
     public final Pollution pollution = new Pollution();
 
@@ -132,6 +137,7 @@ public final class Factory {
     private final List<Turret> turrets = new ArrayList<>();
     private final List<Pole> poles = new ArrayList<>();
     private final List<Coupler> couplers = new ArrayList<>();
+    private final List<Solar> solars = new ArrayList<>();
     private final List<Body> bodies = new ArrayList<>();
     /** Big machines that have to look at their blocks again. */
     private final Set<Body> loose = new LinkedHashSet<>();
@@ -194,6 +200,10 @@ public final class Factory {
 
     public List<Coupler> couplers() {
         return Collections.unmodifiableList(couplers);
+    }
+
+    public List<Solar> solars() {
+        return Collections.unmodifiableList(solars);
     }
 
     /** Brings a machine power over a cable of its own. All machines in its network share it. */
@@ -262,6 +272,9 @@ public final class Factory {
             case REACTOR -> new Reactor(this, id, p, pos, dir);
             case COOLER -> new Cooler(this, id, p, pos, dir);
             case EXCHANGER -> new Exchanger(this, id, p, pos, dir);
+            case MOVER -> new Mover(this, id, p, pos, dir);
+            case SOLAR -> new Solar(id, p, pos, dir);
+            case BATTERY -> new Battery(id, p, pos, dir);
         };
     }
 
@@ -284,7 +297,8 @@ public final class Factory {
             case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
             case Coupler c -> couplers.add(c);
-            case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack || f instanceof Exchanger -> fluidTickers.add(f);
+            case Solar s -> solars.add(s);
+            case FluidNode f when f instanceof Pump || f instanceof Boiler || f instanceof Pumpjack || f instanceof Exchanger || f instanceof Mover -> fluidTickers.add(f);
             case Vat v -> fluidTickers.add(v);
             case Reactor r -> fluidTickers.add(r);
             case Cooler c -> fluidTickers.add(c);
@@ -324,7 +338,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
         bodies.sort(Comparator.comparingLong(b -> b.control.id));
@@ -356,6 +370,7 @@ public final class Factory {
             case Turret t -> turrets.remove(t);
             case Pole p -> poles.remove(p);
             case Coupler c -> couplers.remove(c);
+            case Solar s -> solars.remove(s);
             case FluidNode f -> fluidTickers.remove(f);
             case Vat v -> fluidTickers.remove(v);
             case Reactor r -> fluidTickers.remove(r);
@@ -447,7 +462,7 @@ public final class Factory {
     /** One Minecraft tick, a twentieth of a second. */
     public void tick() {
         flush();
-        for (PowerNet net : nets) net.solve();
+        for (PowerNet net : nets) net.solve(sun);
         for (int i = 0, n = fluidTickers.size(); i < n; i++) fluidTickers.get(i).tick(this);
         for (int i = 0, n = drills.size(); i < n; i++) drills.get(i).tick(this);
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);

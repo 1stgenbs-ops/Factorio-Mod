@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/line_track"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/line_track",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/line_track",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/line_track",
+      "y": 270
+    }
+  }
+}

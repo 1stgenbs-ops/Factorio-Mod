@@ -1,0 +1,20 @@
+{
+  "icon": "ferroworks:assembly_line",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:electric_engines",
+    "ferroworks:logistics_3"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 400,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:assembly_line",
+    "ferroworks:line_track",
+    "ferroworks:robot_arm"
+  ]
+}

@@ -61,6 +61,7 @@ public class DepositFeature extends Feature<NoneFeatureConfiguration> {
 
     private static boolean replaceable(BlockState s) {
         return s.is(BlockTags.DIRT) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.SAND) || s.is(BlockTags.BADLANDS_TERRACOTTA)
-                || s.is(Content.ASH.get()) || s.is(Content.ASH_ROCK.get()) || s.is(Tags.Blocks.GRAVELS) || s.is(Tags.Blocks.SANDSTONE_BLOCKS);
+                || s.is(Content.ASH.get()) || s.is(Content.ASH_ROCK.get()) || s.is(Content.RUST_ROCK.get()) || s.is(Content.TAR.get()) || s.is(Content.OILY_GROUND.get())
+                || s.is(Tags.Blocks.GRAVELS) || s.is(Tags.Blocks.SANDSTONE_BLOCKS);
     }
 }

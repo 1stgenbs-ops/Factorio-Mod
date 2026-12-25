@@ -5,6 +5,7 @@ import ferroworks.mod.block.DepositBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.GameRules;
@@ -35,8 +36,9 @@ public final class DepositMap {
     public final OilFields oil;
     private final BiomeSource biomes;
     private final Climate.Sampler climate;
-    /** Patches of uranium by their square, because looking for the right place takes longer. */
+    /** Patches by their square and kind, where that depends on the biome, which takes longer to find out. */
     private final Map<Long, Patch> uranium = new ConcurrentHashMap<>();
+    private final List<Map<Long, Patch>> metals = List.of(new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
 
     /** From {@link WorldRules}: the size of a square, and factors for the radius of patches and what is in them. */
     private final int region;
@@ -53,7 +55,7 @@ public final class DepositMap {
         biomes = level.getChunkSource().getGenerator().getBiomeSource();
         for (int kind = 0; kind < STARTS; kind++) starts.add(start(kind, biomes, climate));
         oil = new OilFields(seed, centre, rules, (x, z) -> onLand(new Patch(x, z, 13, 0), biomes, climate)
-                && starts.stream().noneMatch(o -> overlap(o, new Patch(x, z, 13, 0))));
+                && starts.stream().noneMatch(o -> overlap(o, new Patch(x, z, 13, 0))), (x, z) -> in(WildLand.TAR_BASIN, x, z));
     }
 
     /** The map of a dimension. Chunks are generated on several threads, and all of them get the same one. */
@@ -79,6 +81,8 @@ public final class DepositMap {
     /** Squares in each direction in which uranium is searched. */
     private static final int SEARCH = 12;
     private static final int MIN_RADIUS = 9, MAX_RADIUS = 22;
+    /** Patches of iron and copper in the Rust Flats cover twice the ground. */
+    private static final double RUSTY = Math.sqrt(2);
     /** Patches in the starting area lie this far from the centre, or a little further when there is water. */
     private static final int START_DISTANCE = 72, START_TRIES = 40;
 
@@ -101,10 +105,16 @@ public final class DepositMap {
             Patch p = uranium.computeIfAbsent((long) rx << 32 | rz & 0xFFFFFFFFL, k -> uranium(rx, rz));
             return p.radius == 0 ? null : p;
         }
+        if (kind < metals.size()) return metals.get(kind).computeIfAbsent((long) rx << 32 | rz & 0xFFFFFFFFL, k -> common(rx, rz, kind));
+        return common(rx, rz, kind);
+    }
+
+    private Patch common(int rx, int rz, int kind) {
         long h = hash(seed, rx, rz, kind);
         int radius = MIN_RADIUS + (int) (h >>> 48) % (MAX_RADIUS - MIN_RADIUS + 1);
         if (kind == TIN) radius = Math.max(MIN_RADIUS, radius * 2 / 3);
         int x = rx * region + (int) ((h & 0xFFFFFF) % region), z = rz * region + (int) ((h >>> 24 & 0xFFFFFF) % region);
+        if (kind < metals.size() && in(WildLand.RUST_FLATS, x, z)) radius = (int) Math.round(radius * RUSTY);
         return new Patch(x, z, sized(radius), kind);
     }
 
@@ -117,7 +127,7 @@ public final class DepositMap {
             int x = rx * square + (int) ((h & 0xFFFFFF) % square), z = rz * square + (int) ((h >>> 24 & 0xFFFFFF) % square);
             if (Math.hypot(x - centre.getX(), z - centre.getZ()) < FAR) continue;
             Patch p = new Patch(x, z, sized(MIN_RADIUS + (int) (h >>> 48) % 6), URANIUM);
-            boolean ashen = ashen(x, z);
+            boolean ashen = in(WildLand.ASHEN_CRATERS, x, z);
             if (!ashen && best.radius > 0 || !onLand(p, biomes, climate)) continue;
             best = p;
             if (ashen) break;
@@ -125,8 +135,8 @@ public final class DepositMap {
         return best;
     }
 
-    private boolean ashen(int x, int z) {
-        return biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(64), QuartPos.fromBlock(z), climate).is(AshenCraters.BIOME);
+    private boolean in(ResourceKey<Biome> biome, int x, int z) {
+        return biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(64), QuartPos.fromBlock(z), climate).is(biome);
     }
 
     /** The middle of the patch of uranium that is nearest to a place, or null. */
@@ -215,7 +225,7 @@ public final class DepositMap {
 
     /** True when some patch may reach into this chunk. Cheap, because most chunks have none. */
     boolean near(int chunkX, int chunkZ) {
-        int x = chunkX * 16 + 8, z = chunkZ * 16 + 8, reach = (int) (Math.max(1, size) * (MAX_RADIUS + 4)) + 13;
+        int x = chunkX * 16 + 8, z = chunkZ * 16 + 8, reach = (int) (Math.max(1, size) * (MAX_RADIUS * RUSTY + 4)) + 13;
         for (int kind = 0; kind < KINDS; kind++) {
             int rx = Math.floorDiv(x, square(kind)), rz = Math.floorDiv(z, square(kind));
             if (kind < STARTS && close(starts.get(kind), x, z, reach)) return true;
@@ -240,7 +250,7 @@ public final class DepositMap {
         // A deposit from before a change of the rules counts as average.
         double depth = h == null ? 0.3 : h.depth;
         double distance = Math.hypot(p.getX() - centre.getX(), p.getZ() - centre.getZ());
-        double here = h != null && h.kind == URANIUM && ashen(p.getX(), p.getZ()) ? 2 : 1;
+        double here = h != null && h.kind == URANIUM && in(WildLand.ASHEN_CRATERS, p.getX(), p.getZ()) ? 2 : 1;
         return Math.max(1, (int) (100 * here * richness * (1 + 3 * depth) * Math.min(20, 1 + distance / 500)));
     }
 }

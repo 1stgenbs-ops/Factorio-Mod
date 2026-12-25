@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:battery",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:accumulator",
+      "count": 1
+    }
+  ]
+}

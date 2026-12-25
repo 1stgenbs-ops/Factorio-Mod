@@ -30,16 +30,18 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
  * Casing and glass of a complete machine flow together into one hull. Each side of a block is drawn in quarters, and
- * each quarter shows an edge only where the hull or its material ends. A rotor is not drawn here, because it turns.
+ * each quarter shows an edge only where the hull or its material ends. Rotors and stirrers are not drawn here, because they turn.
  */
 final class HullModel extends BakedModelWrapper<BakedModel> {
     /** For each side and quarter one of the pictures: 0 with both edges, 1 and 2 with one, 3 with a corner only, 4 with none. */
     private static final ModelProperty<byte[]> LOOK = new ModelProperty<>();
     private static final int PICTURES = 5, PLAIN = 4;
+    private static final Set<String> TURNS = Set.of("turbine_shaft", "turbine_blade", "stirrer");
 
     /** By side, picture and quarter. The last quarter is the whole side. Null for parts of a rotor. */
     private final BakedQuad[][][] quads;
@@ -53,7 +55,7 @@ final class HullModel extends BakedModelWrapper<BakedModel> {
         Content.MACHINES.forEach((name, block) -> {
             Kind kind = ((MachineBlock) block.get()).proto.kind();
             boolean hull = kind == Kind.CASING || kind == Kind.GLASS;
-            if (!hull && !name.equals("turbine_shaft") && !name.equals("turbine_blade")) return;
+            if (!hull && !TURNS.contains(name)) return;
             BakedQuad[][][] quads = hull ? bake(name, e.getTextureGetter()) : null;
             for (BlockState s : block.get().getStateDefinition().getPossibleStates()) {
                 ModelResourceLocation at = BlockModelShaper.stateToModelLocation(s);

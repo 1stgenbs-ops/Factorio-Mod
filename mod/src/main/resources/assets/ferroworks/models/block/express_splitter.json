@@ -1,0 +1,284 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "top": "ferroworks:block/express_belt_straight",
+    "side": "ferroworks:block/belt_side",
+    "hood": "ferroworks:block/express_belt_hood",
+    "particle": "ferroworks:block/express_belt_straight"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        3,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            0,
+            13,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            0,
+            13,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            0,
+            13,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            13,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        5.5,
+        5
+      ],
+      "to": [
+        16,
+        8,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            8,
+            16,
+            10.5
+          ]
+        },
+        "south": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            8,
+            16,
+            10.5
+          ]
+        },
+        "east": {
+          "texture": "#hood",
+          "uv": [
+            5,
+            8,
+            11,
+            10.5
+          ]
+        },
+        "west": {
+          "texture": "#hood",
+          "uv": [
+            5,
+            8,
+            11,
+            10.5
+          ]
+        },
+        "up": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            5,
+            16,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            5,
+            16,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        3,
+        5
+      ],
+      "to": [
+        1,
+        5.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hood",
+          "uv": [
+            15,
+            10.5,
+            16,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            10.5,
+            1,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#hood",
+          "uv": [
+            5,
+            10.5,
+            11,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#hood",
+          "uv": [
+            5,
+            10.5,
+            11,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            5,
+            1,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            5,
+            1,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        15,
+        3,
+        5
+      ],
+      "to": [
+        16,
+        5.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hood",
+          "uv": [
+            0,
+            10.5,
+            1,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#hood",
+          "uv": [
+            15,
+            10.5,
+            16,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#hood",
+          "uv": [
+            5,
+            10.5,
+            11,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#hood",
+          "uv": [
+            5,
+            10.5,
+            11,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#hood",
+          "uv": [
+            15,
+            5,
+            16,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#hood",
+          "uv": [
+            15,
+            5,
+            16,
+            11
+          ]
+        }
+      }
+    }
+  ]
+}

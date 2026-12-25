@@ -22,6 +22,8 @@ public final class OilFields {
     /** Fields keep this far from the start, except for the guaranteed one, which lies just outside of it. */
     private static final int NEAREST = 200, START_TRIES = 60, TRIES = 8;
     private static final int LEAST = 3, MOST = 8, RADIUS = 12;
+    /** In the Tar Basin there are more fields, one per square of this size, and larger ones. */
+    private static final int TARRY = 112, TARRY_LEAST = 9, TARRY_MOST = 14, TARRY_RADIUS = 22;
     /** Blocks around a seep whose ground is soaked. */
     static final int STAIN = 2;
 
@@ -38,15 +40,21 @@ public final class OilFields {
     private final double richness;
     private final BlockPos centre;
     private final Field start;
-    private final BiPredicate<Integer, Integer> land;
+    private final BiPredicate<Integer, Integer> land, basin;
     /** Fields by square, filled by the threads that make the land. */
-    private final Map<Long, Optional<Field>> fields = new ConcurrentHashMap<>();
+    private final Map<Long, Optional<Field>> fields = new ConcurrentHashMap<>(), tarry = new ConcurrentHashMap<>();
+    private final int tarrySquare;
 
-    /** @param land whether there is land around a place */
-    OilFields(long seed, BlockPos centre, GameRules rules, BiPredicate<Integer, Integer> land) {
+    /**
+     * @param land whether there is land around a place
+     * @param basin whether a place is in the Tar Basin
+     */
+    OilFields(long seed, BlockPos centre, GameRules rules, BiPredicate<Integer, Integer> land, BiPredicate<Integer, Integer> basin) {
         this.seed = seed;
         this.centre = centre;
         this.land = land;
+        this.basin = basin;
+        tarrySquare = Math.max(2 * TARRY_RADIUS + 8, (int) Math.round(TARRY / Math.sqrt(WorldRules.factor(rules, WorldRules.OIL_FREQUENCY))));
         region = (int) Math.round(REGION / Math.sqrt(WorldRules.factor(rules, WorldRules.OIL_FREQUENCY)));
         richness = WorldRules.factor(rules, WorldRules.OIL_RICHNESS);
         double angle = (DepositMap.hash(seed, 0, 0, 98) & 0xFFFF) / 65536.0 * Math.PI * 2;
@@ -57,17 +65,17 @@ public final class OilFields {
             z = centre.getZ() + (int) (Math.sin(a) * d);
             if (land.test(x, z)) break;
         }
-        start = field(x, z);
+        start = field(x, z, LEAST, MOST, RADIUS);
     }
 
-    private Field field(int x, int z) {
+    private Field field(int x, int z, int least, int most, int radius) {
         long h = DepositMap.hash(seed, x, z, 97);
-        int n = LEAST + (int) Math.floorMod(h, MOST - LEAST + 1L);
+        int n = least + (int) Math.floorMod(h, most - least + 1L);
         List<BlockPos> seeps = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             long s = DepositMap.hash(seed, x + i, z, 96);
             // Evenly around the middle, so that no two are too close for their machines.
-            double a = (i + (s & 0xFF) / 512.0) * Math.PI * 2 / n, d = 5 + (s >>> 8 & 0xFF) / 256.0 * (RADIUS - 5);
+            double a = (i + (s & 0xFF) / 512.0) * Math.PI * 2 / n, d = radius * 5 / 12.0 + (s >>> 8 & 0xFF) / 256.0 * (radius * 7 / 12.0);
             seeps.add(new BlockPos(x + (int) (Math.cos(a) * d), 0, z + (int) (Math.sin(a) * d)));
         }
         return new Field(seeps);
@@ -81,12 +89,24 @@ public final class OilFields {
                 long h = DepositMap.hash(seed, rx, rz, 110 + i);
                 int x = rx * region + RADIUS + (int) ((h & 0xFFFFFF) % room), z = rz * region + RADIUS + (int) ((h >>> 24 & 0xFFFFFF) % room);
                 if (Math.hypot(x - centre.getX(), z - centre.getZ()) < NEAREST) return Optional.empty();
-                if (land.test(x, z)) return Optional.of(field(x, z));
+                if (land.test(x, z)) return Optional.of(field(x, z, LEAST, MOST, RADIUS));
             }
             return Optional.empty();
         }).orElse(null);
     }
 
+    /** The field of the Tar Basin in one of its squares, or null. */
+    private Field tarry(int rx, int rz) {
+        return tarry.computeIfAbsent(ChunkPos.asLong(rx, rz), k -> {
+            long h = DepositMap.hash(seed, rx, rz, 120);
+            int room = tarrySquare - 2 * TARRY_RADIUS;
+            int x = rx * tarrySquare + TARRY_RADIUS + (int) ((h & 0xFFFFFF) % room), z = rz * tarrySquare + TARRY_RADIUS + (int) ((h >>> 24 & 0xFFFFFF) % room);
+            boolean here = Math.hypot(x - centre.getX(), z - centre.getZ()) >= NEAREST && basin.test(x, z);
+            return here ? Optional.of(field(x, z, TARRY_LEAST, TARRY_MOST, TARRY_RADIUS)) : Optional.empty();
+        }).orElse(null);
+    }
+
+    /** The fields within so many squares, those of the Tar Basin as far as its own smaller squares reach. */
     private List<Field> around(int x, int z, int squares) {
         List<Field> found = new ArrayList<>(List.of(start));
         int rx = Math.floorDiv(x, region), rz = Math.floorDiv(z, region);
@@ -94,6 +114,8 @@ public final class OilFields {
             for (int j = -squares; j <= squares; j++) {
                 Field f = region(rx + i, rz + j);
                 if (f != null) found.add(f);
+                Field t = tarry(Math.floorDiv(x, tarrySquare) + i, Math.floorDiv(z, tarrySquare) + j);
+                if (t != null) found.add(t);
             }
         }
         return found;

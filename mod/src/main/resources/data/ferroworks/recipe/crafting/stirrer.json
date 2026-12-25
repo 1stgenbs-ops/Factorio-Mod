@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:chemical_plant",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:stirrer",
+      "count": 1
+    }
+  ]
+}

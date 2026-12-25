@@ -12,7 +12,7 @@ import java.util.List;
  *                  Ports: thousandths of an item per tick
  * @param reach     inserter arm length, wire reach (in quarter blocks), underground gap, or drill border
  * @param supply    pole supply area width, chest slots, how many machines a control block needs, how many items an
- *                  inserter carries, or 1 for output blocks
+ *                  inserter carries, kilojoules in a battery, or 1 for output blocks
  * @param category  recipe category for crafters, or what a part of a big machine is, see {@link Shape.Cell}
  * @param pollution per minute, in thousandths
  * @param health    what enemies have to take away before it breaks
@@ -42,7 +42,8 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         PIPE, PUMP, BOILER, ENGINE, TURRET, WALL, TUNNEL, TANK, PUMPJACK, COUPLER, PORT,
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
         CASING, GLASS, INNER, TURBINE, VAT,
-        REACTOR, COOLER, HEAT_PIPE, EXCHANGER
+        REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
+        SOLAR, BATTERY, MOVER
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -194,6 +195,24 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** @param units how much fluid fits in each block of space */
     public static Proto vat(String name, int units) {
         return new Proto(name, Kind.VAT, 0, 0, false, 0, 0, units, "", 0).shape(Shape.TANK);
+    }
+
+    /** @param watts in full sunlight */
+    public static Proto solar(String name, int watts) {
+        return new Proto(name, Kind.SOLAR, watts, 0, false, 0, 0, 0, "", 0);
+    }
+
+    /**
+     * @param watts      most power that goes in or out
+     * @param kilojoules how much fits in
+     */
+    public static Proto battery(String name, int watts, int kilojoules) {
+        return new Proto(name, Kind.BATTERY, watts, 0, false, 0, 0, kilojoules, "", 0);
+    }
+
+    /** A pump between two pipes. @param units of fluid that it moves in a second */
+    public static Proto mover(String name, int units, int watts) {
+        return new Proto(name, Kind.MOVER, watts, watts / 30, false, units, 0, 0, "", 0);
     }
 
     /** An underground pipe. @param reach blocks to the other end */

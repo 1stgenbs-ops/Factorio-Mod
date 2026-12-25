@@ -9,6 +9,8 @@
     "minecraft:sandstone",
     "minecraft:red_sandstone",
     "ferroworks:ash",
-    "ferroworks:ash_rock"
+    "ferroworks:ash_rock",
+    "ferroworks:rust_rock",
+    "ferroworks:oily_ground"
   ]
 }

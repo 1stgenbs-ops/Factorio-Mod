@@ -19,49 +19,88 @@ public final class PowerNet {
     public final List<Machine> consumers = new ArrayList<>();
     public final List<Generator> engines = new ArrayList<>();
     public final List<Coupler> couplers = new ArrayList<>();
+    public final List<Solar> solars = new ArrayList<>();
+    public final List<Battery> batteries = new ArrayList<>();
     /** Share of the demand that was met, 0 to {@link Machine#FULL}. */
     public int satisfaction;
-    /** Joules in the last tick. What couplers give away is not part of the demand. */
+    /** Joules in the last tick. What couplers give away and batteries store is not part of the demand. */
     public long demand, supply, capacity;
+    /** Joules that solar panels could make in the last tick, and that batteries took in, or gave if it is negative. */
+    public long sunlight, charging;
 
-    /** Uses power from the cables of other mods first, then steam. */
-    public void solve() {
-        demand = 0;
-        long cables = 0, wanted = 0, steam = 0;
+    /**
+     * Uses sunlight first, then what the cables of other mods bring, then steam, and batteries last. Couplers and then
+     * batteries get what is left.
+     *
+     * @param sun how bright it is, in thousandths
+     */
+    public void solve(int sun) {
+        demand = sunlight = 0;
+        long own = 0, brought = 0, wanted = 0, steam = 0, stored = 0, room = 0;
         for (int i = 0, n = consumers.size(); i < n; i++) {
             Machine m = consumers.get(i);
             demand += m.demand;
-            cables += m.intake();
+            own += m.intake();
         }
         for (Coupler c : couplers) {
-            cables += c.brings();
+            brought += c.brings();
             wanted += c.wants();
         }
+        for (Solar s : solars) sunlight += s.shine(sun);
         for (Generator e : engines) steam += e.reserve();
-        capacity = cables + steam;
-        supply = Math.min(demand, capacity);
-        satisfaction = demand == 0 ? (capacity > 0 ? Machine.FULL : 0) : (int) (supply * Machine.FULL / demand);
+        for (Battery b : batteries) {
+            stored += b.gives();
+            room += b.takes();
+        }
+        capacity = sunlight + own + brought + steam;
 
-        long left = Math.min(demand, cables);
-        long used = supply - left, spare = Math.min(wanted, steam - used);
-        if (cables > 0) {
-            for (int i = 0, n = consumers.size(); i < n && left > 0; i++) left -= consumers.get(i).useIntake(left);
-        }
+        long left = demand;
+        long fromSun = Math.min(left, sunlight);
+        left -= fromSun;
+        long fromOwn = Math.min(left, own);
+        left -= fromOwn;
+        long fromCables = Math.min(left, brought);
+        left -= fromCables;
+        long fromSteam = Math.min(left, steam);
+        left -= fromSteam;
+        long fromBatteries = Math.min(left, stored);
+        supply = demand - left + fromBatteries;
+        satisfaction = demand == 0 ? (capacity + stored > 0 ? Machine.FULL : 0) : (int) (supply * Machine.FULL / demand);
+
+        // What is given away and stored comes from the sun first, too. Cables only fill batteries.
+        long given = Math.min(wanted, sunlight - fromSun + steam - fromSteam);
+        long spare = Math.min(given, sunlight - fromSun);
+        fromSteam += given - spare;
+        long over = sunlight - fromSun - spare, charge = fromBatteries > 0 ? 0 : Math.min(room, over + brought - fromCables + steam - fromSteam);
+        long rest = charge - Math.min(charge, over), more = Math.min(rest, brought - fromCables);
+        fromCables += more;
+        fromSteam += rest - more;
+
+        for (int i = 0, n = consumers.size(); i < n && fromOwn > 0; i++) fromOwn -= consumers.get(i).useIntake(fromOwn);
         for (Coupler c : couplers) {
-            long part = c.gives() ? Math.min(c.wants(), spare) : Math.min(c.brings(), left);
+            long part = c.gives() ? Math.min(c.wants(), given) : Math.min(c.brings(), fromCables);
             c.move(part);
-            if (c.gives()) spare -= part;
-            else left -= part;
-            if (c.gives()) used += part;
+            if (c.gives()) given -= part;
+            else fromCables -= part;
         }
-        left = used;
+        left = fromSteam;
         for (int i = 0; i < engines.size(); i++) {
             Generator e = engines.get(i);
             // Same share for every engine; the last one also takes what rounding left over.
-            long share = steam == 0 ? 0 : i == engines.size() - 1 ? left : used * e.reserved() / steam;
+            long share = steam == 0 ? 0 : i == engines.size() - 1 ? left : fromSteam * e.reserved() / steam;
             share = Math.min(share, e.reserved());
             e.produce(share);
             left -= share;
+        }
+        charging = charge - fromBatteries;
+        left = Math.abs(charging);
+        for (int i = 0; i < batteries.size(); i++) {
+            Battery b = batteries.get(i);
+            long most = charging < 0 ? b.gives() : b.takes(), all = charging < 0 ? stored : room;
+            // Rounded up, so that nothing is left at the end.
+            long part = all == 0 ? 0 : Math.min(Math.min(left, most), (long) Math.ceil((double) Math.abs(charging) * most / all));
+            b.move(charging < 0 ? -part : part);
+            left -= part;
         }
     }
 
@@ -114,7 +153,7 @@ public final class PowerNet {
                     for (int x = -half; x <= half; x++) {
                         Node n = f.at(Pos.add(p.pos, x, y, z));
                         if (n != null) n = n.master();
-                        if (n instanceof Machine m && (m.needsElectricity() || m instanceof Coupler || m instanceof Generator) && m.net == null) m.net = p.net;
+                        if (n instanceof Machine m && (m.needsElectricity() || m instanceof Coupler || m instanceof Generator || m instanceof Solar || m instanceof Battery) && m.net == null) m.net = p.net;
                     }
                 }
             }
@@ -124,6 +163,13 @@ public final class PowerNet {
                 if (((Machine) n).net != null) ((Machine) n).net.engines.add(g);
                 else if (n instanceof Turbine t) t.idle();
             } else if (n instanceof Coupler c && c.net != null) c.net.couplers.add(c);
+            else if (n instanceof Solar s) {
+                if (s.net != null) s.net.solars.add(s);
+                else s.idle();
+            } else if (n instanceof Battery b) {
+                if (b.net != null) b.net.batteries.add(b);
+                else b.idle();
+            }
             else if (n instanceof Machine m && m.net != null) m.net.consumers.add(m);
             else if (n instanceof Machine m && m.intake() > 0) nets.add(alone(m));
         }

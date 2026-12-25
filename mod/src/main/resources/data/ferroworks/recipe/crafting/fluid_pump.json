@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:fluid_pump",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ferroworks:block/rust_soil"
+    }
+  }
+}

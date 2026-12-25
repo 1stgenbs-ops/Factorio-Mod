@@ -1,0 +1,31 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "item": "ferroworks:fast_splitter",
+      "count": 2
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 10
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "lubricant",
+      "amount": 80
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:express_splitter",
+      "count": 2
+    }
+  ]
+}

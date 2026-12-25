@@ -6,6 +6,22 @@
     "ferroworks:fast_underground_belt",
     "ferroworks:splitter",
     "ferroworks:fast_splitter",
+    "ferroworks:express_transport_belt",
+    "ferroworks:express_underground_belt",
+    "ferroworks:express_splitter",
+    "ferroworks:steel_chest",
+    "ferroworks:fluid_pump",
+    "ferroworks:big_pole",
+    "ferroworks:substation",
+    "ferroworks:solar_panel",
+    "ferroworks:accumulator",
+    "ferroworks:chemical_reactor",
+    "ferroworks:stirrer",
+    "ferroworks:assembly_line",
+    "ferroworks:line_track",
+    "ferroworks:robot_arm",
+    "ferroworks:battery_bank",
+    "ferroworks:battery_cell",
     "ferroworks:burner_inserter",
     "ferroworks:inserter",
     "ferroworks:long_inserter",
@@ -70,6 +86,7 @@
     "ferroworks:hazard_concrete",
     "ferroworks:refined_concrete",
     "ferroworks:refined_hazard_concrete",
-    "ferroworks:ash_rock"
+    "ferroworks:ash_rock",
+    "ferroworks:rust_rock"
   ]
 }

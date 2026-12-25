@@ -3,6 +3,7 @@ package ferroworks.mod.net;
 import ferroworks.core.Catalog;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
+import ferroworks.core.Recipe;
 import ferroworks.core.Research;
 import ferroworks.core.Shape;
 import ferroworks.core.belt.Line;
@@ -13,9 +14,11 @@ import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Body;
+import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
+import ferroworks.core.power.Battery;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
@@ -175,6 +178,17 @@ public final class Packets {
             if (n instanceof Vat v && v.fluid() != 0 && v.capacity() > 0) {
                 fluid = Content.FLUIDS.indexOf(f.catalog.fluids.name(v.fluid())) + 1;
                 level = share(v.amount(), v.capacity());
+            }
+            if (n instanceof Battery a) {
+                load = 0;
+                level = a.capacity() == 0 ? 0 : share(a.charge(), a.capacity());
+            }
+            if (n instanceof Crafter c && c.recipe() != null) {
+                Recipe r = c.recipe();
+                // The colour in a vessel is that of what comes out, or else of what goes in.
+                if (b.shape == Shape.VESSEL) fluid = Content.FLUIDS.indexOf(r.fluidOut().length + r.fluidIn().length == 0 ? "water"
+                        : f.catalog.fluids.name((r.fluidOut().length > 0 ? r.fluidOut() : r.fluidIn())[0].item())) + 1;
+                if (b.shape == Shape.LINE) fluid = itemOut(f.catalog, r.out()[0].item());
             }
             return new Info(n.pos, b.size(), b.complete(), on, load, fluid, level, b.complete() ? 0 : b.faultAt());
         }

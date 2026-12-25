@@ -11,6 +11,7 @@
   "units": 120,
   "seconds": 30,
   "unlocks": [
-    "ferroworks:medium_pole"
+    "ferroworks:medium_pole",
+    "ferroworks:big_pole"
   ]
 }

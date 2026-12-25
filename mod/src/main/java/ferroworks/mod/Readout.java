@@ -29,7 +29,9 @@ import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
 import ferroworks.core.node.Turret;
+import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
+import ferroworks.core.power.Solar;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.research.Technology;
 import net.minecraft.ChatFormatting;
@@ -51,6 +53,8 @@ public final class Readout {
         return switch (n) {
             case Pole p when p.net != null -> power(p);
             case Coupler c -> coupler(c);
+            case Battery b -> battery(b);
+            case Solar s -> s.status == Status.WORKING ? text("makes", s.output * 20 / 1000, s.proto.watts() / 1000) : status(s.status);
             case Port p when p.control() == null -> text("port.alone");
             case Port p when p.filter() == 0 && p.box().only() > 0 -> text(p.gives() ? "port.gives" : "port.takes", fluidName(f, p.box().only()), status(p.control().status));
             case Part p -> text(p.cell == null ? "part.wall" : "part.inner");
@@ -74,7 +78,19 @@ public final class Readout {
         // The parts of a larger machine speak for the whole, except for its ports.
         Node n = block.master();
         switch (n) {
-            case Pole p -> lines.add(p.net == null ? status(Status.NO_POWER) : power(p));
+            case Pole p when p.net == null -> lines.add(status(Status.NO_POWER));
+            case Pole p -> {
+                lines.add(power(p));
+                if (!p.net.solars.isEmpty()) lines.add(text("network.sun", p.net.sunlight * 20 / 1000));
+                if (!p.net.batteries.isEmpty()) {
+                    long charge = 0, room = 0;
+                    for (Battery b : p.net.batteries) {
+                        charge += b.charge();
+                        room += b.capacity();
+                    }
+                    lines.add(text("network.batteries", megajoules(charge), megajoules(room)));
+                }
+            }
             case Coupler c -> {
                 lines.add(coupler(c));
                 if (c.net != null) lines.add(text("moves", c.moved * 20 / 1000));
@@ -104,6 +120,14 @@ public final class Readout {
             }
             case Exchanger e -> lines.add(colored(e.status));
             case Vat v -> lines.add(text("fluid", fluidName(f, v.fluid()), v.amount() / FluidNode.UNIT, v.capacity() / FluidNode.UNIT));
+            case Battery b -> {
+                lines.add(battery(b));
+                if (b.status == Status.NO_POWER) lines.add(colored(b.status));
+            }
+            case Solar s -> {
+                lines.add(colored(s.status));
+                lines.add(text("makes", s.output * 20 / 1000, s.proto.watts() / 1000));
+            }
             case Engine e -> lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
             case Chest c -> {
                 if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
@@ -170,13 +194,23 @@ public final class Readout {
     private static Component colored(Status s) {
         return status(s).withStyle(switch (s) {
             case WORKING -> ChatFormatting.GREEN;
-            case IDLE, NO_INPUT, OUTPUT_FULL -> ChatFormatting.YELLOW;
+            case IDLE, NO_INPUT, OUTPUT_FULL, NO_SUN -> ChatFormatting.YELLOW;
             default -> ChatFormatting.GOLD;
         });
     }
 
     private static Component power(Pole p) {
         return text("network", p.net.demand * 20 / 1000, p.net.capacity * 20 / 1000, p.net.satisfaction * 100L / Machine.FULL);
+    }
+
+    private static String megajoules(long joules) {
+        return String.format(Locale.ROOT, "%,.1f", joules / 1e6);
+    }
+
+    /** How full it is, and how much goes in or out. */
+    private static Component battery(Battery b) {
+        String key = b.moved > 0 ? "battery.charges" : b.moved < 0 ? "battery.gives" : "battery";
+        return text(key, megajoules(b.charge()), megajoules(b.capacity()), Math.abs(b.moved) * 20 / 1000);
     }
 
     private static Component coupler(Coupler c) {

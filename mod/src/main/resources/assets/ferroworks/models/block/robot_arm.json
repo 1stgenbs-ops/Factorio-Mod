@@ -1,0 +1,215 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "body": "ferroworks:block/robot_arm",
+    "foot": "ferroworks:block/robot_arm_foot",
+    "particle": "ferroworks:block/robot_arm"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        3,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#foot",
+          "uv": [
+            2,
+            13,
+            14,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#foot",
+          "uv": [
+            2,
+            13,
+            14,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#foot",
+          "uv": [
+            2,
+            13,
+            14,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#foot",
+          "uv": [
+            2,
+            13,
+            14,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#foot",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#foot",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        3,
+        4
+      ],
+      "to": [
+        12,
+        9,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            4,
+            7,
+            12,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            4,
+            7,
+            12,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            4,
+            7,
+            12,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            4,
+            7,
+            12,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        9,
+        5.5
+      ],
+      "to": [
+        10.5,
+        12,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#foot",
+          "uv": [
+            5.5,
+            4,
+            10.5,
+            7
+          ]
+        },
+        "south": {
+          "texture": "#foot",
+          "uv": [
+            5.5,
+            4,
+            10.5,
+            7
+          ]
+        },
+        "east": {
+          "texture": "#foot",
+          "uv": [
+            5.5,
+            4,
+            10.5,
+            7
+          ]
+        },
+        "west": {
+          "texture": "#foot",
+          "uv": [
+            5.5,
+            4,
+            10.5,
+            7
+          ]
+        },
+        "up": {
+          "texture": "#foot",
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            10.5
+          ]
+        },
+        "down": {
+          "texture": "#foot",
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            10.5
+          ]
+        }
+      }
+    }
+  ]
+}

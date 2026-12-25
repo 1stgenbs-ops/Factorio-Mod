@@ -17,7 +17,7 @@ public final class Links {
 
     private static boolean hasFluids(Proto p) {
         return switch (p.kind()) {
-            case PIPE, TUNNEL, TANK, PUMP, PUMPJACK, BOILER, ENGINE, EXCHANGER, PORT -> true;
+            case PIPE, TUNNEL, TANK, PUMP, PUMPJACK, BOILER, ENGINE, EXCHANGER, PORT, MOVER -> true;
             // For the acid that uranium needs.
             case DRILL -> !p.burner();
             default -> p.ports().size() > 0;
@@ -26,7 +26,7 @@ public final class Links {
 
     private static boolean usesPower(Proto p) {
         return switch (p.kind()) {
-            case ENGINE, TURBINE, REACTOR, EXCHANGER -> false;
+            case ENGINE, TURBINE, REACTOR, EXCHANGER, SOLAR -> false;
             case CASING -> true;
             default -> p.isHall() || p.watts() > 0 && !p.burner();
         };

@@ -23,6 +23,8 @@ public class FluidNode extends Machine {
         int water = f.catalog.fluids.id("water"), steam = f.catalog.fluids.id("steam"), heat = f.catalog.fluids.id(Heat.NAME);
         boxes = switch (proto.kind()) {
             case PIPE -> new Box[]{Box.of(this, Box.Flow.BOTH, 100 * UNIT, 0, Dir.ALL)};
+            // In at the back and out at the front.
+            case MOVER -> new Box[]{Box.of(this, Box.Flow.IN, 200 * UNIT, 0, Dir.SOUTH), Box.of(this, Box.Flow.OUT, 200 * UNIT, 0, Dir.NORTH)};
             case TANK -> new Box[]{Box.of(this, Box.Flow.BOTH, proto.supply() * UNIT, 0, Dir.ALL)};
             // One opening for the pipe behind it, and a long one to the other end, which looks back at this one.
             case TUNNEL -> new Box[]{new Box(this, Box.Flow.BOTH, 100 * UNIT, 0,

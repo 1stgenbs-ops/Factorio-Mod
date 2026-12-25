@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    },
+    {
+      "tag": "c:wires/copper",
+      "count": 12
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:substation",
+      "count": 1
+    }
+  ]
+}

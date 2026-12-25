@@ -1,0 +1,15 @@
+{
+  "icon": "ferroworks:battery",
+  "requires": [
+    "ferroworks:sulfur"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:battery"
+  ]
+}

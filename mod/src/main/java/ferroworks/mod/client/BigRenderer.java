@@ -24,6 +24,8 @@ final class BigRenderer {
     /** Fuel that rests and fuel at work, and the light around it. */
     private static final int STILL = 0x12283C, BRIGHT = 0xA4F2FF, HAZE = 0x2E9CFF;
     private static final int WATER = 0x4A86C8;
+    /** The bars of a battery that is almost empty, and of a full one. */
+    private static final int LOW = 0xFF7A3C, FULL = 0x58F0D0;
 
     private final FactoryRenderer r;
     private final BigLook look;
@@ -57,7 +59,10 @@ final class BigRenderer {
     /** The parts that one can see through. */
     static void renderClear(FactoryRenderer r, Frustum view) {
         for (BigLook l : ClientFactory.INSTANCE.big.values()) {
-            if (l.body.shape == Shape.REACTOR && l.info.complete() && seen(l, view)) new BigRenderer(r, l).haze(l.power(r.rest));
+            if (l.body.shape != Shape.REACTOR && l.body.shape != Shape.VESSEL || !l.info.complete() || !seen(l, view)) continue;
+            BigRenderer b = new BigRenderer(r, l);
+            if (l.body.shape == Shape.REACTOR) b.haze(l.power(r.rest));
+            else b.brew(l.power(r.rest));
         }
         r.tint = 0xFFFFFF;
         r.alpha = 255;
@@ -134,6 +139,9 @@ final class BigRenderer {
             case TANK -> tank(look.level(r.rest));
             case REACTOR -> reactor(look.power(r.rest), look.level(r.rest));
             case COOLER -> basin(look.power(r.rest));
+            case VESSEL -> stirrers(look.angle(r.rest));
+            case LINE -> line(look.power(r.rest), look.angle(r.rest));
+            case BANK -> bank(look.level(r.rest));
         }
         float t = (ClientFactory.INSTANCE.ticks - look.since - r.rest) / BigLook.SWEEP;
         if (t > 1 || t < 0) return;
@@ -325,6 +333,96 @@ final class BigRenderer {
         for (int x = 1; x < size.width() - 1; x++) {
             for (int z = 1; z < size.depth() - 1; z++) {
                 if (body.shape.cell(size, x, 1, z) == Shape.Cell.OPEN) surface(x, z, x + 1, z + 1, 1.2F + 0.5F * power, s, light);
+            }
+        }
+    }
+
+    // ---- Chemical reactors ----
+
+    /** A shaft from the roof to the floor with paddles on it. */
+    private void stirrers(float angle) {
+        TextureAtlasSprite metal = FactoryRenderer.atlas("block/stirrer");
+        int light = light(0.4F);
+        beam(2.5F, 1, 2.5F, 2.5F, size.height() - 1, 2.5F, 0.09F, metal, light);
+        for (int y = 2; y < size.height() - 2; y++) {
+            if (!is("stirrer", 2, y, 2)) continue;
+            // Each pair of paddles stands across the one below.
+            float turn = angle * Mth.TWO_PI + y * Mth.HALF_PI;
+            for (int i = 0; i < 3; i++) {
+                float a = turn + i * Mth.TWO_PI / 3, c = Mth.cos(a), s = Mth.sin(a);
+                beam(2.5F, y + 0.5F, 2.5F, 2.5F + c * 1.3F, y + 0.5F, 2.5F + s * 1.3F, 0.05F, metal, light);
+                beam(2.5F + c * 0.7F, y + 0.32F, 2.5F + s * 0.7F, 2.5F + c * 1.32F, y + 0.32F, 2.5F + s * 1.32F, 0.1F, metal, light);
+                beam(2.5F + c * 0.7F, y + 0.68F, 2.5F + s * 0.7F, 2.5F + c * 1.32F, y + 0.68F, 2.5F + s * 1.32F, 0.1F, metal, light);
+            }
+        }
+    }
+
+    /** What the stirrers turn in. One can see through it. */
+    private void brew(float power) {
+        int fluid = look.info.fluid();
+        if (fluid == 0) return;
+        r.tint = Content.FLUID_COLORS.getOrDefault(Content.FLUIDS.get(fluid - 1), 0xFF3460BE) & 0xFFFFFF;
+        r.alpha = 165;
+        float wave = 0.05F * power * Mth.sin((ClientFactory.INSTANCE.ticks + 1 - r.rest) * 0.25F);
+        TextureAtlasSprite s = FactoryRenderer.atlas("block/pipe_fluid");
+        float top = 1 + (size.height() - 2) * 0.82F + wave;
+        int light = light(0.5F + 0.3F * power);
+        surface(1.01F, 1.01F, 3.99F, 3.99F, top, s, light);
+        around(1.01F, 1.01F, 3.99F, 3.99F, 1, top, s, light);
+    }
+
+    // ---- Assembly lines ----
+
+    /** Products grow on their way along the belt, while arms on both sides reach for them. */
+    private void line(float power, float angle) {
+        TextureAtlasSprite metal = FactoryRenderer.atlas("block/arm");
+        int light = light(0.35F + 0.3F * power), item = look.info.fluid();
+        float length = size.depth() - 2;
+        if (item != 0) {
+            for (float z = 1 + angle * 2; z < length + 1; z += 2) {
+                float done = (z - 1) / length, x = 2.5F, y = 1.46F;
+                // More and more layers on a plate.
+                float half = 0.2F + 0.16F * done;
+                beam(x, y, z - 0.38F, x, y, z + 0.38F, 0.045F, metal, light);
+                for (int i = 0; i <= (int) (done * 6); i++) {
+                    r.flat(item, x0 + rx * x + dx * z, y0 + y + 0.06F + i * 0.025F, z0 + rz * x + dz * z, half, light);
+                }
+            }
+        }
+        for (int z = 2; z < size.depth() - 2; z += 2) {
+            for (int side = -1; side <= 1; side += 2) {
+                int x = 2 + side;
+                if (!is("robot_arm", x, 1, z)) continue;
+                // Both arms of a station take turns. At rest they stand upright.
+                float turn = (angle + (side > 0 ? 0.5F : 0) + z * 0.125F) * Mth.TWO_PI, down = Math.min(1, power * 3) * (0.5F + 0.5F * Mth.sin(turn));
+                float swing = Math.min(1, power * 3) * 0.35F * Mth.cos(turn);
+                float bx = x + 0.5F, bz = z + 0.5F, ex = bx - side * (0.1F + 0.2F * down), ey = 2.35F - 0.15F * down, ez = bz + swing * 0.4F;
+                float hx = bx - side * (0.45F + 0.4F * down), hy = 2.3F - 0.55F * down, hz = bz + swing;
+                beam(bx, 1.7F, bz, ex, ey, ez, 0.09F, metal, light);
+                beam(ex, ey, ez, hx, hy, hz, 0.065F, metal, light);
+                beam(hx, hy, hz, hx, hy - 0.14F, hz, 0.04F, metal, light);
+            }
+        }
+    }
+
+    // ---- Battery banks ----
+
+    /** One bar of light over the whole height of each cell that one can see. */
+    private void bank(float level) {
+        if (level <= 0) return;
+        TextureAtlasSprite s = FactoryRenderer.atlas("block/glow");
+        float top = 1 + (size.height() - 2) * level, half = 1.5F / 16, e = 0.52F;
+        r.tint = mix(Math.min(1, level * 1.6F), LOW, FULL);
+        for (int x = 1; x < size.width() - 1; x++) {
+            for (int z = 1; z < size.depth() - 1; z++) {
+                if (x > 1 && z > 1 && x < size.width() - 2 && z < size.depth() - 2) continue;
+                float a = x + 0.5F, c = z + 0.5F;
+                for (int y = 1; y < Math.min(top, size.height() - 1); y++) {
+                    if (!is("battery_cell", x, y, z)) continue;
+                    float to = Math.min(top, y + 1);
+                    around(a - half, z + 0.5F - e, a + half, z + 0.5F + e, y, to, s, LightTexture.FULL_BRIGHT);
+                    around(x + 0.5F - e, c - half, x + 0.5F + e, c + half, y, to, s, LightTexture.FULL_BRIGHT);
+                }
             }
         }
     }

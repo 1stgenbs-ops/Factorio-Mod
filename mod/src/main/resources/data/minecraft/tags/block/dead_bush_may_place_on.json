@@ -1,6 +1,9 @@
 {
   "values": [
     "ferroworks:ash",
-    "ferroworks:ash_rock"
+    "ferroworks:ash_rock",
+    "ferroworks:rust_soil",
+    "ferroworks:oily_ground",
+    "minecraft:mud"
   ]
 }

@@ -7,6 +7,7 @@ import ferroworks.mod.Content;
 import ferroworks.mod.net.Packets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
@@ -65,7 +66,7 @@ final class BigLook {
         power += (wanted - power) * (wanted > power ? 0.04F : 0.02F);
         if (power < 0.002F && wanted == 0) power = 0;
         level += (goal(info.level()) - level) * 0.15F;
-        angle += power * ROUNDS;
+        angle += power * (body.shape == Shape.LINE ? ROUNDS / 3 : ROUNDS);
         if (angle > 1) {
             angle--;
             lastAngle--;
@@ -125,7 +126,22 @@ final class BigLook {
                 }
                 if (now % 60 == 0) play(level, eye, box, SoundEvents.WEATHER_RAIN_ABOVE, power * 0.6F, 0.7F);
             }
-            case TANK -> {}
+            case VESSEL -> {
+                if (r.nextFloat() < power * 0.15F) puff(level, ParticleTypes.CLOUD, x, box.maxY, z, 0.8, 0.08);
+                if (now % 30 == 0) play(level, eye, box, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, power * 1.5F, 0.6F);
+            }
+            case LINE -> {
+                // Sparks fly at one of the arms.
+                if (r.nextFloat() < power * 0.5F) {
+                    BlockPos arm = BlockPos.of(body.at(r.nextBoolean() ? 1 : 3, 1, 2 + 2 * r.nextInt((body.size().depth() - 3) / 2)));
+                    double toBelt = 0.62, ax = x - arm.getX() - 0.5, az = z - arm.getZ() - 0.5;
+                    boolean along = body.control.dir.dx != 0;
+                    level.addParticle(ParticleTypes.ELECTRIC_SPARK, arm.getX() + 0.5 + (along ? 0 : Math.signum(ax) * toBelt), arm.getY() + 0.65,
+                            arm.getZ() + 0.5 + (along ? Math.signum(az) * toBelt : 0), (r.nextDouble() - 0.5) * 0.6, 0.3, (r.nextDouble() - 0.5) * 0.6);
+                }
+                if (now % 16 == 0) play(level, eye, box, now % 32 == 0 ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT, power * 0.35F, 1.3F);
+            }
+            case TANK, BANK -> {}
         }
     }
 

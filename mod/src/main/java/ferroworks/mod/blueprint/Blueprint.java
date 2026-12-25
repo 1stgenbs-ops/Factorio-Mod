@@ -279,7 +279,16 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         AABB box = Bodies.box(body);
         BlockPos min = BlockPos.containing(box.getMinPosition());
         // Reactors need two of each, for the fluids and for the cells.
-        int in = body.shape == Shape.REACTOR ? 2 : 1, out = body.shape == Shape.TURBINE ? 0 : body.shape == Shape.REACTOR ? 2 : 1;
+        int in = switch (body.shape) {
+            case REACTOR, VESSEL -> 2;
+            case BANK -> 0;
+            default -> 1;
+        };
+        int out = switch (body.shape) {
+            case REACTOR -> 2;
+            case TURBINE, BANK -> 0;
+            default -> 1;
+        };
         for (int y = 0; y < size.height(); y++) {
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
@@ -330,17 +339,18 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         boolean front = z == 0 && y == 1, back = z == s.depth() - 1 && x == middle;
         boolean in = switch (shape) {
             case FURNACE -> front && x == middle - 1;
-            case TOWER -> front && Math.abs(x - middle) == 1;
+            case TOWER, VESSEL -> front && Math.abs(x - middle) == 1;
             case TURBINE, TANK -> front && x == middle;
             case REACTOR -> front && (x == middle - 1 || x == middle - 2);
-            case COOLER -> front && x == middle - 1;
+            case COOLER, LINE -> front && x == middle - 1;
+            case BANK -> false;
         };
         boolean out = switch (shape) {
             case FURNACE -> front && x == middle + 1;
             // One for each of the fluids, which leave at different heights.
             case TOWER -> back && (y == 1 || y == s.height() / 2 || y == s.height() - 2);
-            case TURBINE -> false;
-            case TANK -> back && y == 1;
+            case TURBINE, BANK -> false;
+            case TANK, VESSEL, LINE -> back && y == 1;
             // Steam at the top of the back, and used cells beside the new ones.
             case REACTOR -> back && y == s.height() - 2 || front && x == middle + 1;
             case COOLER -> front && x == middle + 1;
@@ -358,6 +368,10 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case FUEL -> "fuel_channel";
             case ROD -> "control_rod";
             case FIN -> "cooling_fins";
+            case STIRRER -> "stirrer";
+            case TRACK -> "line_track";
+            case ARM -> "robot_arm";
+            case CELL -> "battery_cell";
             default -> {
                 // Across the front and back, or along the sides.
                 boolean front = z == 0 || z == s.depth() - 1;
@@ -368,10 +382,13 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                     // Bands of casing hold the tower together.
                     case TOWER -> y % 4 != 0 && at >= margin && at < length - margin;
                     case TURBINE -> !front && Math.abs(y - s.height() / 2) <= s.height() / 2 - 2;
-                    case TANK -> at >= margin && at < length - margin;
+                    case TANK, VESSEL, BANK -> at >= margin && at < length - margin;
+                    case LINE -> !front;
                     case REACTOR -> y > 1 && y < s.height() - 2;
                     case COOLER -> false;
                 };
+                // One can look into an assembly line from above.
+                window |= shape == Shape.LINE && y == s.height() - 1 && x == s.width() / 2;
                 yield cell == Cell.WALL && window ? "machine_glass" : switch (shape) {
                     case FURNACE -> "firebrick_casing";
                     case REACTOR -> "reactor_casing";

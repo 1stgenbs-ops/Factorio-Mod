@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:lubricant_barrel",
+  "requires": [
+    "ferroworks:advanced_oil"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 50,
+  "seconds": 30,
+  "unlocks": [],
+  "recipes": [
+    "ferroworks:chemistry/lubricant"
+  ]
+}

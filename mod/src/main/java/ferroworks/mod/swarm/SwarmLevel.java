@@ -15,6 +15,7 @@ import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.worldgen.DepositMap;
 import ferroworks.mod.worldgen.WorldRules;
+import ferroworks.mod.worldgen.WildLand;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -164,6 +165,7 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
             Holder<Biome> b = biome((Cell.x(cell) << Cell.SHIFT) + 8 + (i & 1) * 16, (Cell.z(cell) << Cell.SHIFT) + 8 + (i >> 1) * 16);
             if (b.is(BiomeTags.IS_FOREST) || b.is(BiomeTags.IS_TAIGA) || b.is(BiomeTags.IS_JUNGLE)) sum += 12_000;
             else if (b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_RIVER)) sum += 1_500;
+            else if (b.is(WildLand.RUST_FLATS)) sum += 100;
             else if (b.is(BiomeTags.HAS_DESERT_PYRAMID) || b.is(BiomeTags.IS_BADLANDS)) sum += 900;
             else sum += 1_100;
         }

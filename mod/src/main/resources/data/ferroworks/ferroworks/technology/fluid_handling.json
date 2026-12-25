@@ -12,6 +12,8 @@
   "seconds": 15,
   "unlocks": [
     "ferroworks:underground_pipe",
-    "ferroworks:storage_tank"
+    "ferroworks:storage_tank",
+    "ferroworks:fluid_pump",
+    "ferroworks:barrel"
   ]
 }

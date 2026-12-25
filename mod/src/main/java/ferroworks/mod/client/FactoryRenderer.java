@@ -210,6 +210,16 @@ final class FactoryRenderer {
         if ((first & Belt.FIRST_IN) != 0) arrow(x - dz * MARK, z + dx * MARK, dx, dz, in, light);
     }
 
+    /** An item lying flat in the middle of this place, half as wide as this. */
+    void flat(int item, float x, float y, float z, float half, int light) {
+        TextureAtlasSprite s = sprite(item);
+        float u0 = s.getU0(), u1 = s.getU1(), v0 = s.getV0(), v1 = s.getV1();
+        vertex(x - half, y, z - half, u0, v0, light, 1);
+        vertex(x - half, y, z + half, u0, v1, light, 1);
+        vertex(x + half, y, z + half, u1, v1, light, 1);
+        vertex(x + half, y, z - half, u1, v0, light, 1);
+    }
+
     /** A picture lying flat whose top points in the direction (dx, dz). */
     private void arrow(float x, float z, float dx, float dz, TextureAtlasSprite s, int light) {
         float u0 = s.getU0(), u1 = s.getU1(), v0 = s.getV0(), v1 = s.getV1(), fx = dx * ITEM, fz = dz * ITEM;
@@ -317,7 +327,7 @@ final class FactoryRenderer {
     private void wires(Pole p, TextureAtlasSprite s, Frustum view) {
         for (Pole q : p.wires) {
             // Each wire is in the lists of both ends.
-            if (p.id > q.id || !visible(p.pos, 24, WIRE_RANGE, view)) continue;
+            if (p.id > q.id || !visible(p.pos, p.proto.reach() / 2.0, WIRE_RANGE, view)) continue;
             float x0 = (float) (Pos.x(p.pos) - cx) + 0.5F, y0 = (float) (Pos.y(p.pos) - cy) + WIRE_HEIGHT, z0 = (float) (Pos.z(p.pos) - cz) + 0.5F;
             float dx = Pos.x(q.pos) - Pos.x(p.pos), dy = Pos.y(q.pos) - Pos.y(p.pos), dz = Pos.z(q.pos) - Pos.z(p.pos);
             float sag = 0.03F * Mth.sqrt(dx * dx + dz * dz);

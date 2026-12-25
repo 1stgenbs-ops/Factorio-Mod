@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "charge=0": {
+      "model": "ferroworks:block/accumulator_0"
+    },
+    "charge=1": {
+      "model": "ferroworks:block/accumulator_1"
+    },
+    "charge=2": {
+      "model": "ferroworks:block/accumulator_2"
+    },
+    "charge=3": {
+      "model": "ferroworks:block/accumulator_3"
+    },
+    "charge=4": {
+      "model": "ferroworks:block/accumulator_4"
+    }
+  }
+}

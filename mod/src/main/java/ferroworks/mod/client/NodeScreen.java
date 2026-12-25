@@ -121,8 +121,14 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (isTank()) return 8;
         if (menu.proto.shape() == Shape.REACTOR) return 142 + 14 * box;
         if (menu.proto.shape() == Shape.TURBINE || menu.proto.shape() == Shape.COOLER) return box < in ? 44 : 156;
+        if (slots()) return 82;
         if (box < in) return 80 - 14 * (in - box) - 2;
         return (menu.layout.out() > 0 ? 146 : 124) + 14 * (box - in);
+    }
+
+    /** Four slots leave room for only one gauge, close to the arrow. */
+    private boolean slots() {
+        return menu.layout.in() == 4 && menu.gauges.size() > 0;
     }
 
     private int gaugeWidth() {
@@ -268,7 +274,11 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             else if (shape == Shape.COOLER) lines.add(Component.translatable("message.ferroworks.cools", String.format(Locale.ROOT, "%,d", menu.largeNumber()),
                     String.format(Locale.ROOT, "%,d", units * menu.proto.speed())));
             else if (shape == Shape.TURBINE) lines.add(Component.translatable("message.ferroworks.power.makes", power(menu.largeNumber() * 1000L), power(hotSteam() ? watts * 97 / 30 : watts)));
-            else if (shape != Shape.TANK) lines.add(Component.translatable("message.ferroworks.power.uses", power(watts * menu.data.get(NodeMenu.POWER) / 1000)));
+            else if (shape == Shape.BANK) {
+                int now = menu.data.get(NodeMenu.CURRENT);
+                String key = now > 0 ? "power.charges" : now < 0 ? "power.gives" : "power.rests";
+                lines.add(Component.translatable("message.ferroworks." + key, power(watts * Math.abs(now) / 1000), power(watts)));
+            } else if (shape != Shape.TANK) lines.add(Component.translatable("message.ferroworks.power.uses", power(watts * menu.data.get(NodeMenu.POWER) / 1000)));
             lines.add(status());
         }
         y += 14;
@@ -279,6 +289,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
                 y += 10;
             }
         }
+    }
+
+    private static String energy(long kilojoules) {
+        return String.format(Locale.ROOT, "%,.1f", kilojoules / 1000.0);
     }
 
     static String power(long watts) {
@@ -471,6 +485,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     public Rect2i progressBar() {
         if (menu.layout.out() == 0 && menu.gauges.out() == 0) return null;
         if (menu.proto.shape() == Shape.REACTOR || menu.proto.shape() == Shape.COOLER || menu.proto.shape() == Shape.TURBINE) return null;
+        if (slots()) return new Rect2i(98, 26, 21, 5);
         return menu.proto.kind() == Kind.CRAFTER ? new Rect2i(84, 26, 34, 5) : new Rect2i(72, 37, 44, 5);
     }
 
@@ -487,6 +502,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             double most = menu.proto.watts() / 1000.0 * menu.data.get(NodeMenu.UNITS) * (hotSteam() ? 97 / 30.0 : 1);
             bar(g, x + 62, y + 33, 88, most == 0 ? 0 : (int) (menu.largeNumber() * 1000L / most), 0xFFFFC107);
         }
+        if (menu.proto.shape() == Shape.BANK) bar(g, x + 8, y + 33, 160, menu.data.get(NodeMenu.PROGRESS), 0xFF59D8F0);
         if (menu.proto.shape() == Shape.COOLER) bar(g, x + 62, y + 33, 88, menu.data.get(NodeMenu.PROGRESS), 0xFFB8D8F0);
         if (menu.proto.shape() == Shape.REACTOR) core(g, mouseX, mouseY);
         if (isTank()) button(g, x + 118, y + 51, 50, 13, emptyAt(mouseX, mouseY));
@@ -557,6 +573,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             }
         }
         if (menu.proto.shape() == Shape.REACTOR) coreText(g);
+        if (menu.proto.shape() == Shape.BANK) {
+            long all = menu.data.get(NodeMenu.UNITS) * (long) menu.proto.supply();
+            g.drawString(font, Component.translatable("message.ferroworks.battery", energy(menu.largeNumber()), energy(all)), 8, 21, INK, false);
+        }
         if (menu.proto.shape() != null) {
             sizeText(g);
             return;

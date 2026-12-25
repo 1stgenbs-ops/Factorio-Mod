@@ -1,0 +1,15 @@
+{
+  "icon": "ferroworks:solar_panel",
+  "requires": [
+    "ferroworks:power_distribution"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:solar_panel"
+  ]
+}

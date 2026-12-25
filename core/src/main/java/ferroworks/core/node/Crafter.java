@@ -574,7 +574,8 @@ public final class Crafter extends Machine implements Big {
             int item = loadItem(f, d), c = d.readInt();
             for (int i = 0; i < out.length; i++) if (recipe.out()[i].item() == item) out[i] = c;
         }
-        Box.load(f, boxes, d);
+        // Before that, only machines that also give fluids took any.
+        if (version >= 7 || !proto.ports().out().isEmpty()) Box.load(f, boxes, d);
         if (body != null) body.load(d);
         running = wasRunning && recipe != null;
         progress = running ? Math.min(p, needed() - 1) : 0;

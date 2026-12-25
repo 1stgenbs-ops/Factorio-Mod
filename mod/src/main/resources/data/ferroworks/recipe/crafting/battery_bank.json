@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:blueprint",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 20
+    },
+    {
+      "tag": "c:wires/copper",
+      "count": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:battery_bank",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:blueprint",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 20
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:assembly_line",
+      "count": 1
+    }
+  ]
+}

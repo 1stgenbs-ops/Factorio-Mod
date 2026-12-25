@@ -79,7 +79,10 @@ public final class FerroworksClient {
                 if (mc.player != null && !BlueprintPreview.held(mc.player).isEmpty()) PacketDistributor.sendToServer(new Packets.Turn());
             }
             if (mc.level != null && !mc.isPaused() && mc.level.tickRateManager().runsNormally()) here.tick();
+            if (mc.level != null) TarFog.tick();
+            else TarFog.clear();
         });
+        game.addListener(TarFog::render);
         game.addListener(WorldRulesScreen::addButton);
         game.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel().isClientSide()) here.unload(e.getChunk().getPos());

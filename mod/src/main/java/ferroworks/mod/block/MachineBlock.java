@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -44,6 +45,8 @@ public class MachineBlock extends Block {
     /** Undergrounds: the end where items come up. Couplers: true while they give power away. */
     public static final BooleanProperty EXIT = BooleanProperty.create("exit");
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
+    /** How full an accumulator is, in quarters. */
+    public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, 4);
     public static final EnumProperty<BeltShape> SHAPE = EnumProperty.create("shape", BeltShape.class);
 
     private static final VoxelShape BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
@@ -71,6 +74,7 @@ public class MachineBlock extends Block {
         BlockState s = stateDefinition.any().setValue(FACING, Direction.NORTH);
         if (s.hasProperty(EXIT)) s = s.setValue(EXIT, false);
         if (s.hasProperty(ACTIVE)) s = s.setValue(ACTIVE, false);
+        if (s.hasProperty(CHARGE)) s = s.setValue(CHARGE, 0);
         if (s.hasProperty(SHAPE)) s = s.setValue(SHAPE, BeltShape.STRAIGHT);
         for (Direction d : Direction.values()) {
             BooleanProperty side = side(d);
@@ -95,7 +99,8 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER -> b.add(ACTIVE);
+            case BATTERY -> b.add(BUILDING.get().isControl() ? ACTIVE : CHARGE);
             case PIPE, HEAT_PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
                 // Heat pipes glow.
@@ -112,8 +117,8 @@ public class MachineBlock extends Block {
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
-            case FURNACE -> !proto.isControl();
-            case CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER -> true;
+            case FURNACE, BATTERY -> !proto.isControl();
+            case CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER, SOLAR -> true;
             case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
             default -> false;
         };
@@ -122,7 +127,7 @@ public class MachineBlock extends Block {
     /** True for a block that does the work of the other one and more, which a blueprint should leave alone. */
     public boolean replaces(MachineBlock other) {
         if (proto.kind() == Kind.PORT) return other.proto.kind() == Kind.FRAME;
-        return proto.kind() == Kind.CRAFTER && other.proto.kind() == Kind.CRAFTER && looksAnyWay() && other.looksAnyWay()
+        return proto.kind() == Kind.CRAFTER && other.proto.kind() == Kind.CRAFTER && !proto.isControl() && other.looksAnyWay()
                 && proto.category().equals(other.proto.category()) && proto.speed() > other.proto.speed();
     }
 
@@ -140,11 +145,11 @@ public class MachineBlock extends Block {
     protected VoxelShape getShape(BlockState s, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (proto.kind()) {
             case BELT -> BELT;
-            case SPLITTER, UNDERGROUND, PUMP -> LOW;
+            case SPLITTER, UNDERGROUND, PUMP, SOLAR -> LOW;
             case INSERTER -> INSERTER;
             case PIPE, HEAT_PIPE -> PIPE;
             case TUNNEL -> TUNNEL;
-            case POLE -> POLE;
+            case POLE -> proto.supply() > 9 ? CHEST : POLE;
             case CHEST -> CHEST;
             case TURRET -> TURRET;
             case INNER -> INNER;
@@ -187,7 +192,7 @@ public class MachineBlock extends Block {
         Direction ahead = c.getHorizontalDirection();
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
         boolean front = switch (proto.kind()) {
-            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, TURBINE, VAT, REACTOR, COOLER -> true;
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, TURBINE, VAT, REACTOR, COOLER, BATTERY -> true;
             default -> false;
         };
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);

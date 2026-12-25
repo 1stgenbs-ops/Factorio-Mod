@@ -51,6 +51,10 @@ class BigTest {
                         case FUEL -> "fuel";
                         case ROD -> "rod";
                         case FIN -> "fin";
+                        case STIRRER -> "stirrer";
+                        case TRACK -> "track";
+                        case ARM -> "arm";
+                        case CELL -> "cell";
                     };
                     if (block != null) f.place(block, b.at(x, y, z), Dir.NORTH);
                 }

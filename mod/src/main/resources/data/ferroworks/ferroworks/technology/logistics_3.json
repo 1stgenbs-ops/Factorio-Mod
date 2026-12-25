@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:express_transport_belt",
+  "requires": [
+    "ferroworks:logistics_2",
+    "ferroworks:lubricant"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 300,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:express_transport_belt",
+    "ferroworks:express_underground_belt",
+    "ferroworks:express_splitter"
+  ]
+}

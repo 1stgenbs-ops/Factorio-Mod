@@ -77,6 +77,7 @@ public class MachineItem extends BlockItem {
         super.appendHoverText(stack, context, lines, flag);
         String help = switch (machine.proto.kind()) {
             case PUMPJACK -> "pumpjack";
+            case SOLAR, BATTERY, MOVER -> machine.proto.name();
             case TUNNEL -> "tunnel";
             case COUPLER -> "coupler";
             case SPLITTER -> "splitter";

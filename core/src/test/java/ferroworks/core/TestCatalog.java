@@ -60,7 +60,7 @@ final class TestCatalog {
         c.add(Proto.casing("casing", false));
         c.add(Proto.casing("glass", true));
         for (Shape.Cell cell : List.of(Shape.Cell.COIL, Shape.Cell.TRAY, Shape.Cell.SHAFT, Shape.Cell.BLADE,
-                Shape.Cell.FUEL, Shape.Cell.ROD, Shape.Cell.FIN)) {
+                Shape.Cell.FUEL, Shape.Cell.ROD, Shape.Cell.FIN, Shape.Cell.STIRRER, Shape.Cell.TRACK, Shape.Cell.ARM, Shape.Cell.CELL)) {
             c.add(Proto.inner(cell.name().toLowerCase(), cell));
         }
         c.add(Proto.furnace("blast_furnace", 2000, 144_000, false, 1000).slots(2).shape(Shape.FURNACE));
@@ -77,7 +77,14 @@ final class TestCatalog {
         c.usedCell = c.items.id("used_cell");
         c.add(new Recipe("uranium", "crafting", 500, s(c, "uranium_ore", 1), new Stack[]{new Stack(c.items.id("light"), 1), new Stack(c.items.id("heavy"), 1)},
                 new Stack[0], new Stack[0], false, new int[]{100, 900}));
-        c.add(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3000).slots(2));
+        c.add(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3000).slots(2).ports(List.of(Dir.SOUTH), List.of()));
+        c.add(new Recipe("electric_engine", "crafting", 10000, s(c, "engine", 1), s(c, "electric_engine", 1), f(c, "lubricant", 15), new Stack[0]));
+        c.add(Proto.solar("solar", 60_000));
+        c.add(Proto.battery("accumulator", 300_000, 5_000));
+        c.add(Proto.battery("bank", 300_000, 5_000).shape(Shape.BANK));
+        c.add(Proto.mover("mover", 1200, 30_000));
+        c.add(Proto.crafter("vessel", 1000, 168_000, false, "chemistry", 4000).slots(3).shape(Shape.VESSEL));
+        c.add(Proto.crafter("line", 750, 120_000, false, "crafting", 3000).slots(2).shape(Shape.LINE));
         c.add(Proto.inserter("bulk_inserter", (int) (0.115 * Inserter.CYCLE), 1, 46_700, 1000, false).hand(8));
         c.cards.put(c.items.id("speed_card"), new Card(20, 50, 0, 0));
         c.cards.put(c.items.id("efficiency_card"), new Card(0, -30, 0, 0));

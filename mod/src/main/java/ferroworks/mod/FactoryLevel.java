@@ -4,8 +4,8 @@ import ferroworks.core.Catalog;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
-import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
+import ferroworks.core.Proto;
 import ferroworks.core.Shape;
 import ferroworks.core.Stack;
 import ferroworks.core.belt.Belt;
@@ -25,13 +25,15 @@ import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Part;
 import ferroworks.core.node.Port;
+import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
+import ferroworks.core.power.Solar;
 import ferroworks.core.save.RegionStore;
 import ferroworks.core.swarm.Cell;
 import ferroworks.core.swarm.Pollution;
 import ferroworks.mod.block.DepositBlock;
-import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineBlock.BeltShape;
+import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.link.Plumbing;
 import ferroworks.mod.link.Stranger;
@@ -57,6 +59,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -490,6 +493,12 @@ public final class FactoryLevel {
             if (!(n instanceof Machine || n instanceof Reactor || n instanceof Cooler || fuel) || !loaded.contains(chunk(n))) continue;
             BlockPos pos = BlockPos.of(n.pos);
             BlockState s = level.getBlockState(pos);
+            // Glass and leaves let the light through.
+            if (n instanceof Solar p) p.setOpen(level.canSeeSky(pos.above()));
+            if (n instanceof Battery b && s.hasProperty(MachineBlock.CHARGE)) {
+                int quarters = (int) Math.ceilDiv(b.charge() * 4, b.capacity());
+                if (s.getValue(MachineBlock.CHARGE) != quarters) level.setBlock(pos, s.setValue(MachineBlock.CHARGE, quarters), Block.UPDATE_CLIENTS);
+            }
             boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
             if (fuel) on = ((Part) n).control() instanceof Reactor r && r.made() > 0;
             if (heat) {
@@ -526,6 +535,7 @@ public final class FactoryLevel {
                 for (Body b : factory.bodies()) if (!b.complete() && loaded.contains(chunk(b.control))) factory.recheck(b);
             }
             factory.meltdown = level.getGameRules().getBoolean(WorldRules.MELTDOWN);
+            factory.sun = sun();
             factory.tick();
             started = true;
             melting.forEach(this::melt);
@@ -549,6 +559,13 @@ public final class FactoryLevel {
         }
         showActivity();
         sync();
+    }
+
+    /** How bright the sun shines, in thousandths. Rain takes some of it, and thunder more. */
+    private int sun() {
+        if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return 0;
+        float high = Mth.clamp(Mth.cos(level.getTimeOfDay(1) * Mth.TWO_PI) * 2 + 0.5F, 0, 1);
+        return (int) (1000 * high * (1 - 0.4F * level.getRainLevel(1)) * (1 - 0.4F * level.getThunderLevel(1)));
     }
 
     /** Nothing is left of the core, and around it not much. */

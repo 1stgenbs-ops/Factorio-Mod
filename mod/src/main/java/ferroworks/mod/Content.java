@@ -12,6 +12,7 @@ import ferroworks.mod.block.DepositBlock;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.block.OilSeepBlock;
+import ferroworks.mod.block.TarBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.card.CardItem;
@@ -24,6 +25,7 @@ import ferroworks.mod.swarm.RepairItem;
 import ferroworks.mod.swarm.Skitter;
 import ferroworks.mod.worldgen.CraterFeature;
 import ferroworks.mod.worldgen.DepositFeature;
+import ferroworks.mod.worldgen.TarPoolFeature;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -122,12 +124,15 @@ public final class Content {
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
     /** Fluids in the order of their numbers on machine screens. New ones go at the end. */
     public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas",
-            "hot_steam", "used_steam", "sulfuric_acid");
+            "hot_steam", "used_steam", "sulfuric_acid", "lubricant");
     /** The same fluids for pipes of other mods, except for water, which Minecraft has itself. */
     public static final Map<String, Supplier<Fluid>> PIPE_FLUIDS = new LinkedHashMap<>();
     /** Their colours on screens and in tanks. */
     public static final Map<String, Integer> FLUID_COLORS = Map.of("steam", 0xFFDEE0E6, "crude_oil", 0xFF221E22, "heavy_oil", 0xFFB24A22,
-            "light_oil", 0xFFE8B43E, "petroleum_gas", 0xFF9654BE, "hot_steam", 0xFFF6FBFF, "used_steam", 0xFFB4BCC8, "sulfuric_acid", 0xFFD8E04A);
+            "light_oil", 0xFFE8B43E, "petroleum_gas", 0xFF9654BE, "hot_steam", 0xFFF6FBFF, "used_steam", 0xFFB4BCC8, "sulfuric_acid", 0xFFD8E04A,
+            "lubricant", 0xFF4FA83C);
+    /** Fluids that fit in barrels. Each has an item called after it. */
+    public static final List<String> BARRELS = List.of("water", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas", "sulfuric_acid", "lubricant");
     public static final DeferredBlock<OilSeepBlock> OIL_SEEP = BLOCKS.register("oil_seep", () -> new OilSeepBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1, 3_600_000).sound(SoundType.MUD).noLootTable().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<Block> OILY_GROUND = BLOCKS.registerSimpleBlock("oily_ground",
@@ -138,6 +143,15 @@ public final class Content {
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.4F).sound(SoundType.SAND)));
     public static final DeferredBlock<Block> ASH_ROCK = BLOCKS.registerSimpleBlock("ash_rock",
             BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_GRAY).strength(1.5F, 6).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE));
+
+    /** The ground of the Rust Flats. */
+    public static final DeferredBlock<Block> RUST_SOIL = BLOCKS.registerSimpleBlock("rust_soil",
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.GRAVEL));
+    public static final DeferredBlock<Block> RUST_ROCK = BLOCKS.registerSimpleBlock("rust_rock",
+            BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).strength(1.5F, 6).requiresCorrectToolForDrops().sound(SoundType.STONE));
+    /** Fills the pools of the Tar Basin. */
+    public static final DeferredBlock<TarBlock> TAR = BLOCKS.register("tar", () -> new TarBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.8F).sound(SoundType.HONEY_BLOCK).speedFactor(0.35F).jumpFactor(0.5F)));
 
     public static final DeferredBlock<NestBlock> NEST = BLOCKS.register("nest", () -> new NestBlock(nestProperties().strength(15, 20).lightLevel(s -> 5)));
     public static final DeferredBlock<Block> NEST_CRUST = BLOCKS.registerSimpleBlock("nest_crust", nestProperties().strength(1.5F, 6));
@@ -175,10 +189,13 @@ public final class Content {
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
         machine(Proto.belt("transport_belt", 24).health(150));
         machine(Proto.belt("fast_transport_belt", 48).health(160));
+        machine(Proto.belt("express_transport_belt", 72).health(170));
         machine(Proto.underground("underground_belt", 24, 4).health(150));
         machine(Proto.underground("fast_underground_belt", 48, 6).health(160));
+        machine(Proto.underground("express_underground_belt", 72, 8).health(170));
         machine(Proto.splitter("splitter", 24).health(170));
         machine(Proto.splitter("fast_splitter", 48).health(180));
+        machine(Proto.splitter("express_splitter", 72).health(190));
         machine(Proto.inserter("burner_inserter", swing(13), 1, 94_200, 0, true).health(100));
         machine(Proto.inserter("inserter", swing(14), 1, 13_200, 400, false).health(150));
         machine(Proto.inserter("long_inserter", swing(20), 2, 18_000, 400, false).health(160));
@@ -186,6 +203,7 @@ public final class Content {
         machine(Proto.inserter("bulk_inserter", swing(40), 1, 132_000, 1_000, false).hand(8).health(160));
         machine(Proto.chest("wooden_chest", 16).health(100));
         machine(Proto.chest("iron_chest", 32).health(200));
+        machine(Proto.chest("steel_chest", 48).health(350));
         machine(Proto.drill("burner_drill", 250, 1, 150_000, true, 12_000).health(150));
         machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000).health(300).slots(3));
         machine(Proto.furnace("stone_furnace", 1000, 90_000, true, 2_000).health(200));
@@ -193,9 +211,10 @@ public final class Content {
         machine(Proto.furnace("electric_furnace", 2000, 180_000, false, 1_000).health(350).slots(2));
         machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000).health(200));
         machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000).health(300));
-        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350).slots(2));
+        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350).slots(2)
+                .ports(List.of(Dir.SOUTH), List.of()));
         machine(Proto.frame("alloy_frame").health(350));
-        // One of them serves the fastest belt that is planned, 45 items a second.
+        // One of them serves the fastest belt, 45 items a second.
         machine(Proto.port("input_block", false).health(350));
         machine(Proto.port("output_block", true).health(350));
         machine(Proto.control("assembly_hall", "crafting").health(400).slots(2));
@@ -208,6 +227,11 @@ public final class Content {
         machine(Proto.inner("heating_coil", Shape.Cell.COIL).health(300));
         machine(Proto.crafter("distillation_tower", 1000, 336_000, false, "oil_processing", 6_000).slots(3).shape(Shape.TOWER).health(500));
         machine(Proto.inner("distillation_tray", Shape.Cell.TRAY).health(300));
+        machine(Proto.crafter("chemical_reactor", 1000, 168_000, false, "chemistry", 4_000).slots(3).shape(Shape.VESSEL).health(500));
+        machine(Proto.inner("stirrer", Shape.Cell.STIRRER).health(300));
+        machine(Proto.crafter("assembly_line", 750, 120_000, false, "crafting", 3_000).slots(2).shape(Shape.LINE).health(500));
+        machine(Proto.inner("line_track", Shape.Cell.TRACK).health(300));
+        machine(Proto.inner("robot_arm", Shape.Cell.ARM).health(300));
         machine(Proto.turbine("steam_turbine", 1_800_000).health(500));
         machine(Proto.inner("turbine_shaft", Shape.Cell.SHAFT).health(300));
         machine(Proto.inner("turbine_blade", Shape.Cell.BLADE).health(300));
@@ -224,6 +248,7 @@ public final class Content {
         machine(Proto.inner("cooling_fins", Shape.Cell.FIN).health(300));
         machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0).health(150));
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0).health(100));
+        machine(Proto.mover("fluid_pump", 1200, 30_000).health(180));
         machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000).health(200));
         machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0).health(400));
         machine(Proto.tunnel("underground_pipe", 10).health(150));
@@ -238,6 +263,13 @@ public final class Content {
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5).health(100));
         machine(Proto.pole("medium_pole", 36, 7).health(100));
+        // The longest wire of all, and the largest area.
+        machine(Proto.pole("big_pole", 128, 5).health(150));
+        machine(Proto.pole("substation", 72, 17).health(200));
+        machine(Proto.solar("solar_panel", 60_000).health(200));
+        machine(Proto.battery("accumulator", 300_000, 5_000).health(150));
+        machine(Proto.battery("battery_bank", 300_000, 5_000).shape(Shape.BANK).health(500));
+        machine(Proto.inner("battery_cell", Shape.Cell.CELL).health(300));
         machine(Proto.coupler("power_coupler", 10_000_000).health(200));
         machine(Proto.turret("gun_turret", 2, 18).health(400));
         machine(Proto.wall("wall").health(350));
@@ -256,16 +288,18 @@ public final class Content {
         TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
         TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
-                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "uranium_235", "uranium_238")) {
+                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "uranium_235", "uranium_238")) {
             TAB.add(ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(99)));
         }
         TAB.addAll(List.of(RAW_URANIUM, FUEL_CELL, USED_CELL));
+        TAB.add(ITEMS.registerSimpleItem("barrel", new Item.Properties().stacksTo(16)));
+        for (String fluid : BARRELS) TAB.add(ITEMS.registerSimpleItem(fluid + "_barrel", new Item.Properties().stacksTo(16)));
         // As fast to walk on as in the game that this one follows: 40% and 50% more than on other ground.
         floor("concrete", 1.2375F);
         floor("hazard_concrete", 1.2375F);
         floor("refined_concrete", 1.277F);
         floor("refined_hazard_concrete", 1.277F);
-        for (DeferredBlock<?> b : List.of(ASH, ASH_ROCK)) TAB.add(ITEMS.registerSimpleBlockItem(b));
+        for (DeferredBlock<?> b : List.of(ASH, ASH_ROCK, RUST_SOIL, RUST_ROCK, TAR)) TAB.add(ITEMS.registerSimpleBlockItem(b));
     }
 
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
@@ -274,6 +308,7 @@ public final class Content {
     public static final Supplier<RecipeSerializer<ResearchedRecipe>> RESEARCHED_SERIALIZER = SERIALIZERS.register("researched", ResearchedRecipe.Serializer::new);
     public static final Supplier<DepositFeature> DEPOSIT_FEATURE = FEATURES.register("deposits", () -> new DepositFeature(NoneFeatureConfiguration.CODEC));
     public static final Supplier<CraterFeature> CRATER_FEATURE = FEATURES.register("crater", () -> new CraterFeature(NoneFeatureConfiguration.CODEC));
+    public static final Supplier<TarPoolFeature> TAR_POOL_FEATURE = FEATURES.register("tar_pool", () -> new TarPoolFeature(NoneFeatureConfiguration.CODEC));
     /** The large white clouds over a cooling tower. */
     public static final Supplier<SimpleParticleType> PLUME = PARTICLES.register("plume", () -> new SimpleParticleType(true));
 

@@ -1,0 +1,23 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 0.2,
+  "ingredients": [
+    {
+      "item": "ferroworks:barrel",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "petroleum_gas",
+      "amount": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:petroleum_gas_barrel",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:fast_transport_belt",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "lubricant",
+      "amount": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:express_transport_belt",
+      "count": 1
+    }
+  ]
+}

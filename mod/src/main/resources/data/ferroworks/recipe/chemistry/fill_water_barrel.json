@@ -1,0 +1,23 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 0.2,
+  "ingredients": [
+    {
+      "item": "ferroworks:barrel",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "amount": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:water_barrel",
+      "count": 1
+    }
+  ]
+}

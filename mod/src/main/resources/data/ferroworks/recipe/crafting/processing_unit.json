@@ -1,0 +1,28 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "sulfuric_acid",
+      "amount": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 1
+    }
+  ],
+  "part": true
+}

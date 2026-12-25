@@ -18,7 +18,9 @@ public abstract class Node {
         /** A larger machine without an input or output block, which it needs now. */
         NO_INPUT_BLOCK, NO_OUTPUT_BLOCK,
         /** A reactor that has shut itself down, and a heat exchanger whose heat pipes cannot boil water yet. */
-        OVERHEATED, TOO_COLD }
+        OVERHEATED, TOO_COLD,
+        /** Solar panels at night or under a roof. */
+        NO_SUN }
 
     public final long id;
     public final Proto proto;

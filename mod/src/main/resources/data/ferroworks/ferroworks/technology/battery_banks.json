@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:battery_bank",
+  "requires": [
+    "ferroworks:accumulators",
+    "ferroworks:big_machines",
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:battery_bank",
+    "ferroworks:battery_cell"
+  ]
+}

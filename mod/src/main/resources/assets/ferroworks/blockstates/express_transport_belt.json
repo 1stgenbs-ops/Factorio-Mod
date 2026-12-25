@@ -1,0 +1,79 @@
+{
+  "variants": {
+    "facing=north,shape=straight": {
+      "model": "ferroworks:block/express_transport_belt"
+    },
+    "facing=east,shape=straight": {
+      "model": "ferroworks:block/express_transport_belt",
+      "y": 90
+    },
+    "facing=south,shape=straight": {
+      "model": "ferroworks:block/express_transport_belt",
+      "y": 180
+    },
+    "facing=west,shape=straight": {
+      "model": "ferroworks:block/express_transport_belt",
+      "y": 270
+    },
+    "facing=north,shape=left": {
+      "model": "ferroworks:block/express_transport_belt_left"
+    },
+    "facing=east,shape=left": {
+      "model": "ferroworks:block/express_transport_belt_left",
+      "y": 90
+    },
+    "facing=south,shape=left": {
+      "model": "ferroworks:block/express_transport_belt_left",
+      "y": 180
+    },
+    "facing=west,shape=left": {
+      "model": "ferroworks:block/express_transport_belt_left",
+      "y": 270
+    },
+    "facing=north,shape=right": {
+      "model": "ferroworks:block/express_transport_belt_right"
+    },
+    "facing=east,shape=right": {
+      "model": "ferroworks:block/express_transport_belt_right",
+      "y": 90
+    },
+    "facing=south,shape=right": {
+      "model": "ferroworks:block/express_transport_belt_right",
+      "y": 180
+    },
+    "facing=west,shape=right": {
+      "model": "ferroworks:block/express_transport_belt_right",
+      "y": 270
+    },
+    "facing=north,shape=up": {
+      "model": "ferroworks:block/express_transport_belt_up"
+    },
+    "facing=east,shape=up": {
+      "model": "ferroworks:block/express_transport_belt_up",
+      "y": 90
+    },
+    "facing=south,shape=up": {
+      "model": "ferroworks:block/express_transport_belt_up",
+      "y": 180
+    },
+    "facing=west,shape=up": {
+      "model": "ferroworks:block/express_transport_belt_up",
+      "y": 270
+    },
+    "facing=north,shape=down": {
+      "model": "ferroworks:block/express_transport_belt_down"
+    },
+    "facing=east,shape=down": {
+      "model": "ferroworks:block/express_transport_belt_down",
+      "y": 90
+    },
+    "facing=south,shape=down": {
+      "model": "ferroworks:block/express_transport_belt_down",
+      "y": 180
+    },
+    "facing=west,shape=down": {
+      "model": "ferroworks:block/express_transport_belt_down",
+      "y": 270
+    }
+  }
+}

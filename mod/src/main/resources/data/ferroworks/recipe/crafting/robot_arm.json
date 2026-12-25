@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:assembler_2",
+      "count": 3
+    },
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 4
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:robot_arm",
+      "count": 1
+    }
+  ]
+}

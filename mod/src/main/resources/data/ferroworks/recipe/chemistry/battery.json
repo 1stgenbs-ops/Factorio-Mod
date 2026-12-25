@@ -1,0 +1,28 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 4,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "sulfuric_acid",
+      "amount": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:battery",
+      "count": 1
+    }
+  ],
+  "part": true
+}

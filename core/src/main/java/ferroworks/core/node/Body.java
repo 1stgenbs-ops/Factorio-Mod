@@ -153,7 +153,7 @@ public final class Body {
         return faultCell;
     }
 
-    /** How many blocks of the walls, or of a shaft, are not there. */
+    /** How many blocks of the walls, or of a shaft or belt, are not there. */
     public int missing() {
         return missing;
     }
@@ -177,7 +177,7 @@ public final class Body {
                 || n != null && !cell.inner() && cell != Shape.Cell.OPEN && isWall(n.proto, cell)) {
             if (owner == null || owner == control) return true;
             found = Fault.SHARED;
-        } else if (cell == Shape.Cell.OPEN || cell.inner() && cell != Shape.Cell.SHAFT) {
+        } else if (cell == Shape.Cell.OPEN || cell.inner() && !cell.needed()) {
             if (n == null && f.outside.free(pos)) return true;
             found = Fault.WRONG;
         } else {
@@ -209,7 +209,7 @@ public final class Body {
                 for (int x = 0; x < size.width(); x++) {
                     Shape.Cell cell = shape.cell(size, x, y, z);
                     if (cell == Shape.Cell.OUTSIDE) continue;
-                    int group = cell.inner() && cell != Shape.Cell.SHAFT ? shape.group(size, x, y, z) : -1;
+                    int group = cell.inner() && !cell.needed() ? shape.group(size, x, y, z) : -1;
                     if (group >= 0) wanted[group]++;
                     long pos = at(x, y, z);
                     Node n = f.at(pos);

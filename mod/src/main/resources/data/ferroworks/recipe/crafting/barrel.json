@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:barrel",
+      "count": 1
+    }
+  ]
+}

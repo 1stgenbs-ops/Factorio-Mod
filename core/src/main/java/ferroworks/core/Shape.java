@@ -19,7 +19,13 @@ public enum Shape {
     /** Columns of fuel that stand apart from each other in the lower half. Their control rods hang from the roof. */
     REACTOR(new Size(7, 10, 7), new Size(15, 18, 15), new Size(7, 10, 7)),
     /** A round chimney with a waist, open at the top. Low inside are layers of fins, over a basin. */
-    COOLER(new Size(7, 10, 7), new Size(15, 24, 15), new Size(11, 16, 11));
+    COOLER(new Size(7, 10, 7), new Size(15, 24, 15), new Size(11, 16, 11)),
+    /** A vessel with stirrers on top of each other in the middle. The rest is full of what it makes. */
+    VESSEL(new Size(5, 5, 5), new Size(5, 11, 5), new Size(5, 7, 5)),
+    /** A long belt from the front to the back, with a pair of arms at every second block. */
+    LINE(new Size(5, 5, 9), new Size(5, 5, 25), new Size(5, 5, 13)),
+    /** Full of battery cells. */
+    BANK(new Size(3, 3, 3), new Size(9, 9, 9), new Size(5, 5, 5));
 
     public record Size(int width, int height, int depth) {
         public int volume() {
@@ -36,11 +42,16 @@ public enum Shape {
         CONTROL, OPEN,
         /** Beside a round machine. Anything may stand here. */
         OUTSIDE,
-        /** Inner parts. All but shafts may be left out, but only full groups count. */
-        COIL, TRAY, SHAFT, BLADE, FUEL, ROD, FIN;
+        /** Inner parts. Most of them may be left out, but only full groups count. */
+        COIL, TRAY, SHAFT, BLADE, FUEL, ROD, FIN, STIRRER, TRACK, ARM, CELL;
 
         public boolean inner() {
             return ordinal() > OUTSIDE.ordinal();
+        }
+
+        /** Inner parts without which the machine is not complete. */
+        public boolean needed() {
+            return this == SHAFT || this == TRACK;
         }
     }
 
@@ -65,7 +76,9 @@ public enum Shape {
         int height = this == TURBINE ? width : clamp(s.height, least.height, most.height);
         // Fuel fills half of the inside.
         if (this == REACTOR) height &= ~1;
-        return new Size(width, height, square() ? width : clamp(s.depth, least.depth, most.depth));
+        int depth = square() ? width : clamp(s.depth, least.depth, most.depth);
+        // Stations are two blocks long.
+        return new Size(width, height, this == LINE ? depth | 1 : depth);
     }
 
     private static int clamp(int n, int min, int max) {
@@ -84,6 +97,9 @@ public enum Shape {
             case TOWER -> y == 1 || y == s.height - 2 ? Cell.OPEN : Cell.TRAY;
             case TURBINE -> middle ? Cell.SHAFT : z == 1 || z == s.depth - 2 ? Cell.OPEN : Cell.BLADE;
             case REACTOR -> x % 2 != 0 || z % 2 != 0 ? Cell.OPEN : y <= fuel(s) ? Cell.FUEL : y == s.height - 2 ? Cell.ROD : Cell.OPEN;
+            case VESSEL -> middle && y > 1 && y < s.height - 2 ? Cell.STIRRER : Cell.OPEN;
+            case LINE -> y > 1 ? Cell.OPEN : x == s.width / 2 ? Cell.TRACK : z % 2 == 0 ? Cell.ARM : Cell.OPEN;
+            case BANK -> Cell.CELL;
             default -> Cell.OPEN;
         };
     }
@@ -110,27 +126,38 @@ public enum Shape {
         return dx * dx + dz * dz <= r * r;
     }
 
-    /** How many groups of coils, trays, blades, fuel or fins fit in. Each one only counts when it is full. */
+    /** How many groups of inner parts, such as coils or blades, fit in. Each one only counts when it is full. */
     public int groups(Size s) {
         int across = (s.width - 3) / 2;
         return switch (this) {
             case FURNACE -> s.height - 3;
-            case TOWER -> s.height - 4;
+            case TOWER, VESSEL -> s.height - 4;
             case TURBINE -> s.depth - 4;
             case TANK -> 0;
             case REACTOR -> across * across;
             case COOLER -> s.height / 4;
+            case LINE -> (s.depth - 3) / 2;
+            case BANK -> s.height - 2;
         };
     }
 
-    /** The group of a cell that holds an inner part other than a shaft. Groups are layers, but columns in a reactor. */
+    /**
+     * The group of a cell that holds an inner part that may be left out. Groups are layers, but columns in a reactor and
+     * stations in an assembly line.
+     */
     public int group(Size s, int x, int y, int z) {
-        return this == REACTOR ? x / 2 - 1 + (z / 2 - 1) * ((s.width - 3) / 2) : (this == TURBINE ? z : y) - 2;
+        return switch (this) {
+            case REACTOR -> x / 2 - 1 + (z / 2 - 1) * ((s.width - 3) / 2);
+            case TURBINE -> z - 2;
+            case LINE -> z / 2 - 1;
+            case BANK -> y - 1;
+            default -> y - 2;
+        };
     }
 
     /**
      * How many small machines the big one is worth. Tanks count blocks of space instead, reactors count blocks of fuel,
-     * each as often as it has neighbours and once more, and cooling towers count fins.
+     * each as often as it has neighbours and once more, cooling towers count fins, and battery banks count cells.
      *
      * @param full  which groups are full
      * @param parts how many parts these groups have together
@@ -139,7 +166,9 @@ public enum Shape {
         int n = 0;
         for (boolean b : full) if (b) n++;
         return switch (this) {
-            case FURNACE, COOLER -> parts;
+            case FURNACE, COOLER, BANK -> parts;
+            case VESSEL -> 4 * n;
+            case LINE -> 12 * n;
             case TOWER -> n;
             case TURBINE -> (s.width == 9 ? 12 : 6) * n;
             case TANK -> (s.width - 2) * (s.height - 2) * (s.depth - 2);

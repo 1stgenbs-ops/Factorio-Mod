@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:chemical_reactor",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:advanced_oil"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:chemical_reactor",
+    "ferroworks:stirrer"
+  ]
+}

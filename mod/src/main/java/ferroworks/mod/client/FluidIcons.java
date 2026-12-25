@@ -14,12 +14,13 @@ final class FluidIcons {
         return Ferroworks.id("textures/gui/fluid/" + fluid + "_" + kind + ".png");
     }
 
-    /** What the recipe makes, and small in the corner what kind of fluid it needs, or what a centrifuge takes apart. */
+    /** What the recipe makes, and small in the corner what kind of fluid it needs, or what is taken apart or emptied. */
     static void recipe(GuiGraphics g, MachineRecipe r, int x, int y) {
-        if (!r.results().isEmpty()) g.renderItem(r.results().get(0).stack(), x, y);
+        boolean empties = !r.results().isEmpty() && !r.fluidResults().isEmpty();
+        if (!r.results().isEmpty() && !empties) g.renderItem(r.results().get(0).stack(), x, y);
         else g.blit(texture(r.fluidResults().get(0).name(), "drop"), x, y, 0, 0, 16, 16, 16, 16);
         String from = r.fluids().stream().map(MachineRecipe.Fluid::name).filter(n -> !n.equals("water")).findFirst().orElse(null);
-        boolean sorts = r.category().equals("centrifuging") && !r.ingredients().isEmpty();
+        boolean sorts = (empties || r.category().equals("centrifuging")) && !r.ingredients().isEmpty();
         if (from == null && !sorts) return;
         g.pose().pushPose();
         if (sorts) {

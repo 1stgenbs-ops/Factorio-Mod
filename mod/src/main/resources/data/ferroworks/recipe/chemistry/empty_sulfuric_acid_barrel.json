@@ -1,0 +1,23 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 0.2,
+  "ingredients": [
+    {
+      "item": "ferroworks:sulfuric_acid_barrel",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:barrel",
+      "count": 1
+    }
+  ],
+  "fluid_results": [
+    {
+      "fluid": "sulfuric_acid",
+      "amount": 50
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "lubricant",
+      "amount": 15
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 1
+    }
+  ],
+  "part": true
+}

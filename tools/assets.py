@@ -26,6 +26,7 @@ import rockets
 import look
 import fullpass
 import outposts
+import ruins
 import robots
 import small_machines
 
@@ -2503,4 +2504,5 @@ if __name__ == "__main__":
     look.write_all(sys.modules[__name__])
     fullpass.write_all(sys.modules[__name__])
     outposts.write_all(sys.modules[__name__])
+    ruins.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

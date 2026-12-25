@@ -4,7 +4,7 @@
   "seconds": 21,
   "ingredients": [
     {
-      "item": "ferroworks:train_rail",
+      "item": "ferroworks:rail",
       "count": 30
     },
     {

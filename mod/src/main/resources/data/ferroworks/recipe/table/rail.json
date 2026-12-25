@@ -2,16 +2,19 @@
   "type": "ferroworks:researched",
   "category": "misc",
   "pattern": [
-    "S S",
-    "SIS",
-    "S S"
+    "S",
+    "T",
+    "I"
   ],
   "key": {
     "S": {
       "item": "minecraft:cobblestone"
     },
+    "T": {
+      "tag": "c:plates/steel"
+    },
     "I": {
-      "item": "ferroworks:train_rail"
+      "tag": "c:rods/iron"
     }
   },
   "result": {

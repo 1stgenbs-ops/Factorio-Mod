@@ -89,7 +89,8 @@ def write_all(a):
         save(img, "item/" + name)
         a.item_model(name)
 
-    a.table_recipe("rail", 2, ["S S", "SIS", "S S"], S="minecraft:cobblestone", I="train_rail")
+    # Factorio rails: 1 stone, 1 steel plate and 1 iron stick make 2 rails. The placeable rail is the only rail item.
+    a.table_recipe("rail", 2, ["S", "T", "I"], S="minecraft:cobblestone", T="steel_plate", I="iron_stick")
     a.table_recipe("train_stop", 1, ["CPC", "SSS"], C="circuit", P="small_pole", S="steel_plate")
     a.table_recipe("rail_signal", 1, [" R ", " G ", " S "], R="circuit", G="iron_plate", S="steel_plate")
     a.table_recipe("locomotive", 1, ["SSS", "SES", "WWW"], S="steel_plate", E="engine_unit", W="iron_gear")

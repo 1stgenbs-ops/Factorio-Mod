@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ferroworks:train_rail"
+    }
+  ],
+  "result": {
+    "id": "ferroworks:rail",
+    "count": 1
+  }
+}

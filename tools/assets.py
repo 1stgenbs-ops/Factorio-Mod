@@ -24,6 +24,7 @@ import late
 import trains
 import rockets
 import look
+import fullpass
 import robots
 import small_machines
 
@@ -2122,7 +2123,7 @@ def recipes():
         ("engine_unit", 1, 10, {"steel_plate": 1, "iron_gear": 1, "pipe": 2}),
         ("underground_pipe", 2, 0.5, {"pipe": 10, "iron_plate": 5}), ("storage_tank", 1, 3, {"iron_plate": 20, "steel_plate": 5}),
         ("pumpjack", 1, 5, {"steel_plate": 5, "iron_gear": 10, "circuit": 5, "pipe": 10}),
-        ("oil_refinery", 1, 8, {"steel_plate": 15, "iron_gear": 10, "stone_brick": 10, "circuit": 10}),
+        ("oil_refinery", 1, 8, {"steel_plate": 15, "iron_gear": 10, "stone_brick": 10, "circuit": 10, "pipe": 10}),
         ("chemical_plant", 1, 5, {"steel_plate": 5, "iron_gear": 5, "circuit": 5, "pipe": 5}),
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
@@ -2155,7 +2156,7 @@ def recipes():
         ("fluid_pump", 1, 2, {"engine_unit": 1, "steel_plate": 1, "pipe": 1}),
         ("big_pole", 1, 0.5, {"iron_stick": 8, "steel_plate": 5, "copper_plate": 5}),
         ("substation", 1, 0.5, {"steel_plate": 10, "advanced_circuit": 5, "copper_cable": 12}),
-        ("solar_panel", 1, 10, {"copper_plate": 40, "circuit": 15, "steel_plate": 5}),
+        ("solar_panel", 1, 10, {"copper_plate": 5, "circuit": 15, "steel_plate": 5}),
         ("accumulator", 1, 10, {"iron_plate": 2, "battery": 5}), ("battery_cell", 1, 10, {"steel_plate": 2, "battery": 5}),
         ("battery_bank", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "copper_cable": 50}),
         ("stirrer", 1, 8, {"chemical_plant": 2, "engine_unit": 2, "steel_plate": 10, "pipe": 10}),
@@ -2249,6 +2250,9 @@ def recipes():
         write(DATA / ID / f"recipe/table/{out}.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
               "ingredients": [ingredient(one)], "result": {"id": name(out), "count": n}})
     by_hand("blueprint", 1, {"minecraft:paper": 2, "minecraft:blue_dye": 1})
+    # Old saves may still hold the earlier train rail item. One of them makes one rail.
+    write(DATA / ID / "recipe/table/rail_from_train_rail.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
+          "ingredients": [{"item": f"{ID}:train_rail"}], "result": {"id": f"{ID}:rail", "count": 1}})
     write(DATA / ID / "recipe/table/blueprint.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
           "ingredients": [{"item": "minecraft:paper"}, {"item": "minecraft:paper"}, {"tag": "c:dyes/blue"}], "result": {"id": name("blueprint"), "count": 1}})
     # Tin smelts in vanilla furnaces too, so the first bronze needs no special start.
@@ -2493,4 +2497,5 @@ if __name__ == "__main__":
     assembler_recipes()
     bridges.write_all(sys.modules[__name__])
     look.write_all(sys.modules[__name__])
+    fullpass.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

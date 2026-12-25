@@ -20,7 +20,7 @@ After red, green and blue come purple packs, made of rails, an electric furnace 
 structures, processing units and flying robot frames. Rails have no other use before there are trains.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all`.
 
-**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 22 steps.
+**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 24 steps.
 
 **Machine windows:** each window says what is wrong when a machine stands still, how much it makes per minute and how much power it uses.
 Assemblers sort their recipes into tabs and have a search. Everything costs the same in an assembler as by hand. Furnaces also take
@@ -188,6 +188,35 @@ settings are game rules (`/gamerule ferroworksOreRichness 200`), which later on 
 
 **Blueprints:** right-click two corners to copy, then right-click to build. R turns the copy, sneak and right-click
 clears it. An empty blueprint on an assembly hall control adds the blocks that are missing, with an input and an output block.
+Blocks that you do not have stay behind as ghosts where construction robots can reach, and robots bring them. You can also fill a
+ghost by hand. The block then gets the settings from the blueprint.
+
+A blueprint book holds up to 30 blueprints. Sneak and turn the mouse wheel to change the page. The blank page behind the last one
+copies something new. In the inventory, right-click the book with a blueprint to put it in, and with an empty hand to take the open page out.
+
+**Robots:** a roboport is one block with four charging pads. It needs power and holds the robots and their repair kits. Roboports
+whose logistic areas touch work together. Hold a roboport, or look at one, to see both areas:
+
+| | Area around the roboport | Speed | What it does |
+|---|---|---|---|
+| Logistic robot | 51 x 51, orange | 3 blocks per second | carries items between logistic chests |
+| Construction robot | 111 x 111, green | 3.6 blocks per second | builds, takes away, upgrades, repairs and rebuilds what enemies destroyed |
+
+The areas count from the bottom of the world to the top. Research makes robots up to 240% faster and lets them carry up to four items.
+Flying uses up their battery, and with an empty one they go on slowly.
+
+| Chest | |
+|---|---|
+| Passive provider | robots take from it what somebody needs |
+| Active provider | robots empty it as soon as another chest has room |
+| Storage | takes what is left over or was taken away, and can be kept for one item |
+| Buffer | asks for items and gives them to construction robots, and to requester chests that allow it |
+| Requester | asks for up to 12 items. Click a place with an item, then type the amount. JEI items can be dragged there |
+
+**Planners** give orders to construction robots between two corners. The removal planner takes away machines, or everything that robots
+can carry. The upgrade planner puts the next better belt, arm, chest, furnace, assembler or pole in place of the old one, and the settings
+stay. R switches between these, and to calling off orders. Robots leave ordinary chests and the machines of other mods alone, because they
+cannot carry what is inside.
 
 Needs Java 21.
 

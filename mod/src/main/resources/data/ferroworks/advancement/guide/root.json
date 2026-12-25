@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "ferroworks:assembler"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.root"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.root.about"
+    },
+    "background": "ferroworks:textures/block/steel_casing.png",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

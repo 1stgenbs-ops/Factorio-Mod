@@ -1,0 +1,24 @@
+{
+  "parent": "ferroworks:guide/gun_turret",
+  "display": {
+    "icon": {
+      "id": "ferroworks:nest"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.nest"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.nest.about"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

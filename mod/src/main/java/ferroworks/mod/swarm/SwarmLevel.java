@@ -9,14 +9,17 @@ import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Terrain;
 import ferroworks.core.swarm.Worm;
+import ferroworks.mod.Compass;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.Guide;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.worldgen.DepositMap;
 import ferroworks.mod.worldgen.WorldRules;
 import ferroworks.mod.worldgen.WildLand;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -36,9 +39,11 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
@@ -50,6 +55,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -95,6 +104,8 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     /** Blocks from the start, beyond the land without nests, at which worms are as strong as they get. */
     private static final int WORM_COUNTRY = 5000;
     private static final int ALARM = 1200;
+    private static final int NEST_EXPERIENCE = 30;
+    private static final ResourceKey<LootTable> NEST_LOOT = ResourceKey.create(Registries.LOOT_TABLE, Ferroworks.id("gameplay/nest"));
 
     public final Hive hive;
     private final ServerLevel level;
@@ -105,7 +116,7 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     private final Map<Long, Integer> bitten = new HashMap<>();
     /** Set while nests are built to follow the records. */
     private boolean quiet;
-    private long alarm = -ALARM;
+    private long alarm = -ALARM, warning = -ALARM;
 
     // For turrets.
     private List<LivingEntity> enemies = List.of();
@@ -296,7 +307,19 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
 
     void nestGone(BlockPos p) {
         Hive.Nest n = nestAt(p);
-        if (!quiet && n != null) hive.remove(n, true);
+        if (quiet || n == null) return;
+        hive.remove(n, true);
+        reward(p);
+    }
+
+    /** What a dead nest leaves behind. */
+    private void reward(BlockPos p) {
+        Guide.NEST.reach(level, p, FactoryLevel.NEAR);
+        if (!level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) return;
+        Vec3 at = Vec3.atCenterOf(p);
+        ExperienceOrb.award(level, at, NEST_EXPERIENCE);
+        LootParams with = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at).create(LootContextParamSets.CHEST);
+        for (ItemStack s : level.getServer().reloadableRegistries().getLootTable(NEST_LOOT).getRandomItems(with)) Block.popResource(level, p, s);
     }
 
     // ---- Every tick ----
@@ -407,6 +430,7 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
             }
             s.joins(this, g);
             level.addFreshEntity(s);
+            if (!any) warn(g);
             any = true;
             walking++;
             if (i >= PER_SECOND) break;
@@ -454,11 +478,22 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         return p.hashCode() | Integer.MIN_VALUE;
     }
 
+    /** Tells from where a group comes, before it reaches the factory. */
+    private void warn(Hive.Group g) {
+        if (factory.time() - warning < ALARM) return;
+        warning = factory.time();
+        Component from = Compass.towards(g.x - Cell.middle(Cell.x(g.target)), g.z - Cell.middle(Cell.z(g.target)));
+        for (ServerPlayer player : level.players()) player.sendSystemMessage(Component.translatable("message.ferroworks.warning", from).withStyle(ChatFormatting.GOLD));
+    }
+
     private void alarm(BlockPos p) {
         if (factory.time() - alarm < ALARM) return;
         alarm = factory.time();
+        Component what = level.getBlockState(p).getBlock().getName();
         for (ServerPlayer player : level.players()) {
-            player.sendSystemMessage(Component.translatable("message.ferroworks.attack", p.getX(), p.getY(), p.getZ()));
+            int away = (int) Math.sqrt(player.blockPosition().distSqr(p));
+            player.sendSystemMessage((away < 12 ? Component.translatable("message.ferroworks.attack.here", what)
+                    : Component.translatable("message.ferroworks.attack", what, away, Compass.towards(player.blockPosition(), p), p.getX(), p.getY(), p.getZ())).withStyle(ChatFormatting.RED));
             player.playNotifySound(SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1, 0.7F);
         }
     }

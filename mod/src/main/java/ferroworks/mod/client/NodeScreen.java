@@ -698,7 +698,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
         if (menu.proto.kind() == Kind.LAB) {
             bar(g, x + 43, y + 42, 36, menu.data.get(NodeMenu.PROGRESS), 0xFF7FB8E8);
-            if (tech != null) bar(g, x + 98, y + 36, 70, (int) (ClientFactory.INSTANCE.research.progress().getOrDefault(tech.name(), 0L) * 1000 / tech.total()), 0xFF4CAF50);
+            if (tech != null) bar(g, x + 98, y + 36, 70, (int) (ClientFactory.INSTANCE.research.progress().getOrDefault(tech.name(), 0L) * 1000 / ClientFactory.INSTANCE.research.total(tech)), 0xFF4CAF50);
         }
         if (menu.layout.fuel() >= 0) {
             Slot s = menu.slots.get(menu.layout.fuel());
@@ -738,7 +738,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
         if (menu.proto.kind() == Kind.LAB && tech != null) {
             // The name may need two lines above its progress.
-            var lines = font.split(Technology.title(tech.name()), 72);
+            var lines = font.split(Technology.title(ClientFactory.INSTANCE.research, tech), 72);
             for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), 98, 34 - 9 * (Math.min(2, lines.size()) - i), INK, false);
         }
         if (isTank()) {

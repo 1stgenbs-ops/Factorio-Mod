@@ -15,7 +15,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -25,6 +27,8 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
@@ -52,7 +56,10 @@ public final class FerroworksClient {
         if (mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof MachineBlock) PacketDistributor.sendToServer(new Packets.Act(hit.getBlockPos(), deed));
     }
 
-    public FerroworksClient(IEventBus bus) {
+    public FerroworksClient(IEventBus bus, ModContainer mod) {
+        mod.registerConfig(ModConfig.Type.CLIENT, ClientOptions.SPEC);
+        mod.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        bus.addListener(ResearchLine::register);
         ClientFactory here = ClientFactory.INSTANCE;
         ClientHooks.receiver = here;
         ClientHooks.factory = here::factory;

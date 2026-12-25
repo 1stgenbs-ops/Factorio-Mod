@@ -1,6 +1,7 @@
 package ferroworks.mod.block;
 
 import ferroworks.core.Proto;
+import ferroworks.mod.Compass;
 import ferroworks.mod.Content;
 import ferroworks.mod.worldgen.DepositMap;
 import ferroworks.mod.worldgen.OilFields;
@@ -59,7 +60,7 @@ public class MachineItem extends BlockItem {
 
     private static Component near(String what, BlockPos at, BlockPos here) {
         return at == null ? Component.translatable("message.ferroworks." + what + ".none")
-                : Component.translatable("message.ferroworks." + what + ".near", (int) OilFields.flat(at, here), at.getX(), at.getZ());
+                : Component.translatable("message.ferroworks." + what + ".near", (int) OilFields.flat(at, here), Compass.towards(here, at), at.getX(), at.getZ());
     }
 
     /** A pumpjack that is used in the air tells where the next oil is, and a centrifuge finds uranium. */

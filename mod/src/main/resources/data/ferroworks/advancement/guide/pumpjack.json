@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/green_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:pumpjack"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.pumpjack"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.pumpjack.about"
+    }
+  },
+  "criteria": {
+    "pumpjack": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:pumpjack"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "pumpjack"
+    ]
+  ]
+}

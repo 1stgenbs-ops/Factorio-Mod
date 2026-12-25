@@ -46,6 +46,15 @@ final class ClientFactory implements ClientHooks.Receiver {
 
     /** What the server last told about research. */
     final Research research = new Research();
+    /** Labs that have electricity, and what they do together in thousandths of a simple lab. */
+    int labs;
+    long strength;
+
+    /** Seconds until this technology is finished, by all labs together or by a simple one when there is none. */
+    long secondsFor(Research.Tech t) {
+        long left = research.total(t) - research.progress().getOrDefault(t.name(), 0L);
+        return (long) Math.ceil((double) left / Research.UNIT * t.seconds() * 1000 / (strength > 0 ? strength : 1000));
+    }
 
     /** What a turret on this client points at. */
     static final class Aim {
@@ -115,7 +124,9 @@ final class ClientFactory implements ClientHooks.Receiver {
     @Override
     public void research(Packets.ResearchState p, RegistryAccess registries) {
         Technology.load(research, registries);
-        research.restore(p.done(), p.progress(), p.queue());
+        research.restore(p.done(), p.progress(), p.queue(), p.levels());
+        labs = p.labs();
+        strength = p.strength();
     }
 
     Factory factory() {

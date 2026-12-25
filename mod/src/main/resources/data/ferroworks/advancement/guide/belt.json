@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/iron_plate",
+  "display": {
+    "icon": {
+      "id": "ferroworks:transport_belt"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.belt"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.belt.about"
+    }
+  },
+  "criteria": {
+    "transport_belt": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:transport_belt"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "transport_belt"
+    ]
+  ]
+}

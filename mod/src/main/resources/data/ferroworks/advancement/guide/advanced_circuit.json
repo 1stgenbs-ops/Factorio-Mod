@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/pumpjack",
+  "display": {
+    "icon": {
+      "id": "ferroworks:advanced_circuit"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.advanced_circuit"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.advanced_circuit.about"
+    }
+  },
+  "criteria": {
+    "advanced_circuit": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:advanced_circuit"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "advanced_circuit"
+    ]
+  ]
+}

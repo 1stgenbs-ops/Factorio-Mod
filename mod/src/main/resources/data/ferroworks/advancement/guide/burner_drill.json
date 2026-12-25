@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/root",
+  "display": {
+    "icon": {
+      "id": "ferroworks:burner_drill"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.burner_drill"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.burner_drill.about"
+    }
+  },
+  "criteria": {
+    "burner_drill": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:burner_drill"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "burner_drill"
+    ]
+  ]
+}

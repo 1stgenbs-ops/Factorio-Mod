@@ -5,10 +5,17 @@ import ferroworks.mod.Content;
 import ferroworks.mod.MachineRecipe;
 import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.Technology;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
@@ -17,6 +24,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Shows all technologies as a tree. Clicking one shows what it costs and gives. */
@@ -30,6 +38,9 @@ final class ResearchScreen extends Screen {
     private String chosen;
     private double shiftX = 6, shiftY = TITLE + 8;
     private Button button;
+    private EditBox search;
+    /** What the player looks for, in small letters. */
+    private String words = "";
 
     ResearchScreen() {
         super(Component.translatable("message.ferroworks.research.title"));
@@ -48,9 +59,53 @@ final class ResearchScreen extends Screen {
             places.put(t.name(), new Place(column * STEP_X, (rows.merge(column, 1, Integer::sum) - 1) * STEP_Y));
         }
         if (chosen == null) chosen = first();
-        if (places.containsKey(chosen)) shiftX = (width - BOX_W) / 2.0 - places.get(chosen).x;
-        move(0, 0);
+        if (chosen != null) choose(chosen);
+        else move(0, 0);
         button = addRenderableWidget(Button.builder(Component.empty(), b -> toggle()).bounds(width - 108, height - 28, 100, 20).build());
+        search = new EditBox(font, width - 118, 2, 112, 14, Component.translatable("message.ferroworks.recipes.search"));
+        search.setHint(Component.translatable("message.ferroworks.recipes.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setValue(words);
+        search.setResponder(this::look);
+        addRenderableWidget(search);
+        Checkbox line = Checkbox.builder(Component.translatable("message.ferroworks.research.line"), font).selected(ClientOptions.RESEARCH_LINE.get())
+                .onValueChange((c, on) -> {
+                    ClientOptions.RESEARCH_LINE.set(on);
+                    ClientOptions.SPEC.save();
+                }).tooltip(Tooltip.create(Component.translatable("message.ferroworks.research.line.help"))).build();
+        line.setPosition(width - 126 - line.getWidth(), 1);
+        addRenderableWidget(line);
+    }
+
+    /** Shows the first technology that fits the words, unless the chosen one does. */
+    private void look(String now) {
+        words = now.strip().toLowerCase(Locale.ROOT);
+        if (words.isEmpty() || chosen != null && research().tech(chosen) != null && fits(research().tech(chosen))) return;
+        research().techs().stream().filter(this::fits).findFirst().ifPresent(t -> choose(t.name()));
+    }
+
+    /** Whether the words are in the name of a technology or of something that it allows. */
+    private boolean fits(Research.Tech t) {
+        if (words.isEmpty() || contains(Technology.title(t.name()))) return true;
+        Technology full = full(t.name());
+        return full != null && (full.unlocks().stream().anyMatch(i -> contains(i.getDescription())) || full.recipes().stream().anyMatch(id -> contains(recipe(id))));
+    }
+
+    private boolean contains(Component name) {
+        return name.getString().toLowerCase(Locale.ROOT).contains(words);
+    }
+
+    private static Component recipe(ResourceLocation id) {
+        return Component.translatable("recipe." + id.getNamespace() + "." + id.getPath().replace('/', '.'));
+    }
+
+    /** Chooses a technology and brings it into the middle. */
+    private void choose(String name) {
+        chosen = name;
+        Place p = places.get(name);
+        if (p == null) return;
+        shiftX = (width - BOX_W) / 2.0 - p.x;
+        shiftY = (TITLE + height - DETAILS - BOX_H) / 2.0 - p.y;
+        move(0, 0);
     }
 
     /** The technology in work, or else the first one that can be started. */
@@ -88,9 +143,11 @@ final class ResearchScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         Research r = research();
         boolean queued = chosen != null && r.queue().contains(chosen);
-        button.visible = chosen != null && !r.isDone(chosen);
-        button.active = queued || chosen != null && r.canQueue(chosen);
-        button.setMessage(Component.translatable("message.ferroworks.research." + (queued ? "cancel" : r.queue().isEmpty() ? "start" : "queue")));
+        Research.Tech t = chosen == null ? null : r.tech(chosen);
+        button.visible = t != null && (queued || !r.isOver(t));
+        int before = queued || t == null ? 0 : r.before(chosen).size();
+        button.setMessage(before > 0 ? Component.translatable("message.ferroworks.research.queue_all", before + 1)
+                : Component.translatable("message.ferroworks.research." + (queued ? "cancel" : r.queue().isEmpty() ? "start" : "queue")));
         super.render(g, mouseX, mouseY, partial);
     }
 
@@ -127,34 +184,49 @@ final class ResearchScreen extends Screen {
         g.hLine(bend, x1, y1, color);
     }
 
-    private static Item icon(String tech) {
-        Technology t = net.minecraft.client.Minecraft.getInstance().level.registryAccess().registryOrThrow(Technology.REGISTRY).get(ResourceLocation.parse(tech));
+    private static Technology full(String tech) {
+        return Minecraft.getInstance().level.registryAccess().registryOrThrow(Technology.REGISTRY).get(ResourceLocation.parse(tech));
+    }
+
+    static Item icon(String tech) {
+        Technology t = full(tech);
         return t == null ? net.minecraft.world.item.Items.BARRIER : t.icon();
     }
 
     private void box(GuiGraphics g, Research r, Research.Tech t) {
         Place p = places.get(t.name());
         int x = p.x + (int) shiftX, y = p.y + (int) shiftY, place = r.queue().indexOf(t.name());
-        int color = r.isDone(t.name()) ? DONE : place >= 0 ? QUEUED : r.canQueue(t.name()) ? OPEN : LOCKED;
+        int color = r.isOver(t) ? DONE : place >= 0 ? QUEUED : r.canQueue(t.name()) ? OPEN : LOCKED;
         g.fill(x - 1, y - 1, x + BOX_W + 1, y + BOX_H + 1, t.name().equals(chosen) ? 0xFFFFFFFF : 0xFF101010);
         g.fill(x, y, x + BOX_W, y + BOX_H, color);
         long done = r.progress().getOrDefault(t.name(), 0L);
-        if (done > 0) g.fill(x, y + BOX_H - 2, x + (int) (BOX_W * done / t.total()), y + BOX_H, 0xFF6FCF75);
+        if (done > 0) g.fill(x, y + BOX_H - 2, x + (int) (BOX_W * done / r.total(t)), y + BOX_H, 0xFF6FCF75);
         g.renderItem(new ItemStack(icon(t.name())), x + 3, y + 4);
-        List<FormattedCharSequence> lines = font.split(Technology.title(t.name()), BOX_W - 24);
+        List<FormattedCharSequence> lines = font.split(t.endless() ? Technology.title(t.name()).copy().append(" " + (r.level(t.name()) + 1)) : Technology.title(t.name()), BOX_W - 24);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
             g.drawString(font, lines.get(i), x + 22, y + (lines.size() == 1 ? 8 : 3 + i * 9), 0xFFFFFF);
         }
         if (place >= 0) g.drawString(font, String.valueOf(place + 1), x + BOX_W - 7, y + 2, 0xFFFFD060);
+        if (!fits(t)) g.fill(RenderType.guiOverlay(), x - 1, y - 1, x + BOX_W + 1, y + BOX_H + 1, 0xC0101010);
     }
 
     private void details(GuiGraphics g, Research r, Research.Tech t, int mouseX, int mouseY) {
         int y = height - DETAILS + 6, x = 8;
-        g.drawString(font, Technology.title(t.name()), x, y, 0xFFFFFF);
-        if (r.isDone(t.name())) {
+        x = g.drawString(font, Technology.title(r, t), x, y, 0xFFFFFF) + 10;
+        List<Research.Tech> missing = r.isOver(t) || r.queue().contains(t.name()) ? List.of() : r.before(t.name());
+        if (!missing.isEmpty()) {
+            MutableComponent names = Component.empty();
+            for (Research.Tech b : missing) names.append(names.getSiblings().isEmpty() ? "" : ", ").append(Technology.title(b.name()));
+            Component text = Component.translatable("message.ferroworks.research.first", names);
+            int room = width - 116 - x;
+            g.drawString(font, font.width(text) <= room ? text.getString() : font.plainSubstrByWidth(text.getString(), room - 6) + "…", x, y, 0xF0A050);
+            if (mouseX >= x && mouseX < x + room && mouseY >= y - 1 && mouseY < y + 10) setTooltipForNextRenderPass(Tooltip.splitTooltip(minecraft, text));
+        }
+        x = 8;
+        if (r.isOver(t)) {
             g.drawString(font, Component.translatable("message.ferroworks.research.done"), width - 108, y, 0x7FE087);
         } else {
-            g.drawString(font, r.progress().getOrDefault(t.name(), 0L) * 100 / t.total() + "%", width - 108, y, 0xFFFFFF);
+            g.drawString(font, r.progress().getOrDefault(t.name(), 0L) * 100 / r.total(t) + "%", width - 108, y, 0xFFFFFF);
         }
         x = label(g, "cost", x, y + 16);
         ItemStack under = ItemStack.EMPTY;
@@ -163,13 +235,13 @@ final class ResearchScreen extends Screen {
             if (t.packs()[i] == 0) continue;
             ItemStack s = new ItemStack(Content.PACKS.get(i).get());
             under = item(g, s, x, y + 12, mouseX, mouseY, under);
-            String n = "× " + t.packs()[i] * t.units();
+            String n = "× " + t.packs()[i] * r.units(t);
             g.drawString(font, n, x + 18, y + 16, 0xFFFFFF);
             x += 26 + font.width(n);
         }
-        g.drawString(font, Component.translatable("message.ferroworks.research.time", t.seconds() * t.units()), x, y + 16, 0xB0B0B0);
+        if (!r.isOver(t)) g.drawString(font, time(t), x, y + 16, 0xB0B0B0);
         x = label(g, "gives", 8, y + 38);
-        Technology full = minecraft.level.registryAccess().registryOrThrow(Technology.REGISTRY).get(ResourceLocation.parse(t.name()));
+        Technology full = full(t.name());
         for (Item item : full == null ? List.<Item>of() : full.unlocks()) {
             under = item(g, new ItemStack(item), x, y + 34, mouseX, mouseY, under);
             x += 20;
@@ -178,16 +250,25 @@ final class ResearchScreen extends Screen {
             if (!(minecraft.level.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null) instanceof MachineRecipe m)) continue;
             FluidIcons.recipe(g, m, x, y + 34);
             if (mouseX >= x && mouseY >= y + 34 && mouseX < x + 16 && mouseY < y + 50) {
-                tip = Component.translatable("recipe." + id.getNamespace() + "." + id.getPath().replace('/', '.'));
+                tip = recipe(id);
             }
             x += 20;
         }
         if (tip != null) setTooltipForNextRenderPass(tip);
-        if (t.labSpeed() > 0) g.drawString(font, Component.translatable("message.ferroworks.research.lab_speed", t.labSpeed()), x, y + 38, 0xFFFFFF);
+        if (t.labSpeed() > 0) x = g.drawString(font, Component.translatable("message.ferroworks.research.lab_speed", t.labSpeed()), x, y + 38, 0xFFFFFF) + 8;
+        if (t.damage() > 0) g.drawString(font, Component.translatable("message.ferroworks.research.turret_damage", t.damage()), x, y + 38, 0xFFFFFF);
         if (!under.isEmpty()) {
             ItemStack show = under;
             setTooltipForNextRenderPass(show.getHoverName());
         }
+    }
+
+    /** How long it takes with the labs that work now, or with a single one. */
+    static Component time(Research.Tech t) {
+        ClientFactory c = ClientFactory.INSTANCE;
+        String time = NodeScreen.duration(c.secondsFor(t));
+        return c.strength == 0 ? Component.translatable("message.ferroworks.research.time_one", time)
+                : c.labs == 1 ? Component.translatable("message.ferroworks.research.time_yours", time) : Component.translatable("message.ferroworks.research.time", time, c.labs);
     }
 
     private int label(GuiGraphics g, String key, int x, int y) {
@@ -202,6 +283,7 @@ final class ResearchScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        setFocused(null);
         if (mouseY < TITLE || mouseY > height - DETAILS) return false;
         double x = mouseX - (int) shiftX, y = mouseY - (int) shiftY;
         for (Map.Entry<String, Place> e : places.entrySet()) {
@@ -231,7 +313,7 @@ final class ResearchScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if (FerroworksClient.RESEARCH.matches(key, scan)) {
+        if (!search.isFocused() && FerroworksClient.RESEARCH.matches(key, scan)) {
             onClose();
             return true;
         }

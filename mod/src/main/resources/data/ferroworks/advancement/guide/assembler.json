@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/research",
+  "display": {
+    "icon": {
+      "id": "ferroworks:assembler"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.assembler"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.assembler.about"
+    }
+  },
+  "criteria": {
+    "assembler": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:assembler"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "assembler"
+    ]
+  ]
+}

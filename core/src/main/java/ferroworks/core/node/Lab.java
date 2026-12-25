@@ -52,6 +52,11 @@ public final class Lab extends Machine {
         return 0;
     }
 
+    /** Thousandths of the work of a simple lab that it does while it has packs and power. */
+    public long strength() {
+        return net == null || net.satisfaction == 0 ? 0 : (long) proto.speed() * (100 + f.research.labBonus()) / 100 * cardSpeed() / 1000 * (1000 + cardExtra()) / 1000;
+    }
+
     @Override
     public int accepts(int item) {
         for (int i = 0; i < count.length; i++) if (f.catalog.packs[i] == item) return Math.max(0, WANTED - count[i]);

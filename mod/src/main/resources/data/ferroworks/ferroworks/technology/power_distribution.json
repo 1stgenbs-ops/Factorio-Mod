@@ -8,8 +8,8 @@
     "ferroworks:red_science": 1,
     "ferroworks:green_science": 1
   },
-  "units": 120,
-  "seconds": 30,
+  "units": 60,
+  "seconds": 15,
   "unlocks": [
     "ferroworks:medium_pole",
     "ferroworks:big_pole"

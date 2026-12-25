@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/burner_drill",
+  "display": {
+    "icon": {
+      "id": "ferroworks:iron_plate"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.iron_plate"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.iron_plate.about"
+    }
+  },
+  "criteria": {
+    "iron_plate": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:iron_plate"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "iron_plate"
+    ]
+  ]
+}

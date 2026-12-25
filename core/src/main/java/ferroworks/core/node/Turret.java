@@ -74,7 +74,7 @@ public final class Turret extends Node {
         }
         rounds--;
         wait = proto.speed();
-        f.foes.hit(foe, power, this);
+        f.foes.hit(foe, power * (100 + f.research.damageBonus()) / 100, this);
     }
 
     /** The enemy is dead, so that the next one can be found at once. */

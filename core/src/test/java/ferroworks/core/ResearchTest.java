@@ -132,4 +132,30 @@ class ResearchTest {
         f.remove(lab, (i, n) -> back[0] += i == red ? n : 100);
         assertEquals(2, back[0]);
     }
+
+    /** An endless technology can be researched again, costs more each time and adds up. */
+    @Test
+    void endlessTechnologiesHaveLevels() {
+        Research r = new Research();
+        r.setTechs(List.of(new Tech("turrets", List.of(), new int[]{1, 0}, 10, 1, 5, 20, true, List.of()),
+                new Tech("after", List.of("turrets"), new int[]{1, 0}, 10, 1, 0, List.of())));
+        Tech t = r.tech("turrets");
+        assertFalse(r.canQueue("after"));
+        assertTrue(r.enqueue("turrets") && !r.enqueue("turrets"));
+        r.advance(10 * Research.UNIT);
+        assertEquals(1, r.level("turrets"));
+        assertEquals(15, r.units(t));
+        assertTrue(r.queue().isEmpty() && r.canQueue("after") && r.enqueue("turrets"));
+        r.advance(10 * Research.UNIT);
+        assertEquals(1, r.level("turrets"), "the second level costs more");
+        r.advance(5 * Research.UNIT);
+        assertEquals(40, r.damageBonus());
+        assertEquals(10, r.labBonus());
+        Research copy = new Research();
+        copy.setTechs(r.techs());
+        copy.restore(r.done(), r.progress(), r.queue(), r.levels());
+        assertEquals(40, copy.damageBonus());
+        for (int i = 0; i < 100; i++) copy.finish("turrets");
+        assertEquals(1_000_000, copy.units(t));
+    }
 }

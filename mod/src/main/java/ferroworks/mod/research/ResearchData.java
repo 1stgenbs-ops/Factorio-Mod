@@ -1,15 +1,19 @@
 package ferroworks.mod.research;
 
 import ferroworks.core.Research;
+import ferroworks.core.node.Lab;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Guide;
 import ferroworks.mod.block.Handling;
 import ferroworks.mod.net.Packets;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -44,11 +48,13 @@ public final class ResearchData extends SavedData {
 
     public static void register(IEventBus bus) {
         bus.addListener((ServerTickEvent.Post e) -> {
-            if (e.getServer().getTickCount() % SYNC == 0) get(e.getServer()).sync();
+            if (e.getServer().getTickCount() % SYNC == 0) get(e.getServer()).sync(e.getServer());
         });
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> Handling.forget(e.getEntity()));
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer p) PacketDistributor.sendToPlayer(p, Packets.ResearchState.of(get(p.server).research));
+            if (!(e.getEntity() instanceof ServerPlayer p)) return;
+            PacketDistributor.sendToPlayer(p, state(p.server));
+            if (!get(p.server).research.done().isEmpty()) Guide.RESEARCH.reach(p);
         });
     }
 
@@ -57,11 +63,17 @@ public final class ResearchData extends SavedData {
         Map<String, Long> progress = new HashMap<>();
         CompoundTag p = tag.getCompound("progress");
         for (String name : p.getAllKeys()) progress.put(name, p.getLong(name));
-        research.restore(strings(tag, "done"), progress, strings(tag, "queue"));
+        Map<String, Integer> levels = new HashMap<>();
+        CompoundTag l = tag.getCompound("levels");
+        for (String name : l.getAllKeys()) levels.put(name, l.getInt(name));
+        research.restore(strings(tag, "done"), progress, strings(tag, "queue"), levels);
         research.finished = t -> {
             FactoryLevel.wakeAll();
-            server.getPlayerList().broadcastSystemMessage(Component.translatable("message.ferroworks.research.finished", Technology.title(t.name())), false);
+            MutableComponent news = Component.translatable("message.ferroworks.research.finished", Technology.title(t, research.level(t.name())));
+            if (research.queue().isEmpty()) news.append(Component.translatable("message.ferroworks.research.choose", Component.keybind("key.ferroworks.research")).withStyle(ChatFormatting.GRAY));
+            server.getPlayerList().broadcastSystemMessage(news, false);
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                Guide.RESEARCH.reach(player);
                 player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6F, 1.2F);
             }
         };
@@ -84,12 +96,20 @@ public final class ResearchData extends SavedData {
         CompoundTag p = new CompoundTag();
         research.progress().forEach(p::putLong);
         tag.put("progress", p);
+        CompoundTag l = new CompoundTag();
+        research.levels().forEach(l::putInt);
+        tag.put("levels", l);
         return tag;
     }
 
+    private static Packets.ResearchState state(MinecraftServer server) {
+        List<Lab> labs = FactoryLevel.labs(server);
+        return Packets.ResearchState.of(get(server).research, labs.size(), labs.stream().mapToLong(Lab::strength).sum());
+    }
+
     /** Labs change the research directly, so this compares it with what the players know. */
-    private void sync() {
-        Packets.ResearchState now = Packets.ResearchState.of(research);
+    private void sync(MinecraftServer server) {
+        Packets.ResearchState now = state(server);
         if (now.equals(sent)) return;
         sent = now;
         setDirty();

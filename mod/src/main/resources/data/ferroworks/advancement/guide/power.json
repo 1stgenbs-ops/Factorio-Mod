@@ -1,0 +1,24 @@
+{
+  "parent": "ferroworks:guide/inserter",
+  "display": {
+    "icon": {
+      "id": "ferroworks:steam_engine"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.power"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.power.about"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

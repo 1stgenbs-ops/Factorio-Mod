@@ -154,7 +154,7 @@ public final class Readout {
                 : MachineRecipe.Fluid.title(f.catalog.fluids.name(c.recipe().fluidOut()[0].item()))));
         if (n instanceof Lab) {
             Research.Tech tech = ResearchData.get(level.getServer()).research.current();
-            if (tech != null) lines.add(text("researches", Technology.title(tech.name())));
+            if (tech != null) lines.add(text("researches", Technology.title(ResearchData.get(level.getServer()).research, tech)));
         }
         if (n instanceof Drill d) {
             lines.add(text("ore_left", d.left(f)));

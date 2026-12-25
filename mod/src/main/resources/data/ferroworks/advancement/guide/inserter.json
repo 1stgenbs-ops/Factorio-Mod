@@ -1,0 +1,44 @@
+{
+  "parent": "ferroworks:guide/belt",
+  "display": {
+    "icon": {
+      "id": "ferroworks:burner_inserter"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.inserter"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.inserter.about"
+    }
+  },
+  "criteria": {
+    "burner_inserter": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:burner_inserter"
+          }
+        ]
+      }
+    },
+    "inserter": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:inserter"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "burner_inserter",
+      "inserter"
+    ]
+  ]
+}

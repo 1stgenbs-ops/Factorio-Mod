@@ -7,8 +7,8 @@
     "ferroworks:red_science": 1,
     "ferroworks:green_science": 1
   },
-  "units": 200,
-  "seconds": 30,
+  "units": 120,
+  "seconds": 20,
   "unlocks": [
     "ferroworks:fast_transport_belt",
     "ferroworks:fast_underground_belt",

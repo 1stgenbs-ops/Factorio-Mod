@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/advanced_circuit",
+  "display": {
+    "icon": {
+      "id": "ferroworks:blue_science"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.blue_science"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.blue_science.about"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "blue_science": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:blue_science"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "blue_science"
+    ]
+  ]
+}

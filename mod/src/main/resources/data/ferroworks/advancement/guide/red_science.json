@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/power",
+  "display": {
+    "icon": {
+      "id": "ferroworks:red_science"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.red_science"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.red_science.about"
+    }
+  },
+  "criteria": {
+    "red_science": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:red_science"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "red_science"
+    ]
+  ]
+}

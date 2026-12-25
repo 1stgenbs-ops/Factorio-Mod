@@ -332,6 +332,10 @@ public final class Factory {
         loose.add(b);
     }
 
+    public List<Lab> labs() {
+        return Collections.unmodifiableList(labs);
+    }
+
     public List<Turret> turrets() {
         return Collections.unmodifiableList(turrets);
     }

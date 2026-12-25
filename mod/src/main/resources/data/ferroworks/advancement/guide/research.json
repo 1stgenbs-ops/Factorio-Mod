@@ -1,0 +1,24 @@
+{
+  "parent": "ferroworks:guide/red_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:lab"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.research"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.research.about"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

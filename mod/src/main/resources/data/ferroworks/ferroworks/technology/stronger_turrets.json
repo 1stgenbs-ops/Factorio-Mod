@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:gun_turret",
+  "requires": [
+    "ferroworks:piercing_rounds",
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 200,
+  "seconds": 30,
+  "unlocks": [],
+  "endless": true,
+  "turret_damage": 20
+}

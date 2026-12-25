@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/green_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:steel_plate"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.steel"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.steel.about"
+    }
+  },
+  "criteria": {
+    "steel_plate": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:steel_plate"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "steel_plate"
+    ]
+  ]
+}

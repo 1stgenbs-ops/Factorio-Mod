@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/research",
+  "display": {
+    "icon": {
+      "id": "ferroworks:gun_turret"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.gun_turret"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.gun_turret.about"
+    }
+  },
+  "criteria": {
+    "gun_turret": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:gun_turret"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "gun_turret"
+    ]
+  ]
+}

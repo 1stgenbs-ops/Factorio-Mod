@@ -1,0 +1,25 @@
+{
+  "parent": "ferroworks:guide/blue_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:nuclear_reactor"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.nuclear_reactor"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.nuclear_reactor.about"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

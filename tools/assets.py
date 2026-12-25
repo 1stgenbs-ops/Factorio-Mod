@@ -70,15 +70,15 @@ TECHNOLOGIES = {
     "green_science": ("Green Science", ["automation", "logistics"], 1, 0, 75, 5, ["green_science"], 0),
     "automation_2": ("Automation 2", ["green_science", "steel_processing"], 1, 1, 40, 15, ["assembler_2"], 0),
     "piercing_rounds": ("Piercing Rounds", ["gun_turrets", "green_science", "steel_processing"], 1, 1, 20, 15, ["piercing_magazine"], 0),
-    "steel_furnaces": ("Steel Furnaces", ["green_science", "steel_processing"], 1, 1, 75, 30, ["steel_furnace"], 0),
-    "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 100, 30, [], 20),
-    "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 120, 30, ["medium_pole", "big_pole"], 0),
-    "logistics_2": ("Logistics 2", ["green_science"], 1, 1, 200, 30, ["fast_transport_belt", "fast_underground_belt", "fast_splitter"], 0),
-    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 100, 30, ["alloy_frame", "input_block", "output_block", "assembly_hall"], 0),
+    "steel_furnaces": ("Steel Furnaces", ["green_science", "steel_processing"], 1, 1, 50, 15, ["steel_furnace"], 0),
+    "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 60, 20, [], 20),
+    "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 60, 15, ["medium_pole", "big_pole"], 0),
+    "logistics_2": ("Logistics 2", ["green_science"], 1, 1, 120, 20, ["fast_transport_belt", "fast_underground_belt", "fast_splitter"], 0),
+    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 60, 20, ["alloy_frame", "input_block", "output_block", "assembly_hall"], 0),
     "engines": ("Engines", ["green_science", "steel_processing"], 1, 1, 100, 15, ["engine_unit"], 0),
     "fluid_handling": ("Fluid Handling", ["automation_2", "engines"], 1, 1, 50, 15, ["underground_pipe", "storage_tank", "fluid_pump", "barrel"], 0),
-    "oil_gathering": ("Oil Gathering", ["fluid_handling"], 1, 1, 100, 30, ["pumpjack"], 0),
-    "oil_processing": ("Oil Processing", ["oil_gathering"], 1, 1, 100, 30, ["oil_refinery", "chemical_plant"], 0, 0, ["chemistry/solid_fuel_from_petroleum_gas"]),
+    "oil_gathering": ("Oil Gathering", ["fluid_handling"], 1, 1, 60, 20, ["pumpjack"], 0),
+    "oil_processing": ("Oil Processing", ["oil_gathering"], 1, 1, 75, 20, ["oil_refinery", "chemical_plant"], 0, 0, ["chemistry/solid_fuel_from_petroleum_gas"]),
     "plastics": ("Plastics", ["oil_processing"], 1, 1, 200, 30, ["plastic"], 0),
     "sulfur": ("Sulfur", ["oil_processing"], 1, 1, 150, 30, ["sulfur"], 0, 0, ["chemistry/sulfuric_acid"]),
     "advanced_circuits": ("Advanced Circuits", ["plastics"], 1, 1, 200, 15, ["advanced_circuit"], 0),
@@ -115,9 +115,13 @@ TECHNOLOGIES = {
     "chemical_reactors": ("Chemical Reactors", ["big_machines", "advanced_oil"], 1, 1, 250, 30, ["chemical_reactor", "stirrer"], 0, 1),
     "assembly_lines": ("Assembly Lines", ["big_machines", "electric_engines", "logistics_3"], 1, 1, 400, 30, ["assembly_line", "line_track", "robot_arm"], 0, 1),
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
+    "faster_labs": ("Faster Labs", ["lab_speed_2"], 1, 1, 400, 30, [], 15, 1),
+    "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
 } | combat.TECHNOLOGIES
+# These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
+ENDLESS = {"faster_labs": 0, "stronger_turrets": 20}
 # What stands for a technology that only gives recipes.
-ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"}
+ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"}
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin", "uranium": "raw_uranium"}
 ITEMS = {
@@ -1671,9 +1675,16 @@ def language():
                                               "centrifuging": "Centrifuging"}.items()}
     t |= {f"config.jade.plugin_{ID}": "Ferroworks", f"config.jade.plugin_{ID}.machine": "State of machines", f"config.jade.plugin_{ID}.deposit": "Ore left in deposits"}
     t |= {f"block.{ID}.nest": "Skitter Nest", f"block.{ID}.nest_crust": "Nest Crust"}
+    t |= {f"message.{ID}.direction.{d}": d.replace("_", "-") for d in ("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west")}
+    for k, (title, about, *_) in GUIDE.items():
+        t |= {f"advancement.{ID}.{k}": title, f"advancement.{ID}.{k}.about": about}
     t |= combat.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
-    t |= {f"message.{ID}.attack": "Your factory is under attack at %s, %s, %s", f"message.{ID}.meter.air": "Pollution: %s",
+    t |= {f"message.{ID}.warning": "Skitters are coming from the %s",
+          f"message.{ID}.attack": "Under attack: %s, %s blocks to the %s, at %s, %s, %s", f"message.{ID}.attack.here": "Under attack: %s, right here",
+          f"message.{ID}.meter.air": "Pollution: %s", f"message.{ID}.meter.scale": "%s blocks", f"message.{ID}.meter.north": "N", f"message.{ID}.meter.nest": "Nest you have seen",
+          f"message.{ID}.meter.you": "You", f"message.{ID}.meter.pollution": "Pollution", f"message.{ID}.meter.clean": "none", f"message.{ID}.meter.here": "Here: %s",
+          f"message.{ID}.meter.about": "Nests that it reaches send Skitters",
           f"message.{ID}.meter.nests": "Nests: %s", f"message.{ID}.meter.evolution": "Enemy evolution: %s%%",
           "gamerule.ferroworksNests": "Skitter nests in new land", "gamerule.ferroworksAttacks": "Skitters attack factories that pollute their nests",
           f"death.attack.{ID}.bullet": "%1$s was shot by a turret"}
@@ -1700,10 +1711,14 @@ def language():
         "meltdown": "Meltdowns", "meltdown.help": "Whether a nuclear reactor explodes when it gets hotter than 1200 °C. If not, it shuts itself down",
         "attacks": "Attacks", "attacks.help": "Whether nests send groups to factories that pollute their land"}.items()}
     t["key.ferroworks.research"] = "Research"
+    t |= {"config.ferroworks.research_line": "Show research while playing", "config.ferroworks.research_line.tooltip": "Shows the technology in work in the upper left corner",
+          "ferroworks.configuration.title": "Ferroworks", "ferroworks.configuration.section.ferroworks.client.toml": "Your settings", "ferroworks.configuration.section.ferroworks.client.toml.title": "Your settings"}
     t |= {f"technology.{ID}.{k}": v[0] for k, v in TECHNOLOGIES.items()}
     t |= {f"message.{ID}.research.{k}": v for k, v in {
         "title": "Research", "start": "Start", "queue": "Add to queue", "cancel": "Cancel", "done": "Finished", "cost": "Needs",
-        "gives": "Gives", "time": "%s s in one lab", "lab_speed": "Labs work %s%% faster", "finished": "Research finished: %s",
+        "gives": "Gives", "time": "%s with your %s labs", "time_yours": "%s with your lab", "time_one": "%s in one lab", "level": "%s, level %s",
+        "lab_speed": "Labs work %s%% faster", "turret_damage": "Turrets hit %s%% harder", "finished": "Research finished: %s", "choose": ". Press %s to choose the next one",
+        "queue_all": "Queue all %s", "first": "Needs first: %s", "line": "Show while playing", "line.help": "Shows the technology in work in the upper left corner",
         "locked": "Not researched yet", "unknown": "There is no technology called %s"}.items()}
     t |= {f"key.{ID}.{k}": v for k, v in {"turn": "Turn Blueprint or Machine", "copy": "Copy Settings of a Machine", "paste": "Paste Settings"}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
@@ -1723,7 +1738,7 @@ def language():
     t[f"biome.{ID}.ashen_craters"] = "Ashen Craters"
     t |= {f"message.{ID}.{k}": v for k, v in {
         "uranium.by_hand": "Uranium has to be mined by an electric drill that gets sulfuric acid", "uranium.none": "No uranium found near here",
-        "uranium.near": "The nearest uranium is %s blocks away, at x %s, z %s",
+        "uranium.near": "The nearest uranium is %s blocks to the %s, at x %s, z %s",
         "chance": "%s, %s of the time", "exchanger": "%s, %s °C", "temperature": "%s °C", "makes_heat": "Makes %s MW of %s MW",
         "cells": "Fuel cells: %s, used ones: %s", "cools": "Cools %s of %s steam per second", "power.heat": "Makes %s of %s as heat",
         "melted": "The nuclear reactor at %s, %s, %s has melted down",
@@ -1745,7 +1760,7 @@ def language():
     t |= {f"message.{ID}.{k}": v for k, v in {
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
-        "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
+        "oil.near": "The nearest oil is %s blocks to the %s, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
         "port.alone": "Belongs in the wall of a big machine or in a corner of an assembly hall",
         "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
@@ -2047,10 +2062,59 @@ def technologies():
         science = {name(k): n for k, n in (("red_science", red), ("green_science", green), ("blue_science", blue)) if n}
         write(DATA / ID / f"{ID}/technology/{file}.json", {
             "icon": name(ICONS.get(file) or (unlocks[0] if unlocks else "lab")), "requires": [name(r) for r in requires], "science": science, "units": units,
-            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
+            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"endless": True} if file in ENDLESS else {}) | ({"turret_damage": ENDLESS[file]} if ENDLESS.get(file) else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
+
+
+# The guide in the advancements: title, what to do, icon, what comes before, and how it is reached. "place" and "have" are followed
+# by the items that count. Steps without them are awarded by Guide.java.
+GUIDE = {
+    "root": ("Ferroworks", "Build a factory that builds everything. Every step here tells you what to do next", "assembler", None, "start"),
+    "burner_drill": ("Breaking Ground", "Place a burner drill on a field of ore and put coal in it", "burner_drill", "root", "place", "burner_drill"),
+    "iron_plate": ("Red Hot", "Smelt raw iron into iron plates in a stone furnace", "iron_plate", "burner_drill", "have", "iron_plate"),
+    "belt": ("Moving Along", "Place a transport belt in front of a drill, so that it carries the ore away", "transport_belt", "iron_plate", "place", "transport_belt"),
+    "inserter": ("A Helping Arm", "Place an inserter from a belt to a furnace. It takes from behind and puts down in front", "burner_inserter", "belt",
+                 "place", "burner_inserter", "inserter"),
+    "power": ("Full Steam", "Put an offshore pump, a boiler with coal and a steam engine in a row, and a pole beside them", "steam_engine", "inserter"),
+    "red_science": ("The First Flask", "Make a red science pack out of a copper plate and an iron gear", "red_science", "power", "have", "red_science"),
+    "research": ("Bright Ideas", "Give a lab power and red science packs, press G and research Automation", "lab", "red_science"),
+    "assembler": ("Hands Free", "Place an assembler and let it make iron gears for you", "assembler", "research", "place", "assembler"),
+    "gun_turret": ("Stand Guard", "Research Gun Turrets and place one with magazines. Skitters follow the pollution", "gun_turret", "research", "place", "gun_turret"),
+    "nest": ("Pest Control", "Destroy a Skitter nest. The pollution meter shows those you have seen", "nest", "gun_turret"),
+    "green_science": ("Going Green", "Research Green Science and make the pack out of an inserter and a transport belt", "green_science", "assembler", "have", "green_science"),
+    "steel": ("Harder Than Iron", "Research Steel Processing and smelt iron plates into steel", "steel_plate", "green_science", "have", "steel_plate"),
+    "big_machine": ("Think Big", "Research Assembly Halls, place the control block and click it with an empty blueprint", "assembly_hall", "steel"),
+    "pumpjack": ("Black Gold", "Research Oil Gathering and place a pumpjack on an oil seep. Use it in the air to find one", "pumpjack", "green_science", "place", "pumpjack"),
+    "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
+    "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),
+    "nuclear_reactor": ("Handle With Care", "Complete a nuclear reactor", "nuclear_reactor", "blue_science"),
+}
+
+
+def guide():
+    for k, (_, _, icon, before, *how) in GUIDE.items():
+        if how[:1] == ["place"]:
+            wants = {i: {"trigger": "minecraft:placed_block", "conditions": {"location": [{"condition": "minecraft:block_state_property", "block": name(i)}]}} for i in how[1:]}
+        elif how[:1] == ["have"]:
+            wants = {i: {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": name(i)}]}} for i in how[1:]}
+        else:
+            wants = {"done": {"trigger": "minecraft:tick" if how else "minecraft:impossible"}}
+        show = {"icon": {"id": name(icon)}, "title": {"translate": f"advancement.{ID}.{k}"}, "description": {"translate": f"advancement.{ID}.{k}.about"}}
+        if before is None:
+            show |= {"background": f"{ID}:textures/block/steel_casing.png", "show_toast": False, "announce_to_chat": False}
+        elif k in ("big_machine", "blue_science"):
+            show["frame"] = "goal"
+        elif k == "nuclear_reactor":
+            show["frame"] = "challenge"
+        write(DATA / ID / f"advancement/guide/{k}.json", ({"parent": f"{ID}:guide/{before}"} if before else {}) | {
+            "display": show, "criteria": wants, "requirements": [list(wants)]})
 
 
 def tags_and_loot():
+    write(DATA / ID / "loot_table/gameplay/nest.json", {"type": "minecraft:chest", "pools": [
+        {"rolls": {"type": "minecraft:uniform", "min": 2, "max": 4}, "entries": [
+            {"type": "minecraft:item", "name": item, "weight": weight, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1, "max": most}}]}
+            for item, weight, most in (("minecraft:slime_ball", 4, 3), (name("sulfur"), 4, 4), ("minecraft:string", 2, 3), ("minecraft:bone", 2, 3), ("minecraft:emerald", 1, 1))]},
+        {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:diamond"}], "conditions": [{"condition": "minecraft:random_chance", "chance": 0.1}]}]})
     for item, tag in TAGS.items():
         write(DATA / f"c/tags/item/{tag}.json", {"values": [name(item)]})
         kind = tag.split("/")[0]
@@ -2200,7 +2264,7 @@ def test_rooms():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, deposits, items, sounds, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
+    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, deposits, items, sounds, language, recipes, technologies, guide, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
     small_machines.write_all(sys.modules[__name__])
     enemies_look.write_all(sys.modules[__name__])

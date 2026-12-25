@@ -52,7 +52,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("6");
+        PayloadRegistrar r = event.registrar("7");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -70,7 +70,7 @@ public final class Packets {
         r.playToServer(Queue.TYPE, Queue.CODEC, (p, c) -> {
             if (!(c.player() instanceof ServerPlayer player) || player.isSpectator()) return;
             Research research = ResearchData.get(player.server).research;
-            if (p.add) research.enqueue(p.tech);
+            if (p.add) research.enqueueAll(p.tech);
             else research.dequeue(p.tech);
         });
         r.playToClient(Aims.TYPE, Aims.CODEC, (p, c) -> ClientHooks.receiver.aims(p));
@@ -210,16 +210,22 @@ public final class Packets {
         }
     }
 
-    /** Everything about the research of the world. */
-    public record ResearchState(List<String> done, Map<String, Long> progress, List<String> queue) implements CustomPacketPayload {
+    /**
+     * Everything about the research of the world.
+     *
+     * @param labs     labs that have electricity
+     * @param strength what they do together, in thousandths of a simple lab
+     */
+    public record ResearchState(List<String> done, Map<String, Long> progress, List<String> queue, Map<String, Integer> levels, int labs, long strength) implements CustomPacketPayload {
         public static final Type<ResearchState> TYPE = new Type<>(Ferroworks.id("research"));
         private static final StreamCodec<ByteBuf, List<String>> NAMES = ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list());
         static final StreamCodec<RegistryFriendlyByteBuf, ResearchState> CODEC = StreamCodec.composite(
                 NAMES, ResearchState::done, ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_LONG), ResearchState::progress,
-                NAMES, ResearchState::queue, ResearchState::new);
+                NAMES, ResearchState::queue, ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), ResearchState::levels,
+                ByteBufCodecs.VAR_INT, ResearchState::labs, ByteBufCodecs.VAR_LONG, ResearchState::strength, ResearchState::new);
 
-        public static ResearchState of(Research r) {
-            return new ResearchState(List.copyOf(r.done()), Map.copyOf(r.progress()), List.copyOf(r.queue()));
+        public static ResearchState of(Research r, int labs, long strength) {
+            return new ResearchState(List.copyOf(r.done()), Map.copyOf(r.progress()), List.copyOf(r.queue()), Map.copyOf(r.levels()), labs, strength);
         }
 
         @Override

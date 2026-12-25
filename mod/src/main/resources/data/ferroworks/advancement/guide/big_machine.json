@@ -1,0 +1,25 @@
+{
+  "parent": "ferroworks:guide/steel",
+  "display": {
+    "icon": {
+      "id": "ferroworks:assembly_hall"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.big_machine"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.big_machine.about"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

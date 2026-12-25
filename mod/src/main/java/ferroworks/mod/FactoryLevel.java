@@ -21,6 +21,7 @@ import ferroworks.core.node.Body;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Part;
@@ -55,6 +56,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -106,6 +108,8 @@ public final class FactoryLevel {
     private static final int LINE_REFRESH = 100;
     /** Ticks between two looks at the blocks of a big machine that is not complete. */
     private static final int RECHECK = 40;
+    /** Blocks from a new machine or a dead nest at which players have had a part in it. */
+    public static final double NEAR = 64;
     /** Pollution from a reactor that melts, in units. */
     private static final long MELTDOWN_DIRT = 5_000;
 
@@ -173,7 +177,10 @@ public final class FactoryLevel {
                 b.ports().forEach(FactoryLevel.this::opened);
                 if (!b.complete()) finished.remove(b);
                 else if (finished.add(b) && started) {
-                    level.playSound(null, BlockPos.containing(Bodies.box(b).getCenter()), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2, 0.5F);
+                    BlockPos middle = BlockPos.containing(Bodies.box(b).getCenter());
+                    level.playSound(null, middle, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2, 0.5F);
+                    Guide.BIG_MACHINE.reach(level, middle, NEAR);
+                    if (b.shape == Shape.REACTOR) Guide.NUCLEAR_REACTOR.reach(level, middle, NEAR);
                 }
             }
         };
@@ -206,6 +213,15 @@ public final class FactoryLevel {
 
     public static FactoryLevel get(ServerLevel level) {
         return ALL.computeIfAbsent(level, FactoryLevel::new);
+    }
+
+    /** The labs of all dimensions that have electricity. */
+    public static List<Lab> labs(MinecraftServer server) {
+        List<Lab> all = new ArrayList<>();
+        for (Map.Entry<ServerLevel, FactoryLevel> e : ALL.entrySet()) {
+            if (e.getKey().getServer() == server) for (Lab l : e.getValue().factory.labs()) if (l.strength() > 0) all.add(l);
+        }
+        return all;
     }
 
     /** Lets every inserter look again, because new recipes may be allowed now. */
@@ -593,6 +609,9 @@ public final class FactoryLevel {
             melting.clear();
             wiring.tick();
             swarm.tick();
+            if (factory.time() % RECHECK == 0) {
+                for (ServerPlayer p : level.players()) if (!Guide.POWER.reached(p) && powered()) Guide.POWER.reach(p);
+            }
         }
         if (!emptiedNow.isEmpty()) {
             LongList here = new LongArrayList();
@@ -610,6 +629,11 @@ public final class FactoryLevel {
         }
         showActivity();
         sync();
+    }
+
+    /** Whether any machine gets electricity. */
+    private boolean powered() {
+        return factory.nets().stream().anyMatch(n -> n.supply > 0);
     }
 
     /** How bright the sun shines, in thousandths. Rain takes some of it, and thunder more. */

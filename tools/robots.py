@@ -73,7 +73,7 @@ def language(id):
         "rule.1": "Clear the rest", "rule.1.help": "Robots carry away whatever is not asked for",
         "chest.passive": "Robots take from here what is asked for elsewhere.", "chest.active": "Robots carry everything away from here.",
         "served": "Robots come here.", "no_port": "No roboport reaches this place.",
-        "robots": "Robots", "kits": "Kits", "carriers": "Logistic robots", "builders": "Construction robots", "jobs": "Orders to build", "free": "%s of %s free",
+        "robots": "Robots", "kits": "Kits", "carriers": "Logistic", "builders": "Construction", "jobs": "Orders to build", "free": "%s of %s free",
         "battery": "Battery: %s%%", "charging": "Charging: %s, waiting: %s", "network": "%s roboports and %s logistic chests work together here",
         "lacks": "Missing for an order: %s", "crowded": "No storage chest has room", "orders": "Orders to build: %s",
         "crew.carriers": "Logistic robots: %s of %s free", "crew.builders": "Construction robots: %s of %s free"}.items()}

@@ -313,7 +313,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     }
 
     /** Where the first slot of a roboport is. */
-    public static final int ROBOTS_X = 43, ROBOTS_Y = 18;
+    public static final int ROBOTS_X = 44, ROBOTS_Y = 18;
 
     private int numbers() {
         return FLUIDS + (isLogistic(proto) ? SERVED + 1 - WANTS : proto.kind() == Kind.ROBOPORT ? CROWDED + 1 - STORED : 2 * gauges.size());

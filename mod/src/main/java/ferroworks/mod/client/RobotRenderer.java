@@ -41,7 +41,7 @@ final class RobotRenderer {
     private static final double FINE = 28;
     /** Orders are shown up to this far, and no more of them at once. */
     private static final int ORDER_RANGE = 56, MAX_SHOWN = 1500;
-    private static final float ARM = 0.2F, SPIN = 1.9F;
+    private static final float ARM = 0.2F, SPIN = 1.9F, SIZE = 0.8F;
 
     // The axes of the robot that is drawn at the moment, and where it is.
     private static float x, y, z, fx, fy, fz, rx, rz, ux, uy, uz;
@@ -76,7 +76,7 @@ final class RobotRenderer {
             float far = x * x + y * y + z * z;
             int light = LevelRenderer.getLightColor(r.level, BlockPos.containing(at[0], at[1], at[2]));
             robot(r, b, b.info.builder() ? construction : logistic, far < FINE * FINE, (float) now, light);
-            if (b.info.load() != 0) r.carried(b.info.load(), x, y - 0.34F, z, light);
+            if (b.info.load() != 0) r.carried(b.info.load(), x, y - 0.27F, z, light);
             if (b.info.charging() && now >= b.flight.end()) charge(r, b, spark, now);
         }
     }
@@ -107,6 +107,9 @@ final class RobotRenderer {
 
     /** A corner of the robot, counted from its middle: forward, up and to the right. */
     private static void corner(FactoryRenderer r, float f, float u, float s, float tu, float tv, int light, float shade) {
+        f *= SIZE;
+        u *= SIZE;
+        s *= SIZE;
         r.vertex(x + fx * f + ux * u + rx * s, y + fy * f + uy * u, z + fz * f + uz * u + rz * s, tu, tv, light, shade);
     }
 

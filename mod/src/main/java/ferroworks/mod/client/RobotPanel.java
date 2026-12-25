@@ -131,6 +131,16 @@ final class RobotPanel {
         return n < 1000 ? String.valueOf(n) : n % 1000 < 100 ? n / 1000 + "k" : String.format(Locale.ROOT, "%.1fk", Math.floor(n / 100.0) / 10);
     }
 
+    /** Long numbers are written smaller, so that neighbours do not run together. */
+    private void amount(GuiGraphics g, String n, int right, int bottom) {
+        float size = n.length() < 3 ? 1 : 0.75F;
+        g.pose().pushPose();
+        g.pose().translate(right - font.width(n) * size + 1, bottom - 9 * size, 200);
+        g.pose().scale(size, size, 1);
+        g.drawString(font, n, 0, 0, 0xFFFFFF, true);
+        g.pose().popPose();
+    }
+
     void render(GuiGraphics g, int mouseX, int mouseY) {
         Rect2i area = area();
         NodeScreen.panel(g, x, y, WIDTH, area.getHeight());
@@ -145,7 +155,7 @@ final class RobotPanel {
             if (item != Items.AIR) {
                 ItemStack s = new ItemStack(item);
                 g.renderItem(s, p.getX() + 1, p.getY() + 1);
-                if (role.asks()) g.renderItemDecorations(font, s, p.getX() + 1, p.getY() + 1, shortened(asked(i)));
+                if (role.asks()) amount(g, shortened(asked(i)), p.getX() + 17, p.getY() + 18);
             }
             if (i == under) g.fill(p.getX() + 1, p.getY() + 1, p.getX() + 17, p.getY() + 17, 300, 0x60FFFFFF);
         }

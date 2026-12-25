@@ -471,8 +471,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     /** Below the slots of a roboport: its battery and who works around it. */
     private void port(GuiGraphics g) {
-        g.drawString(font, Component.translatable("message.ferroworks.robots.robots"), 8, NodeMenu.ROBOTS_Y + 4, INK, false);
-        g.drawString(font, Component.translatable("message.ferroworks.robots.kits"), 8, NodeMenu.ROBOTS_Y + 24, INK, false);
+        g.drawString(font, Component.translatable("message.ferroworks.robots.robots"), 7, NodeMenu.ROBOTS_Y + 4, INK, false);
+        g.drawString(font, Component.translatable("message.ferroworks.robots.kits"), 7, NodeMenu.ROBOTS_Y + 24, INK, false);
         int y = CREW_Y;
         for (String line : new String[] {"carriers", "builders", "jobs"}) {
             g.drawString(font, Component.translatable("message.ferroworks.robots." + line), 8, y, INK, false);

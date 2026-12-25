@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:steam_turbine",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:steam_turbine",
+    "ferroworks:turbine_shaft",
+    "ferroworks:turbine_blade"
+  ]
+}

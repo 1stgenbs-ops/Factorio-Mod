@@ -8,7 +8,10 @@ import ferroworks.core.fluid.Engine;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Segment;
+import ferroworks.core.fluid.Turbine;
+import ferroworks.core.fluid.Vat;
 import ferroworks.core.node.BeltNode;
+import ferroworks.core.node.Big;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
@@ -18,6 +21,7 @@ import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Node.Status;
+import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
 import ferroworks.core.node.Turret;
@@ -44,6 +48,8 @@ public final class Readout {
             case Pole p when p.net != null -> power(p);
             case Coupler c -> coupler(c);
             case Port p when p.control() == null -> text("port.alone");
+            case Port p when p.filter() == 0 && p.box().only() > 0 -> text(p.gives() ? "port.gives" : "port.takes", fluidName(f, p.box().only()), status(p.control().status));
+            case Part p -> text(p.cell == null ? "part.wall" : "part.inner");
             case BeltNode b -> b.isSplitter() ? splitter(f, b) : null;
             case Filtered i -> {
                 Status s = n instanceof Port p ? p.control().status : n.status;
@@ -70,7 +76,17 @@ public final class Readout {
             }
             case BeltNode b when b.isSplitter() -> lines.add(b.belt.paired() ? order(b) : splitter(f, b));
             case Frame p -> lines.add(colored(Status.INCOMPLETE));
-            case Port p -> lines.add(p.control() == null ? text("port.alone").withStyle(ChatFormatting.GOLD) : colored(p.control().status));
+            case Port p -> {
+                lines.add(p.control() == null ? text("port.alone").withStyle(ChatFormatting.GOLD) : colored(p.control().status));
+                if (p.box().only() > 0) lines.add(text(p.gives() ? "port.gives_only" : "port.takes_only", fluidName(f, p.box().only())));
+            }
+            case Part p -> lines.add(text(p.cell == null ? "part.wall" : "part.inner").withStyle(ChatFormatting.GRAY));
+            case Big b when b.body() != null && !b.body().complete() -> lines.add(Bodies.fault(b.body()).copy().withStyle(ChatFormatting.GOLD));
+            case Turbine t -> {
+                lines.add(colored(t.status));
+                lines.add(text("makes", t.output * 20 / 1000, t.most() * 20 / 1000));
+            }
+            case Vat v -> lines.add(text("fluid", fluidName(f, v.fluid()), v.amount() / FluidNode.UNIT, v.capacity() / FluidNode.UNIT));
             case Engine e -> lines.add(text("makes", e.output * 20 / 1000, e.proto.watts() / 1000));
             case Chest c -> {
                 if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
@@ -83,6 +99,13 @@ public final class Readout {
             case FluidNode p when p.getClass() == FluidNode.class -> {}
             case Machine m -> lines.add(colored(m.status));
             default -> {}
+        }
+        if (n instanceof Big b && b.body() != null && b.body().complete()) lines.add(Bodies.worth(b.body().shape, b.body().units(), n.proto.supply()));
+        if (n instanceof Crafter c && c.status == Status.NO_OUTPUT_BLOCK && c.fluidWithoutPort(true) != 0) {
+            lines.add(text("port.no_output", fluidName(f, c.fluidWithoutPort(true))).withStyle(ChatFormatting.GOLD));
+        }
+        if (n instanceof Crafter c && c.status == Status.NO_INPUT_BLOCK && c.fluidWithoutPort(false) != 0) {
+            lines.add(text("port.no_input", fluidName(f, c.fluidWithoutPort(false))).withStyle(ChatFormatting.GOLD));
         }
         if (n instanceof Filtered i && i.filter() != 0) lines.add(text(n instanceof BeltNode ? "splitter.only" : "only", item(f, i.filter())));
         if (n instanceof Crafter c && c.recipe() != null) lines.add(text("makes_item", c.recipe().out().length > 0 ? item(f, c.recipe().out()[0].item())
@@ -97,6 +120,7 @@ public final class Readout {
             int met = (int) (m.net.satisfaction * 100L / Machine.FULL);
             lines.add(met < 100 && m.demand > 0 ? text("draws_part", m.demand * 20 / 1000, met).withStyle(ChatFormatting.GOLD) : text("draws", m.demand * 20 / 1000));
         }
+        if (n instanceof Machine m && m.cards.total() > 0) lines.add(text("card.in", m.cards.total(), m.cardSlots()));
         if (n.boxes().length > 0) f.segments();
         for (Box b : n.boxes()) if (b.segment != null && b.segment.fluid != 0) lines.add(fluid(f, b.segment));
         if (block.damage > 0) {
@@ -139,8 +163,12 @@ public final class Readout {
         return text(c.net == null ? "coupler.no_pole" : c.gives() ? "coupler.gives" : "coupler.takes");
     }
 
+    private static Component fluidName(Factory f, int fluid) {
+        return MachineRecipe.Fluid.title(fluid == 0 ? "none" : f.catalog.fluids.name(fluid));
+    }
+
     private static Component fluid(Factory f, Segment s) {
-        return text("fluid", MachineRecipe.Fluid.title(s.fluid == 0 ? "none" : f.catalog.fluids.name(s.fluid)), s.amount / FluidNode.UNIT, s.capacity / FluidNode.UNIT);
+        return text("fluid", fluidName(f, s.fluid), s.amount / FluidNode.UNIT, s.capacity / FluidNode.UNIT);
     }
 
     private static double oilPerSecond(int yield) {

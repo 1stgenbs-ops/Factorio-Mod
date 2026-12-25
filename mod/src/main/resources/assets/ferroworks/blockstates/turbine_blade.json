@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/turbine_blade"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/turbine_blade",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/turbine_blade",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/turbine_blade",
+      "y": 270
+    }
+  }
+}

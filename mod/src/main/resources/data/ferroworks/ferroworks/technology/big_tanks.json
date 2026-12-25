@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:big_tank",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:fluid_handling"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:big_tank"
+  ]
+}

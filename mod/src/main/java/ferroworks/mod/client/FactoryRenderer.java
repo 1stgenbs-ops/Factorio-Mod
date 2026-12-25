@@ -53,10 +53,12 @@ final class FactoryRenderer {
     private final Int2ObjectMap<TextureAtlasSprite> sprites = new Int2ObjectOpenHashMap<>();
     private BakedModel lastMissing;
     private VertexConsumer out;
-    private Level level;
-    private double cx, cy, cz;
+    Level level;
+    double cx, cy, cz;
     /** How much of the current tick is still to come. */
-    private float rest;
+    float rest;
+    /** The colour of everything that is drawn next. */
+    int tint = 0xFFFFFF;
     /** Items drawn in the last frame and the time it took, for measuring. */
     int items;
     long nanos;
@@ -93,6 +95,7 @@ final class FactoryRenderer {
         for (BeltNode b : ClientFactory.INSTANCE.splitters) if (visible(b.pos, 1.5, ARM_RANGE, view)) splitter(b, in, away);
         for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal);
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
+        BigRenderer.render(this, view);
         f.nets();
         for (Node n : f.nodes()) if (n instanceof Pole p) wires(p, wire, view);
         buffers.endBatch(type);
@@ -100,7 +103,7 @@ final class FactoryRenderer {
         nanos = System.nanoTime() - t0;
     }
 
-    private static TextureAtlasSprite atlas(String path) {
+    static TextureAtlasSprite atlas(String path) {
         return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(Ferroworks.id(path));
     }
 
@@ -120,7 +123,7 @@ final class FactoryRenderer {
         return view.isVisible(AABB.ofSize(new Vec3(x, y, z), size, size, size));
     }
 
-    private int light(long pos) {
+    int light(long pos) {
         return LevelRenderer.getLightColor(level, BlockPos.of(pos));
     }
 
@@ -183,9 +186,9 @@ final class FactoryRenderer {
         vertex(ax + ITEM, ay, az - ITEM, u1, v0, light, 1);
     }
 
-    private void vertex(float x, float y, float z, float u, float v, int light, float shade) {
-        int c = (int) (255 * shade);
-        out.addVertex(x, y, z, 0xFF000000 | c << 16 | c << 8 | c, u, v, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
+    void vertex(float x, float y, float z, float u, float v, int light, float shade) {
+        int r = (int) ((tint >> 16 & 255) * shade), g = (int) ((tint >> 8 & 255) * shade), b = (int) ((tint & 255) * shade);
+        out.addVertex(x, y, z, 0xFF000000 | r << 16 | g << 8 | b, u, v, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
     }
 
     /** On the hood of half a splitter: its filter in the middle, and arrows for the output and the input that go first. */
@@ -236,7 +239,7 @@ final class FactoryRenderer {
     }
 
     /** A square bar between two points. */
-    private void beam(float x0, float y0, float z0, float x1, float y1, float z1, float half, TextureAtlasSprite s, int light) {
+    void beam(float x0, float y0, float z0, float x1, float y1, float z1, float half, TextureAtlasSprite s, int light) {
         float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, flat = Mth.sqrt(dx * dx + dz * dz), len = Mth.sqrt(flat * flat + dy * dy);
         if (len < 1E-4F) return;
         // Sideways and upwards as seen along the bar.

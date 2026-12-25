@@ -1,6 +1,7 @@
 package ferroworks.mod.menu;
 
 import ferroworks.core.Factory;
+import ferroworks.core.node.Big;
 import ferroworks.core.node.Burner;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
@@ -8,6 +9,7 @@ import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Turret;
+import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
@@ -117,7 +119,10 @@ public final class NodeContainer implements Container {
 
     @Override
     public boolean stillValid(Player player) {
-        return f.byId(node.id) == node && player.distanceToSqr(Vec3.atCenterOf(BlockPos.of(node.pos))) < 64;
+        if (f.byId(node.id) != node) return false;
+        // The walls of a big machine open its screen, too.
+        if (node instanceof Big b && b.body() != null) return Bodies.box(b.body()).distanceToSqr(player.getEyePosition()) < 64;
+        return player.distanceToSqr(Vec3.atCenterOf(BlockPos.of(node.pos))) < 64;
     }
 
     @Override

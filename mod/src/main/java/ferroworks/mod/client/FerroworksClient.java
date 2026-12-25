@@ -41,6 +41,8 @@ public final class FerroworksClient {
         ClientHooks.research = () -> here.research;
         bus.addListener((RegisterMenuScreensEvent e) -> e.register(Content.MENU.get(), NodeScreen::new));
 
+        bus.addListener(HullModel::wrap);
+
         bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> e.registerLayerDefinition(SkitterRenderer.LAYER, SkitterRenderer.Model::create));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> Content.SKITTERS.forEach((s, t) -> e.registerEntityRenderer(t.get(), c -> new SkitterRenderer(c, s))));
 

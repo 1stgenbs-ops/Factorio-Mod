@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:blast_furnace",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:electric_smelting"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:blast_furnace",
+    "ferroworks:firebrick_casing",
+    "ferroworks:heating_coil"
+  ]
+}

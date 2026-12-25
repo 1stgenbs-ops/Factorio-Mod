@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:distillation_tower",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:advanced_oil"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 200,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:distillation_tower",
+    "ferroworks:distillation_tray"
+  ]
+}

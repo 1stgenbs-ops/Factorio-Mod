@@ -4,9 +4,14 @@ import ferroworks.core.Catalog;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Research;
+import ferroworks.core.Shape;
 import ferroworks.core.belt.Line;
+import ferroworks.core.fluid.Turbine;
+import ferroworks.core.fluid.Vat;
 import ferroworks.core.node.BeltNode;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
@@ -38,7 +43,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("3");
+        PayloadRegistrar r = event.registrar("4");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -58,6 +63,7 @@ public final class Packets {
         });
         r.playToClient(Aims.TYPE, Aims.CODEC, (p, c) -> ClientHooks.receiver.aims(p));
         r.playToClient(Meter.TYPE, Meter.CODEC, (p, c) -> ClientHooks.receiver.meter(p));
+        r.playToClient(Big.TYPE, Big.CODEC, (p, c) -> ClientHooks.receiver.big(p));
         r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
     }
 
@@ -108,6 +114,68 @@ public final class Packets {
 
         @Override
         public Type<Meter> type() {
+            return TYPE;
+        }
+    }
+
+    /** How big machines look at the moment. */
+    public record Big(List<Info> machines) implements CustomPacketPayload {
+        /**
+         * @param control where the control block is
+         * @param on      true while it works
+         * @param load    how hard it works, up to {@link #STEPS}
+         * @param fluid   what is inside of a tank, as a place in {@link Content#FLUIDS} from 1, or 0
+         * @param level   how full a tank is, up to {@link #STEPS}
+         * @param fault   where the first thing is that keeps it from being complete
+         */
+        public record Info(long control, Shape.Size size, boolean complete, boolean on, int load, int fluid, int level, long fault) {}
+
+        public static final int STEPS = 200;
+        public static final Type<Big> TYPE = new Type<>(Ferroworks.id("big"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Big> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.machines.size());
+            for (Info i : p.machines) {
+                b.writeLong(i.control);
+                b.writeByte(i.size.width());
+                b.writeByte(i.size.height());
+                b.writeByte(i.size.depth());
+                b.writeByte((i.complete ? 1 : 0) | (i.on ? 2 : 0));
+                b.writeVarInt(i.load);
+                b.writeVarInt(i.fluid);
+                b.writeVarInt(i.level);
+                b.writeLong(i.fault);
+            }
+        }, b -> {
+            List<Info> machines = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                long control = b.readLong();
+                Shape.Size size = new Shape.Size(b.readByte(), b.readByte(), b.readByte());
+                int flags = b.readByte();
+                machines.add(new Info(control, size, (flags & 1) != 0, (flags & 2) != 0, b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readLong()));
+            }
+            return new Big(machines);
+        });
+
+        public static Info of(Factory f, Body b) {
+            Node n = b.control;
+            boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
+            int load = 0, fluid = 0, level = 0;
+            if (n instanceof Turbine t && t.most() > 0) load = share(t.output, t.most());
+            else if (on && n instanceof Machine m) load = m.net == null ? 0 : share(m.net.satisfaction, Machine.FULL);
+            if (n instanceof Vat v && v.fluid() != 0 && v.capacity() > 0) {
+                fluid = Content.FLUIDS.indexOf(f.catalog.fluids.name(v.fluid())) + 1;
+                level = share(v.amount(), v.capacity());
+            }
+            return new Info(n.pos, b.size(), b.complete(), on, load, fluid, level, b.complete() ? 0 : b.faultAt());
+        }
+
+        /** Rounded up, so that a little is more than nothing. */
+        private static int share(long n, long of) {
+            return (int) Math.min(STEPS, Math.ceil((double) n * STEPS / of));
+        }
+
+        @Override
+        public Type<Big> type() {
             return TYPE;
         }
     }

@@ -203,7 +203,7 @@ public final class FactoryTests {
         p.getInventory().setItem(2, new ItemStack(ours("input_block")));
         p.getInventory().setItem(3, new ItemStack(ours("output_block")));
         BlockState control = h.getLevel().getBlockState(pos);
-        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(pos, control));
+        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(h.getLevel(), pos));
         h.assertTrue(p.getInventory().countItem(ours("assembler")) == 3 && p.getInventory().countItem(ours("alloy_frame")) == 2, "pays for 17 assemblers and 6 frames");
         h.assertTrue(p.getInventory().countItem(ours("input_block")) == 0 && p.getInventory().countItem(ours("output_block")) == 0, "and for one input and one output block");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");

@@ -32,7 +32,12 @@ MACHINES = {
     "chemical_plant": "Chemical Plant", "electric_furnace": "Electric Furnace",
     "lab": "Lab",
     "small_pole": "Small Electric Pole", "medium_pole": "Medium Electric Pole", "power_coupler": "Power Coupler",
-    "gun_turret": "Gun Turret", "wall": "Reinforced Wall",
+    "gun_turret": "Gun Turret", "wall": "Reinforced Wall", "bulk_inserter": "Bulk Inserter",
+    "steel_casing": "Steel Casing", "firebrick_casing": "Firebrick Casing", "machine_glass": "Machine Glass",
+    "blast_furnace": "Blast Furnace Control", "heating_coil": "Heating Coil",
+    "distillation_tower": "Distillation Tower Control", "distillation_tray": "Distillation Tray",
+    "steam_turbine": "Steam Turbine Control", "turbine_shaft": "Turbine Shaft", "turbine_blade": "Turbine Blade",
+    "big_tank": "Big Tank Control",
 }
 # name: title, requires, red packs, green packs, units, seconds, unlocks, percent of lab speed, then maybe blue packs and machine recipes
 TECHNOLOGIES = {
@@ -64,6 +69,15 @@ TECHNOLOGIES = {
         "oil_processing/advanced_oil_processing", "chemistry/heavy_oil_cracking", "chemistry/light_oil_cracking",
         "chemistry/solid_fuel_from_heavy_oil", "chemistry/solid_fuel_from_light_oil"]),
     "electric_smelting": ("Electric Smelting", ["blue_science"], 1, 1, 250, 30, ["electric_furnace"], 0, 1),
+    "big_machines": ("Big Machines", ["assembly_halls"], 1, 1, 100, 30, ["steel_casing", "machine_glass"], 0),
+    "big_tanks": ("Big Tanks", ["big_machines", "fluid_handling"], 1, 1, 100, 30, ["big_tank"], 0),
+    "speed_cards": ("Speed Cards", ["advanced_circuits"], 1, 1, 100, 30, ["speed_card"], 0),
+    "efficiency_cards": ("Efficiency Cards", ["advanced_circuits"], 1, 1, 100, 30, ["efficiency_card"], 0),
+    "productivity_cards": ("Productivity Cards", ["advanced_circuits"], 1, 1, 100, 30, ["productivity_card"], 0),
+    "bulk_inserters": ("Bulk Inserters", ["fast_inserters", "logistics_2", "advanced_circuits"], 1, 1, 150, 30, ["bulk_inserter"], 0),
+    "blast_furnaces": ("Blast Furnaces", ["big_machines", "electric_smelting"], 1, 1, 250, 30, ["blast_furnace", "firebrick_casing", "heating_coil"], 0, 1),
+    "distillation_towers": ("Distillation Towers", ["big_machines", "advanced_oil"], 1, 1, 200, 30, ["distillation_tower", "distillation_tray"], 0, 1),
+    "steam_turbines": ("Steam Turbines", ["big_machines", "blue_science"], 1, 1, 250, 30, ["steam_turbine", "turbine_shaft", "turbine_blade"], 0, 1),
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
 }
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
@@ -74,6 +88,7 @@ ITEMS = {
     "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
     "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
     "plastic": "Plastic Bar", "sulfur": "Sulfur", "solid_fuel": "Solid Fuel", "advanced_circuit": "Advanced Circuit", "engine_unit": "Engine Unit",
+    "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
 }
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
@@ -296,7 +311,8 @@ def belts():
 def inserters():
     save(noise(16, (150, 150, 158), 0.06, 3), "block/arm")
     save(noise(16, (52, 44, 40), 0.1, 4), "block/wire")
-    colors = {"burner_inserter": (112, 104, 98), "inserter": (222, 176, 56), "long_inserter": (206, 72, 54), "fast_inserter": (70, 122, 200)}
+    colors = {"burner_inserter": (112, 104, 98), "inserter": (222, 176, 56), "long_inserter": (206, 72, 54), "fast_inserter": (70, 122, 200),
+              "bulk_inserter": (76, 158, 92)}
     for name, c in colors.items():
         save(panel(c, 5), f"block/{name}")
         base = [box((2, 0, 2), (14, 4, 14), "base"), box((6, 4, 6), (10, 7.5, 10), "arm")]
@@ -517,6 +533,212 @@ def sided(name, faces, active):
               [box((0, 0, 0), (16, 16, 16), {s: s for s in faces} | {"*": "up"})])
     variants(name, {"active=false": name, "active=true": f"{name}_on"})
     item_model(name, name)
+
+
+def hull(name, plate, frame, corner, glass=False):
+    """The pictures of a wall that flows together: with a frame all around, with two sides of it, with corners only, and without.
+
+    plate is the picture in the middle. frame has the colours from the edge inwards, and corner is the colour of rivets."""
+    for picture, sides in enumerate(("ltrb", "tb", "lr", "", "")):
+        img = plate.copy()
+        d = ImageDraw.Draw(img)
+        for i, c in enumerate(frame):
+            j = 15 - i
+            # The frame is lit from the top left.
+            if "l" in sides:
+                d.line([(i, 0), (i, 15)], shade(c, 1.08) + (255,))
+            if "r" in sides:
+                d.line([(j, 0), (j, 15)], shade(c, 0.86) + (255,))
+        for i, c in enumerate(frame):
+            j = 15 - i
+            a, b = (i, j) if sides == "ltrb" else (0, 15)
+            if "t" in sides:
+                d.line([(a, i), (b, i)], shade(c, 1.15) + (255,))
+            if "b" in sides:
+                d.line([(a, j), (b, j)], shade(c, 0.75) + (255,))
+        if sides == "ltrb" and len(frame) > 2:
+            for x in (1, 14):
+                for y in (1, 14):
+                    d.point((x, y), corner + (255,))
+        if picture == 3:
+            for x in range(16):
+                for y in range(16):
+                    i = min(x, 15 - x), min(y, 15 - y)
+                    if max(i) < len(frame):
+                        img.putpixel((x, y), shade(frame[max(i)], 1) + (255,))
+        save(img, f"block/{name}" + (f"_{picture}" if picture else ""))
+    kind = "minecraft:translucent" if glass else "minecraft:cutout"
+    write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "render_type": kind, "textures": {"all": f"{ID}:block/{name}"}})
+    variants(name, {"": name})
+    item_model(name, name)
+
+
+def big_machines():
+    steel, brick, bronze = (104, 112, 124), (150, 84, 62), METAL["bronze"]
+    trim = (150, 158, 170)
+
+    # Steel plates with a fine seam between them.
+    plate = noise(16, steel, 0.025, 110)
+    d = ImageDraw.Draw(plate)
+    d.line([(0, 15), (15, 15)], shade(steel, 0.8))
+    d.line([(15, 0), (15, 15)], shade(steel, 0.84))
+    d.line([(0, 0), (14, 0)], shade(steel, 1.1))
+    for x, y in ((2, 13), (12, 13), (2, 2), (12, 2)):
+        d.point((x, y), shade(steel, 0.72))
+    hull("steel_casing", plate, (trim, shade(trim, 0.92), shade(steel, 0.55)), (74, 80, 90))
+    plate = bricks(brick, 111)
+    hull("firebrick_casing", plate, ((122, 126, 134), (108, 112, 120), (66, 40, 34)), (60, 62, 68))
+    pane = Image.new("RGBA", (16, 16), (150, 196, 214, 46))
+    d = ImageDraw.Draw(pane)
+    for x, y, n in ((3, 9, 4), (4, 10, 3), (10, 4, 2)):
+        for i in range(n):
+            pane.putpixel((x + i, y - i), (232, 246, 252, 110))
+    hull("machine_glass", pane, (trim, shade(steel, 0.7)), (74, 80, 90), glass=True)
+
+    def frame(wall, color):
+        """The plain picture of a wall with a dark screen in it."""
+        img = Image.open(ASSETS / f"textures/block/{wall}.png").convert("RGBA")
+        ImageDraw.Draw(img).rectangle((3, 3, 12, 12), (24, 28, 34), color)
+        return img
+
+    def control(name, wall, draw):
+        side = Image.open(ASSETS / f"textures/block/{wall}.png").convert("RGBA")
+        faces = []
+        for lit in (False, True):
+            img = frame(wall, bronze)
+            draw(img, ImageDraw.Draw(img), lit)
+            faces.append(lamp(img, 13, 1, lit))
+        cube(name, side, side, *faces)
+
+    def flame(img, d, lit):
+        a, b = ((244, 128, 36), (255, 220, 110)) if lit else ((112, 74, 50), (140, 108, 78))
+        d.polygon([(7, 4), (10, 8), (10, 10), (8, 11), (6, 11), (5, 9), (6, 7)], a)
+        d.polygon([(8, 8), (9, 10), (7, 11), (6, 10)], b)
+
+    def column(img, d, lit):
+        d.rectangle((6, 4, 9, 11), (70, 78, 90), (150, 158, 170))
+        for y, c in ((5, (242, 216, 138)), (7, (192, 112, 42)), (9, (90, 56, 40))):
+            d.line([(7, y), (8, y)], c if lit else shade(c, 0.5))
+            d.line([(10, y), (11, y)], (150, 158, 170))
+        d.line([(4, 10), (5, 10)], (150, 158, 170))
+
+    def rotor(img, d, lit):
+        for i in range(6):
+            t = math.pi * i / 3 + (0.4 if lit else 0)
+            d.line([(7.5, 7.5), (7.5 + 4 * math.cos(t), 7.5 + 4 * math.sin(t))], (206, 214, 224) if lit else (120, 126, 136))
+        d.rectangle((7, 7, 8, 8), bronze)
+
+    def drop(img, d, lit):
+        c = (84, 160, 226)
+        d.polygon([(7, 4), (8, 4), (11, 9), (10, 11), (5, 11), (4, 9)], c, shade(c, 0.6))
+        d.line([(6, 8), (6, 9)], shade(c, 1.4))
+
+    control("blast_furnace", "firebrick_casing", flame)
+    control("distillation_tower", "steel_casing", column)
+    control("steam_turbine", "steel_casing", rotor)
+    side = Image.open(ASSETS / "textures/block/steel_casing.png").convert("RGBA")
+    save(side, "block/big_tank_side")
+    front = frame("steel_casing", bronze)
+    drop(front, ImageDraw.Draw(front), True)
+    save(front, "block/big_tank_front")
+    model("block/big_tank", {"front": "big_tank_front", "side": "big_tank_side"}, [box((0, 0, 0), (16, 16, 16), {"north": "front", "*": "side"})])
+    variants("big_tank", {"": "big_tank"})
+    item_model("big_tank", "big_tank")
+
+    # Windings of thick wire around a ceramic core. The glow has only the windings, and gets its colour from the heat.
+    img, glow = noise(16, (92, 84, 80), 0.05, 112), Image.new("RGBA", (16, 16))
+    d, g = ImageDraw.Draw(img), ImageDraw.Draw(glow)
+    for y in (1, 5, 9, 13):
+        d.rectangle((0, y, 15, y + 1), (166, 96, 66))
+        d.line([(0, y + 2), (15, y + 2)], (52, 46, 44))
+        d.line([(0, y), (15, y)], (204, 128, 88))
+        g.line([(0, y), (15, y)], (255, 255, 255))
+        g.line([(0, y + 1), (15, y + 1)], (255, 210, 170))
+    save(img, "block/heating_coil")
+    save(glow, "block/heating_coil_glow")
+    top = noise(16, (92, 84, 80), 0.05, 113)
+    d = ImageDraw.Draw(top)
+    d.rectangle((1, 1, 14, 14), None, (166, 96, 66))
+    d.rectangle((5, 5, 10, 10), (40, 36, 36), (120, 110, 104))
+    save(top, "block/heating_coil_top")
+    model("block/heating_coil", {"side": "heating_coil", "top": "heating_coil_top"}, [box((1, 0, 1), (15, 16, 15), {"up": "top", "down": "top", "*": "side"})])
+
+    # A plate with holes and caps, through which the vapour rises.
+    img = noise(16, (150, 156, 164), 0.04, 114)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 15, 15), None, (108, 114, 124))
+    for x in range(2, 15, 4):
+        for y in range(2, 15, 4):
+            d.rectangle((x, y, x + 1, y + 1), (52, 56, 64))
+    save(img, "block/distillation_tray")
+    save(noise(16, bronze, 0.05, 115), "block/tray_cap")
+    caps = [box((x, 6, z), (x + 3, 9, z + 3), "cap") for x in (3, 10) for z in (3, 10)]
+    model("block/distillation_tray", {"tray": "distillation_tray", "cap": "tray_cap"}, [box((0, 3, 0), (16, 6, 16), "tray"), *caps])
+
+    img = noise(16, (176, 182, 190), 0.03, 116)
+    d = ImageDraw.Draw(img)
+    for x, f in ((0, 0.7), (4, 1.12), (11, 0.9), (15, 0.7)):
+        d.line([(x, 0), (x, 15)], shade((176, 182, 190), f))
+    d.line([(0, 0), (15, 0)], (110, 116, 126))
+    save(img, "block/turbine_shaft")
+    model("block/turbine_shaft", {"shaft": "turbine_shaft"}, [box((4, 4, 0), (12, 12, 16), "shaft"), box((3, 3, 2), (13, 13, 5), "shaft"), box((3, 3, 11), (13, 13, 14), "shaft")])
+
+    img = noise(16, (196, 204, 214), 0.03, 117)
+    d = ImageDraw.Draw(img)
+    d.line([(0, 0), (0, 15)], (236, 242, 248))
+    d.line([(1, 0), (1, 15)], (220, 228, 236))
+    d.line([(15, 0), (15, 15)], (120, 128, 140))
+    d.rectangle((0, 14, 15, 15), (128, 134, 144))
+    save(img, "block/turbine_blade")
+    fan = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(fan)
+    for i in range(8):
+        t = math.pi * i / 4 + 0.2
+        c, s2, c2, s3 = math.cos(t), math.sin(t), math.cos(t + 0.5), math.sin(t + 0.5)
+        d.polygon([(7.5 + 2 * c, 7.5 + 2 * s2), (7.5 + 7.5 * c, 7.5 + 7.5 * s2), (7.5 + 7.5 * c2, 7.5 + 7.5 * s3)], (196, 204, 214), (120, 128, 140))
+    d.ellipse((5, 5, 10, 10), bronze, shade(bronze, 0.6))
+    save(fan, "block/turbine_fan")
+    model("block/turbine_blade", {"fan": "turbine_fan"}, [box((0, 0, 7), (16, 16, 9), "fan", faces=("north", "south"))])
+    for name in ("heating_coil", "distillation_tray", "turbine_shaft", "turbine_blade"):
+        variants(name, {"": name})
+        item_model(name, name)
+
+    save(Image.new("RGBA", (16, 16), (255, 255, 255, 255)), "block/glow")
+    frames, turn = 16, 2 * math.pi
+    img = Image.new("RGBA", (16, 16 * frames))
+    for t in range(frames):
+        for y in range(16):
+            for x in range(16):
+                a, b, c = x / 16 * turn, y / 16 * turn, t / frames * turn
+                v = 0.5 + 0.22 * (math.sin(a + 1.8 * math.sin(b + c)) + math.sin(2 * b + a - c) * 0.8 + math.sin(2 * a - b + 2 * c) * 0.5)
+                v = max(0, min(1, v))
+                img.putpixel((x, y + 16 * t), (round(226 + 29 * v), round(84 + 140 * v), round(20 + 90 * v * v), 255))
+    save(img, "block/molten_metal")
+    write(ASSETS / "textures/block/molten_metal.png.mcmeta", {"animation": {"frametime": 5, "interpolate": True}})
+
+
+def cards():
+    signs = {"speed": ((86, 170, 240), ["#...#...", "##..##..", ".##..##.", "..##..##", ".##..##.", "##..##..", "#...#..."]),
+             "efficiency": ((104, 206, 92), ["....##..", "...##...", "..##....", ".######.", "....##..", "...##...", "..##...."]),
+             "productivity": ((246, 168, 56), ["...##...", "...##...", "...##...", "########", "...##...", "...##...", "...##..."])}
+    for kind, (color, rows) in signs.items():
+        img = Image.new("RGBA", (16, 16))
+        d = ImageDraw.Draw(img)
+        d.rectangle((1, 0, 14, 14), (26, 30, 36))
+        d.rectangle((2, 1, 13, 13), (58, 64, 74))
+        d.line((2, 1, 13, 1), (92, 100, 112))
+        d.line((2, 1, 2, 13), (80, 88, 100))
+        d.rectangle((3, 2, 12, 10), (34, 38, 46))
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c == "#":
+                    img.putpixel((4 + x, 3 + y), color + (255,))
+        # One light for each level.
+        for i in range(3):
+            d.rectangle((4 + i * 3, 12, 5 + i * 3, 12), color if i < 1 else (24, 26, 32))
+        for x in range(3, 13, 2):
+            d.point((x, 15), (232, 190, 84))
+        save(img, f"item/{kind}_card")
 
 
 def oil():
@@ -976,13 +1198,15 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks away, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
-        "port.alone": "Belongs in a corner of a finished assembly hall",
+        "port.alone": "Belongs in the wall of a big machine or in a corner of an assembly hall",
+        "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
+        "port.no_output": "No output block for %s", "port.no_input": "No input block for %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
         "splitter.alone": "Needs a second splitter block beside it", "splitter.only": "Only %s leaves here", "splitter.both": "%s. %s",
         "splitter.0": "Both sides take turns", "splitter.1": "Fills this side first", "splitter.2": "Empties this side first",
         "splitter.3": "Fills and empties this side first",
-        "help.input_block": "Takes the place of a frame. Inserters put here what the machine needs",
-        "help.output_block": "Takes the place of a frame. Inserters take from here what the machine makes",
+        "help.input_block": "Goes in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes bring here what the machine needs. In a big machine, sneak and right-click with an empty hand to choose the fluid",
+        "help.output_block": "Goes in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes take from here what the machine makes",
         "help.assembly_hall": "Click it with an empty blueprint to see and add what is missing. Inserters only reach it through input and output blocks",
         "help.coupler": "Joins the electric network to the cables of other mods. Right-click to turn it round",
         "coupler.takes": "Takes power in from cables", "coupler.gives": "Gives spare power of the steam engines away",
@@ -990,14 +1214,46 @@ def language():
         "help.tunnel": "Reaches 10 blocks. Place the second one while walking away from the first",
         "help.oil_refinery": "Crude oil goes in at the back, water at the bottom. Seen from the front, light oil comes out at the front, petroleum gas on the left, heavy oil on the right",
         "help.chemical_plant": "Oil and gas go in at the back, water at the bottom. Fluids come out at the top",
+        "help.casing": "Edges and walls of big machines. Start with a control block, which shows where everything goes",
+        "help.machine_glass": "Takes the place of casing in the walls of a big machine, but not on its edges",
+        "help.blast_furnace": "Smelts like many electric furnaces with a fifth less power. Place it, choose a size, then click it with an empty blueprint",
+        "help.heating_coil": "8 of them make a ring in a blast furnace, as good as 8 electric furnaces",
+        "help.distillation_tower": "Refines oil like many refineries with a fifth less power. Place it, choose a size, then click it with an empty blueprint",
+        "help.distillation_tray": "9 of them make a layer in a distillation tower, as good as one refinery",
+        "help.steam_turbine": "Makes power from steam like many steam engines. Place it, choose a size, then click it with an empty blueprint",
+        "help.turbine_shaft": "A line of them from the front to the back is the axis of a steam turbine",
+        "help.turbine_blade": "A full ring of them around the shaft of a steam turbine is as good as 12 steam engines, or 24 in the wide one",
+        "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, then click it with an empty blueprint. Whoever breaks it pours the fluid away",
+        "help.bulk_inserter": "Carries up to 8 items at once",
+        "gauge.in_block": "Goes in through input blocks", "gauge.out_block": "Comes out of output blocks",
         "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
         "side.north": "at the front", "side.south": "at the back", "side.down": "at the bottom", "side.up": "at the top",
         "side.east": "on the left side, seen from the front", "side.west": "on the right side, seen from the front"}.items()}
+    t |= {f"message.{ID}.big.{k}": v for k, v in {
+        "missing": "Missing: %s at %s", "missing_more": "%3$s blocks are missing, the first at %2$s: %1$s",
+        "in_the_way": "Something is in the way at %s", "wrong": "Wrong block at %2$s. This belongs there: %1$s",
+        "shared": "The block at %s belongs to another machine", "empty.furnace": "Needs at least one full ring of 8 heating coils",
+        "empty.tower": "Needs at least one full layer of 9 distillation trays", "empty.turbine": "Needs at least one full ring of turbine blades",
+        "worth.furnace": "As good as %s electric furnaces", "worth.tower": "As good as %s refineries", "worth.turbine": "As good as %s steam engines",
+        "worth.tank": "Holds %s units", "needed": "Still needed:", "blueprint": "Click the control block with an empty blueprint to see and add them"}.items()}
+    t |= {f"message.{ID}.cell.{k}": v for k, v in {
+        "edge": "casing", "wall": "casing, glass, input or output block", "control": "control block", "open": "nothing", "coil": "heating coil",
+        "tray": "distillation tray", "shaft": "turbine shaft", "blade": "turbine blade"}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "size": "Size", "size.width": "Width, from %s to %s", "size.height": "Height, from %s to %s", "size.depth": "Depth, from %s to %s",
+        "size.fast": "Hold shift for larger steps", "pour": "Empty", "pour.help": "Shift-click pours everything away",
+        "power.makes": "Makes %s of %s", "power.uses": "Uses up to %s", "part.wall": "Wall of a big machine", "part.inner": "Goes inside a big machine",
+        "upgrades": "Upgrades: %s of %s", "upgrades.title": "Upgrades", "upgrades.open": "Click to open", "upgrades.close": "Click to close",
+        "upgrades.take": "Take one out. Shift-click takes all", "upgrades.put": "Put cards here", "upgrades.none": "No cards inside",
+        "card.none": "No upgrade cards fit in here", "card.put": "Put in %s. Now %s of %s", "card.full": "No room for more cards: %s of %s",
+        "card.speed": "Speed", "card.power": "Power", "card.pollution": "Pollution", "card.extra": "Extra items", "card.in": "Upgrades: %s of %s",
+        "card.parts": "Extra items only for plates, parts, oil products and science packs", "card.help": "Sneak and right-click a machine to put it in",
+        "card.short.speed_card": "Speed 1", "card.short.efficiency_card": "Efficiency 1", "card.short.productivity_card": "Productivity 1"}.items()}
     t |= {f"recipe.{ID}.{r.replace('/', '.')}": r.split("/")[1].replace("_", " ").capitalize() for v in TECHNOLOGIES.values() for r in (v[9] if len(v) > 9 else [])}
     t |= {f"status.{ID}.{k}": v for k, v in {
         "idle": "Idle", "working": "Working", "no_power": "No power", "low_power": "Low power", "no_fuel": "No fuel",
         "no_recipe": "Choose a recipe", "no_input": "Waiting for ingredients", "output_full": "Output is full",
-        "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "no_input_block": "Needs an input block", "no_output_block": "Needs an output block", "incomplete": "Hold a blueprint to see what is missing"}.items()}
+        "no_resources": "No ore left", "no_research": "Choose something to research", "no_ammo": "No magazines", "no_input_block": "Needs an input block", "no_output_block": "Needs an output block", "incomplete": "Not complete. Hold a blueprint to see what is missing"}.items()}
     write(ASSETS / "lang/en_us.json", t)
 
 
@@ -1022,18 +1278,24 @@ def ingredient(item, count=None):
     return r if count is None else r | {"count": count}
 
 
+# Productivity cards help with parts of other things, but not with machines or with plates from ingots, which could go in circles.
+PARTS = {"iron_gear", "iron_stick", "copper_cable", "circuit", "plastic", "sulfur", "advanced_circuit", "engine_unit", "red_science",
+         "green_science", "blue_science", "solid_fuel"}
+
+
 def fluid_recipe(file, category, seconds, ingredients, fluids, results, fluid_results):
     write(DATA / ID / f"recipe/{category}/{file}.json", {k: v for k, v in {
         "type": f"{ID}:machine", "category": category, "seconds": seconds,
         "ingredients": [ingredient(i, n) for i, n in ingredients.items()], "fluids": [{"fluid": f, "amount": n} for f, n in fluids.items()],
         "results": [{"item": name(i), "count": n} for i, n in results.items()],
-        "fluid_results": [{"fluid": f, "amount": n} for f, n in fluid_results.items()]}.items() if v})
+        "fluid_results": [{"fluid": f, "amount": n} for f, n in fluid_results.items()], "part": True}.items() if v})
 
 
 def machine_recipe(file, category, seconds, ingredients, result, count=1):
     write(DATA / ID / f"recipe/{category}/{file}.json", {
         "type": f"{ID}:machine", "category": category, "seconds": seconds,
-        "ingredients": [ingredient(i, n) for i, n in ingredients.items()], "results": [{"item": name(result), "count": count}]})
+        "ingredients": [ingredient(i, n) for i, n in ingredients.items()], "results": [{"item": name(result), "count": count}]}
+          | ({"part": True} if result in PARTS or category in ("smelting", "alloying") else {}))
 
 
 def table_recipe(result, count, rows, **keys):
@@ -1085,6 +1347,18 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
+        *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
+        ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
+        ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
+        ("machine_glass", 4, 1, {"minecraft:glass": 4, "steel_plate": 1}),
+        ("heating_coil", 1, 4, {"steel_plate": 8, "advanced_circuit": 4, "stone_brick": 8, "copper_cable": 12}),
+        ("distillation_tray", 1, 2, {"steel_plate": 2, "iron_gear": 1, "pipe": 1, "circuit": 1}),
+        ("turbine_blade", 1, 2, {"steel_plate": 2, "iron_gear": 3, "bronze_plate": 4}),
+        ("turbine_shaft", 1, 4, {"steel_plate": 10, "engine_unit": 2, "iron_gear": 10}),
+        ("blast_furnace", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "stone_brick": 20}),
+        ("distillation_tower", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "pipe": 20}),
+        ("steam_turbine", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "copper_cable": 50}),
+        ("big_tank", 1, 10, {"blueprint": 1, "circuit": 5, "steel_plate": 10, "pipe": 10}),
     ]
     gas, light, heavy = "petroleum_gas", "light_oil", "heavy_oil"
     fluid_recipe("basic_oil_processing", "oil_processing", 5, {}, {"crude_oil": 100}, {}, {gas: 45})
@@ -1206,8 +1480,8 @@ def worldgen():
         "type": "neoforge:add_features", "biomes": "#minecraft:is_overworld", "features": f"{ID}:deposits", "step": "underground_ores"})
 
 
-def test_room():
-    """An empty room for the game tests, as an NBT structure."""
+def test_rooms():
+    """Empty rooms for the game tests, as NBT structures."""
     def text(v):
         b = v.encode()
         return struct.pack(">H", len(b)) + b
@@ -1216,17 +1490,18 @@ def test_room():
         return b"\x09" + text(name) + b"\x03" + struct.pack(">i", len(values)) + b"".join(struct.pack(">i", v) for v in values)
 
     air = b"\x08" + text("Name") + text("minecraft:air") + b"\x00"
-    body = (b"\x0a" + text("") + b"\x03" + text("DataVersion") + struct.pack(">i", 3955) + ints("size", [10, 6, 6])
-            + b"\x09" + text("palette") + b"\x0a" + struct.pack(">i", 1) + air
-            + b"\x09" + text("blocks") + b"\x0a" + struct.pack(">i", 0) + b"\x09" + text("entities") + b"\x0a" + struct.pack(">i", 0) + b"\x00")
-    path = DATA / ID / "structure/empty.nbt"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(gzip.compress(body, mtime=0))
+    for file, size in (("empty", [10, 6, 6]), ("large", [15, 12, 15])):
+        body = (b"\x0a" + text("") + b"\x03" + text("DataVersion") + struct.pack(">i", 3955) + ints("size", size)
+                + b"\x09" + text("palette") + b"\x0a" + struct.pack(">i", 1) + air
+                + b"\x09" + text("blocks") + b"\x0a" + struct.pack(">i", 0) + b"\x09" + text("entities") + b"\x0a" + struct.pack(">i", 0) + b"\x00")
+        path = DATA / ID / f"structure/{file}.nbt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(gzip.compress(body, mtime=0))
 
 
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_room):
+    for step in (belts, inserters, chests, machines, big_machines, cards, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

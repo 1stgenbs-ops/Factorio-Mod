@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "minecraft:glass",
+      "count": 4
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:machine_glass",
+      "count": 4
+    }
+  ]
+}

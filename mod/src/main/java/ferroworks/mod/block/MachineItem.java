@@ -71,7 +71,10 @@ public class MachineItem extends BlockItem {
             case COUPLER -> "coupler";
             case SPLITTER -> "splitter";
             case PORT -> machine.proto.name();
-            case CRAFTER -> machine.proto.isControl() || machine.proto.ports().size() > 0 ? machine.proto.name() : null;
+            case CASING -> "casing";
+            case GLASS, INNER, TURBINE, VAT -> machine.proto.name();
+            case INSERTER -> machine.proto.supply() > 1 ? machine.proto.name() : null;
+            case CRAFTER, FURNACE -> machine.proto.isControl() || machine.proto.ports().size() > 0 ? machine.proto.name() : null;
             default -> null;
         };
         if (help != null) lines.add(Component.translatable("message.ferroworks.help." + help).withStyle(ChatFormatting.GRAY));

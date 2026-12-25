@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:gears/iron",
+      "count": 15
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 15
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:fast_inserter",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:bulk_inserter",
+      "count": 1
+    }
+  ]
+}

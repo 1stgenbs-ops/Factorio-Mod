@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/distillation_tray"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/distillation_tray",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/distillation_tray",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/distillation_tray",
+      "y": 270
+    }
+  }
+}

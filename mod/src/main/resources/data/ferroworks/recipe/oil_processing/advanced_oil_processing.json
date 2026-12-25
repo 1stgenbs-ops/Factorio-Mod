@@ -25,5 +25,6 @@
       "fluid": "heavy_oil",
       "amount": 25
     }
-  ]
+  ],
+  "part": true
 }

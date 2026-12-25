@@ -3,32 +3,48 @@ package ferroworks.mod.client;
 import ferroworks.core.Dir;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.Research;
+import ferroworks.core.Shape;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Node;
+import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import ferroworks.mod.MachineRecipe;
+import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchedRecipe;
 import ferroworks.mod.research.Technology;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** The screen of any machine or chest. It is drawn from plain rectangles, because its size depends on the machine. */
 public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private static final int GRID_X = 7, GRID_Y = 43, COLUMNS = 9, CELL = 18;
     private static final int PANEL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, DARK = 0xFF555555, SLOT = 0xFF8B8B8B, INK = 0x404040;
+
+    /** Width of the list of upgrades next to the window, and of the tab that opens it. */
+    private static final int SIDE = 124, TAB = 22;
+    private static final int GOOD = 0xFF2E7D32, BAD = 0xFFB71C1C;
+
+    /** Whether the player wants to see the upgrades. It stays that way for the next machine. */
+    private static boolean open;
 
     /** The first row of recipes that is shown. */
     private int row;
@@ -44,10 +60,14 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         renderTooltip(g, mouseX, mouseY);
         int gauge = gaugeAt(mouseX, mouseY);
         if (gauge >= 0) g.renderComponentTooltip(font, describeGauge(gauge), mouseX, mouseY);
+        List<Component> more = new ArrayList<>();
+        describeSize(more, mouseX, mouseY);
+        describeCards(more, mouseX, mouseY);
+        if (!more.isEmpty()) g.renderComponentTooltip(font, more, mouseX, mouseY);
         int r = recipeAt(mouseX, mouseY);
         if (r >= 0) {
             List<Component> lines = describe(menu.recipes.get(r).value());
-            if (!unlocked(r)) lines.add(Component.translatable("message.ferroworks.research.locked").withStyle(net.minecraft.ChatFormatting.RED));
+            if (!unlocked(r)) lines.add(Component.translatable("message.ferroworks.research.locked").withStyle(ChatFormatting.RED));
             g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
     }
@@ -59,6 +79,9 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     protected void init() {
         super.init();
+        menu.cardsShown = open && menu.proto.slots() > 0;
+        // The list of upgrades must fit on the screen, too.
+        if (menu.cardsShown) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - SIDE - 4));
         if (menu.proto.kind() != Kind.LAB) return;
         addRenderableWidget(Button.builder(Component.translatable("message.ferroworks.research.title"), b -> {
             onClose();
@@ -71,8 +94,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         for (MachineRecipe.Part p : r.results()) lines.add(line(p));
         for (MachineRecipe.Fluid p : r.fluidResults()) lines.add(line(p));
         lines.add(Component.translatable("message.ferroworks.recipe", String.format(Locale.ROOT, "%.1f", r.seconds())));
-        for (MachineRecipe.Part p : r.ingredients()) lines.add(line(p).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-        for (MachineRecipe.Fluid p : r.fluids()) lines.add(line(p).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+        for (MachineRecipe.Part p : r.ingredients()) lines.add(line(p).copy().withStyle(ChatFormatting.GRAY));
+        for (MachineRecipe.Fluid p : r.fluids()) lines.add(line(p).copy().withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
@@ -86,57 +109,295 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     // ---- Fluids ----
 
+    private boolean isTank() {
+        return menu.proto.shape() == Shape.TANK;
+    }
+
     /** Where the gauge of a fluid box is. Those for what goes in are left of the arrow, the others right of it. */
     private int gaugeX(int box) {
-        int in = menu.proto.ports().in().size();
+        int in = menu.gauges.in();
+        if (isTank()) return 8;
+        if (menu.proto.shape() == Shape.TURBINE) return 44;
         if (box < in) return 80 - 14 * (in - box) - 2;
         return (menu.layout.out() > 0 ? 146 : 124) + 14 * (box - in);
     }
 
+    private int gaugeWidth() {
+        return isTank() ? 160 : 12;
+    }
+
+    private int gaugeHeight() {
+        return isTank() ? 34 : menu.proto.shape() == Shape.TURBINE ? 34 : 18;
+    }
+
     private int gaugeAt(double mouseX, double mouseY) {
-        for (int i = 0; i < menu.proto.ports().size(); i++) {
+        for (int i = 0; i < menu.gauges.size(); i++) {
             double x = mouseX - leftPos - gaugeX(i), y = mouseY - topPos - 19;
-            if (x >= 0 && x < 12 && y >= 0 && y < 18) return i;
+            if (x >= 0 && x < gaugeWidth() && y >= 0 && y < gaugeHeight()) return i;
         }
         return -1;
     }
 
     private List<Component> describeGauge(int box) {
-        int fluid = menu.data.get(NodeMenu.FLUIDS + box * 2), in = menu.proto.ports().in().size();
+        int fluid = menu.data.get(NodeMenu.FLUIDS + box * 2), in = menu.gauges.in();
         List<Component> lines = new ArrayList<>();
-        lines.add(fluid == 0 ? Component.translatable("message.ferroworks.gauge.unused")
+        lines.add(fluid == 0 ? isTank() ? MachineRecipe.Fluid.title("none") : Component.translatable("message.ferroworks.gauge.unused")
                 : Component.translatable("message.ferroworks.gauge", MachineRecipe.Fluid.title(Content.FLUIDS.get(fluid - 1)), menu.data.get(NodeMenu.FLUIDS + box * 2 + 1) / 10));
+        if (menu.proto.shape() != null) {
+            if (!isTank()) lines.add(Component.translatable("message.ferroworks.gauge." + (box < in ? "in" : "out") + "_block").withStyle(ChatFormatting.GRAY));
+            return lines;
+        }
         Dir side = box < in ? menu.proto.ports().in().get(box) : menu.proto.ports().out().get(box - in);
         lines.add(Component.translatable("message.ferroworks.gauge." + (box < in ? "in" : "out"),
-                Component.translatable("message.ferroworks.side." + side.name().toLowerCase(Locale.ROOT))).withStyle(net.minecraft.ChatFormatting.GRAY));
+                Component.translatable("message.ferroworks.side." + side.name().toLowerCase(Locale.ROOT))).withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
     private void gauge(GuiGraphics g, int box) {
-        int x = leftPos + gaugeX(box), y = topPos + 19, fluid = menu.data.get(NodeMenu.FLUIDS + box * 2);
-        g.fill(x, y, x + 12, y + 18, 0xFF373737);
-        g.fill(x + 1, y + 1, x + 11, y + 17, fluid == 0 ? 0xFF6E6E6E : SLOT);
+        int x = leftPos + gaugeX(box), y = topPos + 19, fluid = menu.data.get(NodeMenu.FLUIDS + box * 2), w = gaugeWidth(), high = gaugeHeight();
+        g.fill(x, y, x + w, y + high, 0xFF373737);
+        g.fill(x + 1, y + 1, x + w - 1, y + high - 1, fluid == 0 && !isTank() ? 0xFF6E6E6E : SLOT);
         if (fluid == 0) return;
-        int amount = menu.data.get(NodeMenu.FLUIDS + box * 2 + 1), h = amount == 0 ? 0 : Mth.clamp(amount * 16 / 1000, 1, 16);
-        g.blit(FluidIcons.texture(Content.FLUIDS.get(fluid - 1), "fill"), x + 1, y + 17 - h, 0, 16 - h, 10, h, 16, 16);
+        int amount = menu.data.get(NodeMenu.FLUIDS + box * 2 + 1), h = amount == 0 ? 0 : Mth.clamp(amount * (high - 2) / 1000, 1, high - 2);
+        // The picture repeats in a large gauge.
+        g.blit(FluidIcons.texture(Content.FLUIDS.get(fluid - 1), "fill"), x + 1, y + high - 1 - h, 0, 16 - h % 16, w - 2, h, 16, 16);
+    }
+
+    // ---- Size of a big machine ----
+
+    private int stripY() {
+        return menu.top - 12 - NodeMenu.STRIP;
+    }
+
+    /** Where the number of one direction is. A button is on each side of it when the player can choose it. */
+    private static int axisX(int axis) {
+        return 44 + axis * 44;
+    }
+
+    private static int number(Shape.Size s, int axis) {
+        return axis == 0 ? s.width() : axis == 1 ? s.height() : s.depth();
+    }
+
+    private boolean canChoose(int axis) {
+        Shape s = menu.proto.shape();
+        // A turbine is round, so its height follows its width.
+        return number(s.least, axis) != number(s.most, axis) && !(s == Shape.TURBINE && axis == 1);
+    }
+
+    /** The button of a size under the mouse: twice the direction, and one more for the larger size. -1 for none. */
+    private int sizeAt(double mouseX, double mouseY) {
+        if (menu.proto.shape() == null) return -1;
+        double x = mouseX - leftPos, y = mouseY - topPos - stripY();
+        if (y < 0 || y >= 11) return -1;
+        for (int axis = 0; axis < 3; axis++) {
+            if (!canChoose(axis)) continue;
+            if (x >= axisX(axis) && x < axisX(axis) + 11) return axis * 2;
+            if (x >= axisX(axis) + 27 && x < axisX(axis) + 38) return axis * 2 + 1;
+        }
+        return -1;
+    }
+
+    private void describeSize(List<Component> to, double mouseX, double mouseY) {
+        int at = sizeAt(mouseX, mouseY);
+        if (at >= 0) {
+            Shape s = menu.proto.shape();
+            to.add(Component.translatable("message.ferroworks.size." + "width height depth".split(" ")[at / 2], number(s.least, at / 2), number(s.most, at / 2)));
+            to.add(Component.translatable("message.ferroworks.size.fast").withStyle(ChatFormatting.GRAY));
+        }
+        double x = mouseX - leftPos, y = mouseY - topPos;
+        if (menu.proto.shape() != null && menu.fault() != Body.Fault.NONE && x >= 8 && x < imageWidth - 8 && y >= stripY() + 14 && y < menu.top - 1) {
+            Map<Item, Integer> needed = Blueprint.needed(minecraft.level, menu.pos);
+            if (!needed.isEmpty()) to.add(Component.translatable("message.ferroworks.big.needed"));
+            needed.forEach((item, n) -> to.add(Component.literal(n + " × ").append(item.getDescription()).withStyle(ChatFormatting.GRAY)));
+            if (!needed.isEmpty()) to.add(Component.translatable("message.ferroworks.big.blueprint").withStyle(ChatFormatting.BLUE));
+        }
+        if (emptyAt(mouseX, mouseY)) to.add(Component.translatable("message.ferroworks.pour.help"));
+    }
+
+    private static void button(GuiGraphics g, int x, int y, int w, int h, boolean lit) {
+        g.fill(x, y, x + w, y + h, 0xFF373737);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, lit ? 0xFFE8E8E8 : 0xFFA8A8A8);
+    }
+
+    private static void sign(GuiGraphics g, int x, int y, boolean plus, int color) {
+        g.fill(x + 3, y + 5, x + 8, y + 6, color);
+        if (plus) g.fill(x + 5, y + 3, x + 6, y + 8, color);
+    }
+
+    private void sizeButtons(GuiGraphics g, int mouseX, int mouseY) {
+        int under = sizeAt(mouseX, mouseY), y = topPos + stripY();
+        for (int axis = 0; axis < 3; axis++) {
+            if (!canChoose(axis)) continue;
+            for (int i = 0; i < 2; i++) {
+                int x = leftPos + axisX(axis) + 27 * i;
+                button(g, x, y, 11, 11, under == axis * 2 + i);
+                sign(g, x, y, i == 1, 0xFF202020);
+            }
+        }
+    }
+
+    /** What the machine is worth and needs, or what keeps it from working. */
+    private void sizeText(GuiGraphics g) {
+        Shape shape = menu.proto.shape();
+        Shape.Size size = menu.size();
+        int y = stripY();
+        g.drawString(font, Component.translatable("message.ferroworks.size"), 8, y + 2, INK, false);
+        for (int axis = 0; axis < 3; axis++) {
+            String n = String.valueOf(number(size, axis));
+            g.drawString(font, n, axisX(axis) + 19 - font.width(n) / 2, y + 2, INK, false);
+            if (axis > 0) g.drawString(font, "×", axisX(axis) - 5, y + 2, INK, false);
+        }
+        int units = menu.data.get(NodeMenu.UNITS);
+        List<Component> lines = new ArrayList<>();
+        if (menu.fault() != Body.Fault.NONE) {
+            lines.add(menu.faultText().copy().withColor(BAD & 0xFFFFFF));
+        } else {
+            lines.add(Bodies.worth(shape, units, menu.proto.supply()));
+            long watts = menu.proto.watts() * (long) units;
+            if (shape == Shape.TURBINE) lines.add(Component.translatable("message.ferroworks.power.makes", power(menu.largeNumber() * 1000L), power(watts)));
+            else if (shape != Shape.TANK) lines.add(Component.translatable("message.ferroworks.power.uses", power(watts * menu.data.get(NodeMenu.POWER) / 1000)));
+            lines.add(status());
+        }
+        y += 14;
+        for (Component line : lines) {
+            for (FormattedCharSequence part : font.split(line, imageWidth - 14)) {
+                if (y + 9 > menu.top - 1) return;
+                g.drawString(font, part, 8, y, INK, false);
+                y += 10;
+            }
+        }
+    }
+
+    static String power(long watts) {
+        return watts >= 1_000_000 ? String.format(Locale.ROOT, "%.1f MW", watts / 1e6) : String.format(Locale.ROOT, "%d kW", watts / 1000);
+    }
+
+    private Component status() {
+        return Component.translatable("status.ferroworks." + Node.Status.values()[menu.data.get(NodeMenu.STATUS)].name().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean emptyAt(double mouseX, double mouseY) {
+        double x = mouseX - leftPos - 118, y = mouseY - topPos - 56;
+        return isTank() && x >= 0 && y >= 0 && x < 50 && y < 13;
+    }
+
+    // ---- Upgrades ----
+
+    private boolean tabAt(double mouseX, double mouseY) {
+        double x = mouseX - leftPos - imageWidth, y = mouseY - topPos - 4;
+        return menu.proto.slots() > 0 && x >= 0 && y >= 0 && (menu.cardsShown ? x < SIDE && y < 13 : x < TAB && y < TAB);
+    }
+
+    /** The kinds of cards that are inside, in the order in which they are listed. */
+    private List<Integer> kinds() {
+        List<Integer> kinds = new ArrayList<>();
+        for (int i = 0; i < Content.CARDS.size(); i++) if (menu.data.get(NodeMenu.CARDS + i) > 0) kinds.add(i);
+        return kinds;
+    }
+
+    private static final int CARD_ROW = 19, LIST_Y = 42;
+
+    private int sideHeight() {
+        return LIST_Y + Math.max(1, kinds().size()) * CARD_ROW + 48;
+    }
+
+    /** What lies outside of the window, for other mods that draw there. */
+    public List<Rect2i> sides() {
+        if (menu.proto.slots() == 0) return List.of();
+        return List.of(menu.cardsShown ? new Rect2i(leftPos + imageWidth, topPos + 2, SIDE, sideHeight()) : new Rect2i(leftPos + imageWidth, topPos + 4, TAB, TAB));
+    }
+
+    /** The place in {@link #kinds} whose button to take cards out is under the mouse, or -1. */
+    private int takeAt(double mouseX, double mouseY) {
+        if (!menu.cardsShown) return -1;
+        double x = mouseX - leftPos - imageWidth - SIDE + 18, y = mouseY - topPos - LIST_Y - 3;
+        int i = Mth.floor(y / CARD_ROW);
+        return x >= 0 && x < 11 && y >= 0 && y - i * CARD_ROW < 11 && i < kinds().size() ? i : -1;
+    }
+
+    private void describeCards(List<Component> to, double mouseX, double mouseY) {
+        if (tabAt(mouseX, mouseY)) {
+            to.add(Component.translatable("message.ferroworks.upgrades", menu.cards(), menu.data.get(NodeMenu.CARD_SLOTS)));
+            to.add(Component.translatable("message.ferroworks.upgrades." + (menu.cardsShown ? "close" : "open")).withStyle(ChatFormatting.GRAY));
+        }
+        if (takeAt(mouseX, mouseY) >= 0) to.add(Component.translatable("message.ferroworks.upgrades.take"));
+    }
+
+    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, DARK);
+        g.fill(x, y, x + w - 2, y + h - 2, LIGHT);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
+    }
+
+    private void cards(GuiGraphics g, int mouseX, int mouseY) {
+        if (menu.proto.slots() == 0) return;
+        int x = leftPos + imageWidth, y = topPos;
+        String count = menu.cards() + "/" + menu.data.get(NodeMenu.CARD_SLOTS);
+        if (!menu.cardsShown) {
+            panel(g, x - 2, y + 4, TAB + 2, TAB);
+            g.renderItem(new ItemStack(NodeMenu.card(0)), x + 1, y + 7);
+            if (menu.cards() > 0) g.renderItemDecorations(font, new ItemStack(NodeMenu.card(0)), x + 1, y + 7, String.valueOf(menu.cards()));
+            return;
+        }
+        panel(g, x, y + 2, SIDE, sideHeight());
+        g.drawString(font, Component.translatable("message.ferroworks.upgrades.title"), x + 6, y + 8, INK, false);
+        g.drawString(font, count, x + SIDE - 7 - font.width(count), y + 8, INK, false);
+        well(g, leftPos + NodeMenu.CARD_X - 1, y + NodeMenu.CARD_Y - 1);
+        g.drawString(font, Component.translatable("message.ferroworks.upgrades.put"), leftPos + NodeMenu.CARD_X + 21, y + NodeMenu.CARD_Y + 4, 0x707070, false);
+        List<Integer> kinds = kinds();
+        int under = takeAt(mouseX, mouseY);
+        for (int i = 0; i < kinds.size(); i++) {
+            int cy = y + LIST_Y + i * CARD_ROW;
+            ItemStack card = new ItemStack(NodeMenu.card(kinds.get(i)));
+            g.renderItem(card, x + 6, cy);
+            g.renderItemDecorations(font, card, x + 6, cy, String.valueOf(menu.data.get(NodeMenu.CARDS + kinds.get(i))));
+            g.drawString(font, Component.translatable("message.ferroworks.card.short." + BuiltInRegistries.ITEM.getKey(card.getItem()).getPath()), x + 26, cy + 5, INK, false);
+            button(g, x + SIDE - 18, cy + 3, 11, 11, under == i);
+            sign(g, x + SIDE - 18, cy + 3, false, BAD);
+        }
+        if (kinds.isEmpty()) g.drawString(font, Component.translatable("message.ferroworks.upgrades.none"), x + 6, y + LIST_Y + 4, 0x707070, false);
+        int ey = y + LIST_Y + Math.max(1, kinds.size()) * CARD_ROW;
+        g.fill(x + 6, ey, x + SIDE - 7, ey + 1, 0xFF8B8B8B);
+        effect(g, "speed", menu.data.get(NodeMenu.SPEED) - 1000, true, x, ey + 4);
+        effect(g, "power", menu.data.get(NodeMenu.POWER) - 1000, false, x, ey + 14);
+        effect(g, "pollution", menu.data.get(NodeMenu.POLLUTION) - 1000, false, x, ey + 24);
+        effect(g, "extra", menu.data.get(NodeMenu.EXTRA), true, x, ey + 34);
+    }
+
+    private void effect(GuiGraphics g, String what, int thousandths, boolean moreIsGood, int x, int y) {
+        // Only as many digits as needed.
+        String text = (thousandths > 0 ? "+" : "") + (thousandths % 10 == 0 ? String.valueOf(thousandths / 10) : String.format(Locale.ROOT, "%.1f", thousandths / 10.0)) + "%";
+        g.drawString(font, Component.translatable("message.ferroworks.card." + what), x + 6, y, INK, false);
+        g.drawString(font, text, x + SIDE - 7 - font.width(text), y, thousandths == 0 ? 0x707070 : thousandths > 0 == moreIsGood ? GOOD : BAD, false);
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
+        for (Rect2i r : sides()) if (r.contains((int) mouseX, (int) mouseY)) return false;
+        return super.hasClickedOutside(mouseX, mouseY, left, top, button);
     }
 
     // ---- Background ----
 
     /** Where a machine that makes things shows how far it is, or null for others. */
     public Rect2i progressBar() {
-        if (menu.layout.out() == 0 && menu.proto.ports().size() == 0) return null;
+        if (menu.layout.out() == 0 && menu.gauges.out() == 0) return null;
         return menu.proto.kind() == Kind.CRAFTER ? new Rect2i(84, 26, 34, 5) : new Rect2i(72, 37, 44, 5);
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
-        g.fill(x, y, x + imageWidth, y + imageHeight, DARK);
-        g.fill(x, y, x + imageWidth - 2, y + imageHeight - 2, LIGHT);
-        g.fill(x + 2, y + 2, x + imageWidth - 2, y + imageHeight - 2, PANEL);
-        for (Slot s : menu.slots) well(g, x + s.x - 1, y + s.y - 1);
-        for (int i = 0; i < menu.proto.ports().size(); i++) gauge(g, i);
+        cards(g, mouseX, mouseY);
+        panel(g, x, y, imageWidth, imageHeight);
+        for (Slot s : menu.slots) if (s.x < imageWidth) well(g, x + s.x - 1, y + s.y - 1);
+        for (int i = 0; i < menu.gauges.size(); i++) gauge(g, i);
+        if (menu.proto.shape() != null) sizeButtons(g, mouseX, mouseY);
+        if (menu.proto.shape() == Shape.TURBINE) {
+            int most = menu.proto.watts() / 1000 * menu.data.get(NodeMenu.UNITS);
+            bar(g, x + 64, y + 33, 104, most == 0 ? 0 : (int) (menu.largeNumber() * 1000L / most), 0xFFFFC107);
+        }
+        if (isTank()) button(g, x + 118, y + 56, 50, 13, emptyAt(mouseX, mouseY));
         Rect2i work = progressBar();
         if (work != null) bar(g, x + work.getX(), y + work.getY(), work.getWidth(), menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
@@ -194,10 +455,21 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             var lines = font.split(Technology.title(tech.name()), 72);
             for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), 98, 34 - 9 * (Math.min(2, lines.size()) - i), INK, false);
         }
+        if (isTank()) {
+            Component pour = Component.translatable("message.ferroworks.pour");
+            g.drawString(font, pour, 143 - font.width(pour) / 2, 59, INK, false);
+            int fluid = menu.data.get(NodeMenu.FLUIDS);
+            if (fluid > 0) {
+                g.drawString(font, MachineRecipe.Fluid.title(Content.FLUIDS.get(fluid - 1)), 8, 55, INK, false);
+                g.drawString(font, String.format(Locale.ROOT, "%,d", menu.largeNumber()), 8, 65, INK, false);
+            }
+        }
+        if (menu.proto.shape() != null) {
+            sizeText(g);
+            return;
+        }
         Component text = menu.proto.kind() == Kind.CHEST
-                ? Component.translatable("message.ferroworks.limit", menu.data.get(NodeMenu.LIMIT), menu.layout.in())
-                : Component.translatable("status.ferroworks."
-                        + Node.Status.values()[menu.data.get(NodeMenu.STATUS)].name().toLowerCase(Locale.ROOT));
+                ? Component.translatable("message.ferroworks.limit", menu.data.get(NodeMenu.LIMIT), menu.layout.in()) : status();
         g.drawString(font, text, 8, menu.top - 11, INK, false);
     }
 
@@ -222,6 +494,17 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (tabAt(mouseX, mouseY)) {
+            open = !open;
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+            rebuildWidgets();
+            return true;
+        }
+        int size = sizeAt(mouseX, mouseY), take = takeAt(mouseX, mouseY);
+        if (size >= 0) press(NodeMenu.sizeButton(size / 2, size % 2 == 1, hasShiftDown()));
+        else if (take >= 0) press(NodeMenu.cardButton(kinds().get(take), hasShiftDown()));
+        else if (emptyAt(mouseX, mouseY) && hasShiftDown()) press(NodeMenu.emptyButton());
+        if (size >= 0 || take >= 0 || emptyAt(mouseX, mouseY)) return true;
         int r = recipeAt(mouseX, mouseY);
         if (r >= 0 && !unlocked(r)) return true;
         if (r < 0) return super.mouseClicked(mouseX, mouseY, button);

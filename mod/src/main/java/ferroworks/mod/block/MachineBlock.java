@@ -47,7 +47,7 @@ public class MachineBlock extends Block {
 
     private static final VoxelShape BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
             INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), TUNNEL = box(3, 0, 3, 13, 12, 13), POLE = box(6, 0, 6, 10, 16, 10),
-            CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), WALL = box(0, 0, 0, 16, 24, 16);
+            CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), INNER = box(1, 1, 1, 15, 15, 15), WALL = box(0, 0, 0, 16, 24, 16);
 
     /** How a belt looks. The names tell where the items come from, or which way it slopes. */
     public enum BeltShape implements StringRepresentable {
@@ -94,7 +94,7 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE -> b.add(ACTIVE);
             case PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
             }
@@ -105,7 +105,8 @@ public class MachineBlock extends Block {
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
-            case CHEST, FURNACE, FRAME, POLE, PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT -> true;
+            case FURNACE -> !proto.isControl();
+            case CHEST, FRAME, POLE, PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER -> true;
             case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
             default -> false;
         };
@@ -139,6 +140,7 @@ public class MachineBlock extends Block {
             case POLE -> POLE;
             case CHEST -> CHEST;
             case TURRET -> TURRET;
+            case INNER -> INNER;
             default -> Shapes.block();
         };
     }
@@ -159,6 +161,13 @@ public class MachineBlock extends Block {
         return 1;
     }
 
+    /** Walls of big machines are drawn as one piece, without the sides on which they touch. */
+    @Override
+    protected boolean skipRendering(BlockState s, BlockState next, Direction side) {
+        if (!(next.getBlock() instanceof MachineBlock m)) return super.skipRendering(s, next, side);
+        return proto.kind() == Kind.CASING && m.proto.kind() == Kind.CASING || proto.kind() == Kind.GLASS && m.proto.kind() == Kind.GLASS;
+    }
+
     @Override
     protected BlockState rotate(BlockState s, Rotation r) {
         return s.setValue(FACING, r.rotate(s.getValue(FACING)));
@@ -171,7 +180,7 @@ public class MachineBlock extends Block {
         Direction ahead = c.getHorizontalDirection();
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
         boolean front = switch (proto.kind()) {
-            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB -> true;
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, TURBINE, VAT -> true;
             default -> false;
         };
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);

@@ -34,9 +34,13 @@ import net.minecraft.world.level.Level;
 import java.util.Comparator;
 import java.util.List;
 
-/** A recipe for machines, from {@code data/<pack>/recipe}. Times are in seconds at crafting speed 1. */
+/**
+ * A recipe for machines, from {@code data/<pack>/recipe}. Times are in seconds at crafting speed 1.
+ *
+ * @param part true for parts of other things, which productivity cards help with
+ */
 public record MachineRecipe(String category, float seconds, List<Part> ingredients, List<Fluid> fluids, List<Part> results,
-                            List<Fluid> fluidResults)
+                            List<Fluid> fluidResults, boolean part)
         implements net.minecraft.world.item.crafting.Recipe<SingleRecipeInput> {
 
     /** An amount of one item, or of any item with a tag. Results are always one item. */
@@ -128,7 +132,7 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
         return new Recipe(name, category, Math.max(1, Math.round(seconds * 1000)),
                 ingredients.stream().map(p -> p.toCore(c)).toArray(Stack[]::new),
                 results.stream().map(p -> p.toCore(c)).toArray(Stack[]::new),
-                fluids.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), fluidResults.stream().map(p -> p.toCore(c)).toArray(Stack[]::new));
+                fluids.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), fluidResults.stream().map(p -> p.toCore(c)).toArray(Stack[]::new), part);
     }
 
     @Override
@@ -174,17 +178,21 @@ public record MachineRecipe(String category, float seconds, List<Part> ingredien
                 Part.CODEC.listOf().optionalFieldOf("ingredients", List.of()).forGetter(MachineRecipe::ingredients),
                 Fluid.CODEC.listOf().optionalFieldOf("fluids", List.of()).forGetter(MachineRecipe::fluids),
                 Part.CODEC.listOf().optionalFieldOf("results", List.of()).forGetter(MachineRecipe::results),
-                Fluid.CODEC.listOf().optionalFieldOf("fluid_results", List.of()).forGetter(MachineRecipe::fluidResults)
+                Fluid.CODEC.listOf().optionalFieldOf("fluid_results", List.of()).forGetter(MachineRecipe::fluidResults),
+                Codec.BOOL.optionalFieldOf("part", false).forGetter(MachineRecipe::part)
         ).apply(i, MachineRecipe::new)).validate(r -> r.ingredients.isEmpty() && r.fluids.isEmpty() || r.results.isEmpty() && r.fluidResults.isEmpty()
                 ? DataResult.error(() -> "A machine recipe needs something that goes in and something that comes out") : DataResult.success(r));
-        private static final StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> STREAM = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, MachineRecipe::category,
-                ByteBufCodecs.FLOAT, MachineRecipe::seconds,
-                Part.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::ingredients,
-                Fluid.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::fluids,
-                Part.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::results,
-                Fluid.STREAM.apply(ByteBufCodecs.list()), MachineRecipe::fluidResults,
-                MachineRecipe::new);
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<Part>> PARTS = Part.STREAM.apply(ByteBufCodecs.list());
+        private static final StreamCodec<ByteBuf, List<Fluid>> FLUIDS = Fluid.STREAM.apply(ByteBufCodecs.list());
+        private static final StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> STREAM = StreamCodec.of((b, r) -> {
+            b.writeUtf(r.category);
+            b.writeFloat(r.seconds);
+            PARTS.encode(b, r.ingredients);
+            FLUIDS.encode(b, r.fluids);
+            PARTS.encode(b, r.results);
+            FLUIDS.encode(b, r.fluidResults);
+            b.writeBoolean(r.part);
+        }, b -> new MachineRecipe(b.readUtf(), b.readFloat(), PARTS.decode(b), FLUIDS.decode(b), PARTS.decode(b), FLUIDS.decode(b), b.readBoolean()));
 
         @Override
         public MapCodec<MachineRecipe> codec() {

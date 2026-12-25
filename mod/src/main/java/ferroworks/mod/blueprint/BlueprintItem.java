@@ -78,8 +78,7 @@ public class BlueprintItem extends Item {
         if (!b.blocks().isEmpty()) {
             paste(level, player, b, target(level, pos, side));
         } else if (b.corner().isEmpty() && Blueprint.needsPlan(level, pos)) {
-            BlockState control = level.getBlockState(pos);
-            paste(level, player, Blueprint.plan(level, pos), Blueprint.planTarget(pos, control));
+            paste(level, player, Blueprint.plan(level, pos), Blueprint.planTarget(level, pos));
         } else if (b.corner().isEmpty()) {
             set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0));
             say(player, "corner");
@@ -160,6 +159,16 @@ public class BlueprintItem extends Item {
                     blocked++;
                 }
             }
+        }
+        // Cards come last, because a big machine has room for them only when it is complete.
+        f.nets();
+        for (Blueprint.Entry e : b.blocks()) {
+            e.settings().applyCards(f, f.at(origin.offset(b.turnedOffset(e.offset())).asLong()), (item, n) -> {
+                int have = player.isCreative() ? n : Math.min(n, count(player, item));
+                if (have < n) missing.merge(item, n - have, Integer::sum);
+                if (!player.isCreative()) take(player, new ItemStack(item, have));
+                return have;
+            });
         }
         if (placed > 0) level.playSound(null, at, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1, 1);
         MutableComponent text = Component.translatable("message.ferroworks.blueprint.placed", placed);

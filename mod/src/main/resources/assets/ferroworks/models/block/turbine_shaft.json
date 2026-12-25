@@ -1,0 +1,214 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "shaft": "ferroworks:block/turbine_shaft",
+    "particle": "ferroworks:block/turbine_shaft"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        4,
+        0
+      ],
+      "to": [
+        12,
+        12,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#shaft",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#shaft",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#shaft",
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#shaft",
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#shaft",
+          "uv": [
+            4,
+            0,
+            12,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#shaft",
+          "uv": [
+            4,
+            0,
+            12,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        3,
+        2
+      ],
+      "to": [
+        13,
+        13,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#shaft",
+          "uv": [
+            11,
+            3,
+            14,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#shaft",
+          "uv": [
+            2,
+            3,
+            5,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            2,
+            13,
+            5
+          ]
+        },
+        "down": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            11,
+            13,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        3,
+        11
+      ],
+      "to": [
+        13,
+        13,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#shaft",
+          "uv": [
+            2,
+            3,
+            5,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#shaft",
+          "uv": [
+            11,
+            3,
+            14,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            11,
+            13,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#shaft",
+          "uv": [
+            3,
+            2,
+            13,
+            5
+          ]
+        }
+      }
+    }
+  ]
+}

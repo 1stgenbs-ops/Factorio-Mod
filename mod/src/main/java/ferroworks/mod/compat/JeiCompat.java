@@ -103,6 +103,12 @@ public final class JeiCompat implements IModPlugin {
                 if (bar == null || type == null) return List.of();
                 return List.of(IGuiClickableArea.createBasic(bar.getX(), bar.getY() - 5, bar.getWidth(), bar.getHeight() + 10, type));
             }
+
+            /** The list of upgrades is next to the window. */
+            @Override
+            public List<Rect2i> getGuiExtraAreas(NodeScreen s) {
+                return s.sides();
+            }
         });
     }
 

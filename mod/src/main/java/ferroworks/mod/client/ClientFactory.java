@@ -6,9 +6,12 @@ import ferroworks.core.Research;
 import ferroworks.core.belt.Belt;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.node.BeltNode;
+import ferroworks.core.node.Big;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Turret;
+import ferroworks.mod.Bodies;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.net.Packets;
@@ -18,10 +21,12 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -51,6 +56,10 @@ final class ClientFactory implements ClientHooks.Receiver {
     }
 
     final Map<Turret, Aim> aims = new LinkedHashMap<>();
+    /** The big machines around, by the place of their control block. */
+    final Map<Long, BigLook> big = new LinkedHashMap<>();
+    /** Those that are complete. Chunks are drawn on other threads, so neither the list nor what is in it ever changes. */
+    private volatile List<Body> formed = List.of();
     long ticks;
 
     @Override
@@ -62,6 +71,40 @@ final class ClientFactory implements ClientHooks.Receiver {
             a.at = i.at();
             a.shot = ticks;
         }
+    }
+
+    @Override
+    public void big(Packets.Big p) {
+        for (Packets.Big.Info i : p.machines()) {
+            if (!(factory().at(i.control()) instanceof Big b) || b.body() == null) continue;
+            b.body().resize(factory(), i.size());
+            BigLook was = big.get(i.control()), now = was;
+            if (was == null || !was.info.size().equals(i.size())) now = new BigLook(new Body(b.body().control, i.size()), i);
+            boolean changes = was != now || was.info.complete() != i.complete();
+            if (was != null && !was.info.complete() && i.complete()) now.since = ticks;
+            now.info = i;
+            big.put(i.control(), now);
+            if (!changes) continue;
+            reform();
+            if (was != null) redraw(was.body);
+            redraw(now.body);
+        }
+    }
+
+    private void reform() {
+        formed = big.values().stream().filter(l -> l.info.complete()).map(l -> l.body).toList();
+    }
+
+    /** Blocks of a complete machine look different, so their chunks have to be drawn again. */
+    private static void redraw(Body b) {
+        AABB box = Bodies.box(b);
+        Minecraft.getInstance().levelRenderer.setBlocksDirty((int) box.minX, (int) box.minY, (int) box.minZ, (int) box.maxX, (int) box.maxY, (int) box.maxZ);
+    }
+
+    /** The complete machine that this block is a part of, or null. Any thread may ask. */
+    Body formedAt(long pos) {
+        for (Body b : formed) if (b.covers(pos)) return b;
+        return null;
     }
 
     @Override
@@ -88,6 +131,8 @@ final class ClientFactory implements ClientHooks.Receiver {
         turrets.clear();
         pumpjacks.clear();
         aims.clear();
+        big.clear();
+        reform();
     }
 
     private static long chunk(Node n) {
@@ -127,6 +172,11 @@ final class ClientFactory implements ClientHooks.Receiver {
         factory.remove(n, (item, count) -> {});
         Set<Node> there = byChunk.get(chunk(n));
         if (there != null) there.remove(n);
+        BigLook look = n instanceof Big ? big.remove(n.pos) : null;
+        if (look != null) {
+            reform();
+            redraw(look.body);
+        }
         if (n instanceof Inserter arm) inserters.remove(arm);
         if (n instanceof BeltNode b) splitters.remove(b);
         if (n instanceof Pumpjack j) pumpjacks.remove(j);
@@ -164,5 +214,6 @@ final class ClientFactory implements ClientHooks.Receiver {
         if (factory == null) return;
         factory.belts.tick();
         for (Inserter i : inserters) i.swing();
+        for (BigLook l : big.values()) l.tick(ticks);
     }
 }

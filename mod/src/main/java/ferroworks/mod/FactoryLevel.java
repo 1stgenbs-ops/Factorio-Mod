@@ -11,11 +11,15 @@ import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Line;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.node.BeltNode;
+import ferroworks.core.node.Big;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.Part;
+import ferroworks.core.node.Port;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.save.RegionStore;
 import ferroworks.mod.block.DepositBlock;
@@ -42,13 +46,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -71,10 +75,12 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** Connects the factory of one dimension with its blocks, its save files and the players who watch it. */
@@ -84,6 +90,8 @@ public final class FactoryLevel {
     private static final int LINE_SYNC = 5;
     /** Every line is copied at least this often, to repair differences. */
     private static final int LINE_REFRESH = 100;
+    /** Ticks between two looks at the blocks of a big machine that is not complete. */
+    private static final int RECHECK = 40;
 
     public final Factory factory;
     public final SwarmLevel swarm;
@@ -109,6 +117,12 @@ public final class FactoryLevel {
     private final Map<Long, List<Node>> added = new LinkedHashMap<>();
     private final Map<Long, LongList> gone = new LinkedHashMap<>();
     private final Map<Long, List<Node>> turned = new LinkedHashMap<>();
+    /** What clients were last told about each big machine, by the id of its control block. */
+    private final Map<Long, Packets.Big.Info> shown = new HashMap<>();
+    /** Big machines that are complete. */
+    private final Set<Body> finished = new HashSet<>();
+    /** False until the first tick, while machines from the save find their blocks again. */
+    private boolean started;
 
     private FactoryLevel(ServerLevel level) {
         this.level = level;
@@ -127,18 +141,44 @@ public final class FactoryLevel {
 
             @Override
             public void portsChanged(Node n) {
-                restyleAround(n);
-                plumbing.look(n.pos);
-                level.invalidateCapabilities(BlockPos.of(n.pos));
+                if (n instanceof Big b && b.body() != null) b.body().ports().forEach(FactoryLevel.this::opened);
+                else opened(n);
+            }
+
+            @Override
+            public void reshaped(Body b) {
+                b.ports().forEach(FactoryLevel.this::opened);
+                if (!b.complete()) finished.remove(b);
+                else if (finished.add(b) && started) {
+                    level.playSound(null, BlockPos.containing(Bodies.box(b).getCenter()), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2, 0.5F);
+                }
             }
         };
-        factory.outside = (pos, side) -> new Stranger(level, c, pos, side);
+        factory.outside = new Factory.Outside() {
+            @Override
+            public Node at(long pos, Dir side) {
+                return new Stranger(level, c, pos, side);
+            }
+
+            @Override
+            public boolean free(long pos) {
+                BlockPos p = BlockPos.of(pos);
+                return !level.hasChunkAt(p) || level.getBlockState(p).canBeReplaced();
+            }
+        };
         factory.deposits.source = this::lookForDeposit;
         factory.deposits.listener = emptiedNow::add;
         store = new RegionStore(DimensionType.getStorageFolder(level.dimension(),
                 level.getServer().getWorldPath(LevelResource.ROOT)).resolve(Ferroworks.ID));
         load();
         swarm = new SwarmLevel(level, this, factory);
+    }
+
+    /** The fluid openings of this node are different now. */
+    private void opened(Node n) {
+        restyleAround(n);
+        plumbing.look(n.pos);
+        level.invalidateCapabilities(BlockPos.of(n.pos));
     }
 
     public static FactoryLevel get(ServerLevel level) {
@@ -243,7 +283,8 @@ public final class FactoryLevel {
         if (factory.at(pos.asLong()) != null) return false;
         Node n = factory.place(block.proto.name(), pos.asLong(), dir, s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT));
         index(n);
-        added.computeIfAbsent(chunk(n), k -> new ArrayList<>()).add(n);
+        // Clients do not need to know the walls of big machines one by one.
+        if (!(n instanceof Part)) added.computeIfAbsent(chunk(n), k -> new ArrayList<>()).add(n);
         restyleAround(n);
         plumbing.look(n.pos);
         level.invalidateCapabilities(pos);
@@ -264,7 +305,8 @@ public final class FactoryLevel {
         if (there != null) there.remove(n);
         List<Node> news = added.get(chunk(n));
         if (news != null) news.remove(n);
-        gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
+        if (!(n instanceof Part)) gone.computeIfAbsent(chunk(n), k -> new LongArrayList()).add(n.id);
+        shown.remove(n.id);
         plumbing.look(n.pos);
         level.invalidateCapabilities(at);
     }
@@ -300,12 +342,6 @@ public final class FactoryLevel {
 
     private void pop(BlockPos pos, int item, int count) {
         Content.stacks(factory.catalog, item, count, s -> Block.popResource(level, pos, s));
-    }
-
-    public static ItemStack machineItemAt(LevelReader level, BlockPos pos) {
-        Factory f = level instanceof ServerLevel s ? get(s).factory : ClientHooks.factory.get();
-        Node n = f == null ? null : f.at(pos.asLong());
-        return n == null ? ItemStack.EMPTY : Content.MACHINES.get(n.proto.name()).toStack();
     }
 
     /** True when an underground pipe placed here should look back at one that already waits for it. */
@@ -459,7 +495,12 @@ public final class FactoryLevel {
         }
         if (level.tickRateManager().runsNormally()) {
             plumbing.tick();
+            // Blocks that are not ours may have been in the way.
+            if (factory.time() % RECHECK == 0) {
+                for (Body b : factory.bodies()) if (!b.complete() && loaded.contains(chunk(b.control))) factory.recheck(b);
+            }
             factory.tick();
+            started = true;
             wiring.tick();
             swarm.tick();
         }
@@ -486,7 +527,11 @@ public final class FactoryLevel {
     private void watched(ServerPlayer player, ChunkPos pos) {
         Set<Node> nodes = byChunk.get(pos.toLong());
         if (nodes == null || nodes.isEmpty()) return;
-        PacketDistributor.sendToPlayer(player, Packets.Nodes.of(factory, nodes, new LongArrayList()));
+        List<Node> known = nodes.stream().filter(n -> !(n instanceof Part)).toList();
+        if (known.isEmpty()) return;
+        PacketDistributor.sendToPlayer(player, Packets.Nodes.of(factory, known, new LongArrayList()));
+        List<Packets.Big.Info> big = known.stream().map(n -> shown.get(n.id)).filter(Objects::nonNull).toList();
+        if (!big.isEmpty()) PacketDistributor.sendToPlayer(player, new Packets.Big(big));
         factory.belts.lines();
         for (Node n : nodes) if (n instanceof BeltNode b) b.belt.line().touched = true;
     }
@@ -504,6 +549,13 @@ public final class FactoryLevel {
                 PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(c), Packets.Arms.of(factory, arms)));
         turned.clear();
         if (level.players().isEmpty() || factory.time() % LINE_SYNC != 0) return;
+        for (Body b : factory.bodies()) {
+            if (!loaded.contains(chunk(b.control))) continue;
+            Packets.Big.Info now = Packets.Big.of(factory, b);
+            if (!now.equals(shown.put(b.control.id, now))) {
+                PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(chunk(b.control)), new Packets.Big(List.of(now)));
+            }
+        }
 
         Map<Long, List<Line>> lines = new LinkedHashMap<>();
         for (Line line : factory.belts.lines()) {
@@ -523,9 +575,9 @@ public final class FactoryLevel {
     public InteractionResult use(Player player, BlockPos pos) {
         Node n = factory.masterAt(pos.asLong());
         if (n == null) return InteractionResult.PASS;
+        if (n instanceof Port p && player.isSecondaryUseActive()) turn(p);
         if (NodeMenu.hasMenu(n.proto)) {
-            player.openMenu(new SimpleMenuProvider((id, inv, p) -> new NodeMenu(id, inv, factory, n),
-                    Content.MACHINES.get(n.proto.name()).get().getName()), buf -> buf.writeUtf(n.proto.name()));
+            NodeMenu.open(player, factory, n);
             return InteractionResult.CONSUME;
         }
         if (n instanceof Coupler c) {
@@ -546,6 +598,22 @@ public final class FactoryLevel {
         if (info == null) return InteractionResult.PASS;
         player.displayClientMessage(info, true);
         return InteractionResult.CONSUME;
+    }
+
+    /** Lets the input block of a big machine take the next fluid of the recipe. */
+    private void turn(Port p) {
+        if (p.gives() || !(p.control() instanceof Crafter c) || c.body() == null || c.recipe() == null) return;
+        Stack[] fluids = c.recipe().fluidIn();
+        for (int i = 0; i < fluids.length; i++) {
+            if (fluids[i].item() != p.box().only()) continue;
+            p.setFluid(factory, fluids[(i + 1) % fluids.length].item());
+            return;
+        }
+    }
+
+    /** Puts cards of this stack into a machine and returns how many fitted. The caller takes them from the stack. */
+    public int addCards(Machine m, ItemStack stack) {
+        return m.addCards(factory, Content.id(factory.catalog, stack.getItem()), stack.getCount());
     }
 
     /** Tells the players around about new settings of a splitter. They can have changed the block beside it, too. */

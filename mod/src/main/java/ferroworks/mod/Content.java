@@ -1,9 +1,11 @@
 package ferroworks.mod;
 
+import ferroworks.core.Card;
 import ferroworks.core.Catalog;
 import ferroworks.core.Dir;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
+import ferroworks.core.Shape;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.swarm.Species;
 import ferroworks.mod.block.DepositBlock;
@@ -12,6 +14,7 @@ import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.block.OilSeepBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
+import ferroworks.mod.card.CardItem;
 import ferroworks.mod.link.PipeFluid;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.research.ResearchedRecipe;
@@ -100,6 +103,9 @@ public final class Content {
     /** Magazines and the damage of each shot, in points. */
     public static final Map<DeferredItem<Item>, Integer> AMMO = new LinkedHashMap<>();
 
+    /** Upgrade cards and what each of them does, in the order of the list on machine screens. New ones go at the end. */
+    public static final Map<DeferredItem<CardItem>, Card> CARDS = new LinkedHashMap<>();
+
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
     /** Fluids in the order of their numbers on machine screens. New ones go at the end. */
     public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas");
@@ -135,6 +141,10 @@ public final class Content {
         AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
         TAB.addAll(AMMO.keySet());
+        card("speed_card", new Card(20, 50, 0, 0));
+        card("efficiency_card", new Card(0, -30, 0, 0));
+        card("productivity_card", new Card(-5, 40, 5, 4));
+        TAB.addAll(CARDS.keySet());
         TAB.add(RAW_TIN);
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
         machine(Proto.belt("transport_belt", 24).health(150));
@@ -147,33 +157,47 @@ public final class Content {
         machine(Proto.inserter("inserter", swing(14), 1, 13_200, 400, false).health(150));
         machine(Proto.inserter("long_inserter", swing(20), 2, 18_000, 400, false).health(160));
         machine(Proto.inserter("fast_inserter", swing(40), 1, 46_200, 500, false).health(150));
+        machine(Proto.inserter("bulk_inserter", swing(40), 1, 132_000, 1_000, false).hand(8).health(160));
         machine(Proto.chest("wooden_chest", 16).health(100));
         machine(Proto.chest("iron_chest", 32).health(200));
         machine(Proto.drill("burner_drill", 250, 1, 150_000, true, 12_000).health(150));
-        machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000).health(300));
+        machine(Proto.drill("electric_drill", 500, 2, 90_000, false, 10_000).health(300).slots(3));
         machine(Proto.furnace("stone_furnace", 1000, 90_000, true, 2_000).health(200));
         machine(Proto.furnace("steel_furnace", 2000, 90_000, true, 4_000).health(300));
-        machine(Proto.furnace("electric_furnace", 2000, 180_000, false, 1_000).health(350));
+        machine(Proto.furnace("electric_furnace", 2000, 180_000, false, 1_000).health(350).slots(2));
         machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000).health(200));
         machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000).health(300));
-        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350));
+        machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350).slots(2));
         machine(Proto.frame("alloy_frame").health(350));
         // One of them serves the fastest belt that is planned, 45 items a second.
         machine(Proto.port("input_block", false).health(350));
         machine(Proto.port("output_block", true).health(350));
-        machine(Proto.control("assembly_hall", "crafting").health(400));
+        machine(Proto.control("assembly_hall", "crafting").health(400).slots(2));
+        machine(Proto.casing("steel_casing", false).health(400));
+        machine(Proto.casing("firebrick_casing", false).health(400));
+        machine(Proto.casing("machine_glass", true).health(300));
+        // Numbers of the big machines are for each electric furnace, refinery or turbine that they replace, with a fifth
+        // less power.
+        machine(Proto.furnace("blast_furnace", 2000, 144_000, false, 1_000).slots(2).shape(Shape.FURNACE).health(500));
+        machine(Proto.inner("heating_coil", Shape.Cell.COIL).health(300));
+        machine(Proto.crafter("distillation_tower", 1000, 336_000, false, "oil_processing", 6_000).slots(3).shape(Shape.TOWER).health(500));
+        machine(Proto.inner("distillation_tray", Shape.Cell.TRAY).health(300));
+        machine(Proto.turbine("steam_turbine", 1_800_000).health(500));
+        machine(Proto.inner("turbine_shaft", Shape.Cell.SHAFT).health(300));
+        machine(Proto.inner("turbine_blade", Shape.Cell.BLADE).health(300));
+        machine(Proto.vat("big_tank", 25_000).health(500));
         machine(Proto.fluid("offshore_pump", Kind.PUMP, 0, false, 0).health(150));
         machine(Proto.fluid("pipe", Kind.PIPE, 0, false, 0).health(100));
         machine(Proto.fluid("boiler", Kind.BOILER, 1_800_000, true, 30_000).health(200));
         machine(Proto.fluid("steam_engine", Kind.ENGINE, 900_000, false, 0).health(400));
         machine(Proto.tunnel("underground_pipe", 10).health(150));
         machine(Proto.tank("storage_tank", 25_000).health(500));
-        machine(Proto.pumpjack("pumpjack", 1000, 90_000, 10_000).health(200));
-        machine(Proto.crafter("oil_refinery", 1000, 420_000, false, "oil_processing", 6_000).health(350)
+        machine(Proto.pumpjack("pumpjack", 1000, 90_000, 10_000).health(200).slots(2));
+        machine(Proto.crafter("oil_refinery", 1000, 420_000, false, "oil_processing", 6_000).slots(3).health(350)
                 .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.EAST, Dir.NORTH, Dir.WEST)));
-        machine(Proto.crafter("chemical_plant", 1000, 210_000, false, "chemistry", 4_000).health(300)
+        machine(Proto.crafter("chemical_plant", 1000, 210_000, false, "chemistry", 4_000).slots(3).health(300)
                 .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.UP)));
-        machine(Proto.lab("lab", 1000, 60_000).health(150));
+        machine(Proto.lab("lab", 1000, 60_000).health(150).slots(2));
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5).health(100));
         machine(Proto.pole("medium_pole", 36, 7).health(100));
@@ -229,6 +253,10 @@ public final class Content {
         TAB.add(ITEMS.register(p.name(), () -> new MachineItem(b.get(), new Item.Properties())));
     }
 
+    private static void card(String name, Card c) {
+        CARDS.put(ITEMS.register(name, () -> new CardItem(new Item.Properties(), c)), c);
+    }
+
     private static void skitter(Species s, float width, float height, int color) {
         String name = s.name().toLowerCase(Locale.ROOT) + "_skitter";
         Supplier<EntityType<Skitter>> type = ENTITIES.register(name, () -> EntityType.Builder.<Skitter>of((t, l) -> new Skitter(t, l, s), MobCategory.MISC)
@@ -257,6 +285,7 @@ public final class Content {
         c.packs = PACKS.stream().mapToInt(p -> id(c, p.get())).toArray();
         c.oil = id(c, OIL_SEEP.asItem());
         AMMO.forEach((item, damage) -> c.ammo(id(c, item.get()), damage));
+        CARDS.forEach((item, card) -> c.cards.put(id(c, item.get()), card));
         return c;
     }
 

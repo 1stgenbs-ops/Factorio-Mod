@@ -2,28 +2,44 @@ package ferroworks.mod.menu;
 
 import ferroworks.core.Catalog;
 import ferroworks.core.Factory;
+import ferroworks.core.Pos;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.Recipe;
+import ferroworks.core.Shape;
+import ferroworks.core.Stack;
 import ferroworks.core.fluid.Box;
+import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Turbine;
+import ferroworks.core.fluid.Vat;
+import ferroworks.core.fluid.Ways;
+import ferroworks.core.node.Big;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
+import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import ferroworks.mod.MachineRecipe;
+import ferroworks.mod.card.CardItem;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.Comparator;
 import java.util.List;
@@ -31,8 +47,26 @@ import java.util.List;
 /** One menu for everything that holds items: chests, furnaces, assemblers and whatever burns fuel. */
 public final class NodeMenu extends AbstractContainerMenu {
     public static final int PROGRESS = 0, FUEL = 1, STATUS = 2, RECIPE = 3, LIMIT = 4;
-    /** Two numbers for each fluid box: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
-    public static final int FLUIDS = 5;
+    /**
+     * Only for big machines: the size, how many small machines it is worth, what is wrong with it, and where that is,
+     * counted from the control block.
+     */
+    public static final int WIDTH = 5, HEIGHT = 6, DEPTH = 7, UNITS = 8, FAULT = 9, FAULT_CELL = 10, MISSING = 11, FAULT_X = 12, FAULT_Y = 13, FAULT_Z = 14;
+    /** The two halves of a number that is too large for one: units in a tank, or kilowatts from a turbine. */
+    private static final int LARGE = 15;
+    /** How many cards fit in, and what those inside do in thousandths. */
+    public static final int CARD_SLOTS = 17, SPEED = 18, POWER = 19, POLLUTION = 20, EXTRA = 21;
+    /** How many there are of each of {@link Content#CARDS}. */
+    public static final int CARDS = 22;
+    /** Two numbers for each gauge: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
+    public static final int FLUIDS = CARDS + 9;
+
+    /** Buttons that change the size of a big machine, pour a tank out and take cards out. Lower ones choose recipes. */
+    private static final int SIZE_BUTTON = 1 << 20, EMPTY_BUTTON = SIZE_BUTTON + 100, CARD_BUTTON = SIZE_BUTTON + 200;
+    /** Where the slot for cards is, to the right of the window. */
+    public static final int CARD_X = 182, CARD_Y = 20;
+    /** Height of the lines about the size of a big machine. */
+    public static final int STRIP = 44;
 
     /** Rows of recipes on the screen at once. */
     public static final int ROWS = 5;
@@ -51,13 +85,34 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
                 case TURRET -> new Layout(1, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
-                default -> new Layout(0, 0, 0);
+                default -> new Layout(0, 0, p.burner() ? 0 : -1);
+            };
+        }
+    }
+
+    /** How many gauges for fluids there are, for what goes in and for what comes out. */
+    public record Gauges(int in, int out) {
+        public int size() {
+            return in + out;
+        }
+
+        static Gauges of(Proto p) {
+            if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
+            return switch (p.shape()) {
+                case FURNACE -> new Gauges(0, 0);
+                case TOWER -> new Gauges(2, 3);
+                case TURBINE, TANK -> new Gauges(1, 0);
             };
         }
     }
 
     public final Proto proto;
     public final Layout layout;
+    public final Gauges gauges;
+    /** Where the machine is. */
+    public final BlockPos pos;
+    /** True while the client shows the slot for cards. */
+    public boolean cardsShown;
     public final ContainerData data;
     /** Recipes an assembler can be set to, in the same order on both sides. */
     public final List<RecipeHolder<MachineRecipe>> recipes;
@@ -69,7 +124,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     public static boolean hasMenu(Proto p) {
         return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
-                || p.burner() && p.kind() != Kind.INSERTER;
+                || p.shape() != null || p.slots() > 0 || p.burner() && p.kind() != Kind.INSERTER;
     }
 
     /** True when the machine holds items, even if it has no screen. */
@@ -79,21 +134,31 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     /** Client side. */
     public NodeMenu(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
-        this(id, inv, Content.MACHINES.get(buf.readUtf()).get().proto, null, null);
+        this(id, inv, Content.MACHINES.get(buf.readUtf()).get().proto, buf.readBlockPos(), null, null);
     }
 
     public NodeMenu(int id, Inventory inv, Factory factory, Node node) {
-        this(id, inv, node.proto, factory, node);
+        this(id, inv, node.proto, BlockPos.of(node.pos), factory, node);
     }
 
-    private NodeMenu(int id, Inventory inv, Proto proto, Factory factory, Node node) {
+    /** Opens the screen of a machine for a player. */
+    public static void open(Player player, Factory factory, Node node) {
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new NodeMenu(id, inv, factory, node), Content.MACHINES.get(node.proto.name()).get().getName()), buf -> {
+            buf.writeUtf(node.proto.name());
+            buf.writeBlockPos(BlockPos.of(node.pos));
+        });
+    }
+
+    private NodeMenu(int id, Inventory inv, Proto proto, BlockPos pos, Factory factory, Node node) {
         super(Content.MENU.get(), id);
         this.proto = proto;
         this.factory = factory;
         this.node = node;
+        this.pos = pos;
         layout = Layout.of(proto);
+        gauges = Gauges.of(proto);
         container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node);
-        data = node == null ? new SimpleContainerData(FLUIDS + 2 * proto.ports().size()) : new NodeData();
+        data = node == null ? new SimpleContainerData(FLUIDS + 2 * gauges.size()) : new NodeData();
         recipes = inv.player.level().getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable())
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
@@ -104,7 +169,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 8 + i % 9 * 18, 18 + i / 9 * 18));
         } else {
             // Below the slots of a crafter is a grid with nine recipes in a row.
-            top = proto.kind() == Kind.CRAFTER ? 60 + Math.min(ROWS, (recipes.size() + 8) / 9) * 18 : 84;
+            top = (proto.kind() == Kind.CRAFTER ? 60 + Math.min(ROWS, (recipes.size() + 8) / 9) * 18 : 84) + (proto.shape() == null ? 0 : STRIP);
             for (int i = 0; i < layout.in; i++) {
                 addSlot(new NodeSlot(i, proto.kind() == Kind.CRAFTER ? 8 + i * 18 : 44 + i * 18, proto.kind() == Kind.CRAFTER ? 20 : 22));
             }
@@ -116,6 +181,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
         for (int i = 0; i < 27; i++) addSlot(new Slot(inv, 9 + i, 8 + i % 9 * 18, top + i / 9 * 18));
         for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, 8 + i * 18, top + 58));
+        if (proto.slots() > 0) addSlot(new CardSlot());
         addDataSlots(data);
     }
 
@@ -130,14 +196,73 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case STATUS -> node.status.ordinal();
                 case RECIPE -> node instanceof Crafter c ? recipeIndex(c.recipe()) + 1 : 0;
                 case LIMIT -> node instanceof Chest c ? c.limit : 0;
-                default -> fluid(node.boxes()[(i - FLUIDS) / 2], (i - FLUIDS) % 2 == 0);
+                case LARGE -> (int) (large() >> 15);
+                case LARGE + 1 -> (int) (large() & 0x7FFF);
+                case CARD_SLOTS -> node instanceof Machine m ? m.cardSlots() : 0;
+                case SPEED -> node instanceof Machine m ? m.cardSpeed() : 0;
+                case POWER -> node instanceof Machine m ? m.cardPower() : 0;
+                case POLLUTION -> node instanceof Machine m ? m.cardPollution() : 0;
+                case EXTRA -> node instanceof Machine m ? m.cardExtra() : 0;
+                default -> i < CARDS ? body(i) : i < FLUIDS ? cards(i - CARDS) : fluid((i - FLUIDS) / 2, (i - FLUIDS) % 2 == 0);
             };
         }
 
-        private int fluid(Box b, boolean which) {
+        private long large() {
+            return node instanceof Vat v ? v.amount() / FluidNode.UNIT : node instanceof Turbine t ? t.output * 20 / 1000 : 0;
+        }
+
+        private int body(int i) {
+            if (!(node instanceof Big big) || big.body() == null) return 0;
+            Body b = big.body();
+            return switch (i) {
+                case WIDTH -> b.size().width();
+                case HEIGHT -> b.size().height();
+                case DEPTH -> b.size().depth();
+                case UNITS -> b.units();
+                case FAULT -> b.fault().ordinal();
+                case FAULT_CELL -> b.faultCell().ordinal();
+                case MISSING -> b.missing();
+                case FAULT_X -> Pos.x(b.faultAt()) - pos.getX();
+                case FAULT_Y -> Pos.y(b.faultAt()) - pos.getY();
+                default -> Pos.z(b.faultAt()) - pos.getZ();
+            };
+        }
+
+        private int cards(int kind) {
+            if (!(node instanceof Machine m) || kind >= Content.CARDS.size()) return 0;
+            int item = Content.id(factory.catalog, card(kind));
+            for (int i = 0; i < m.cards.kinds(); i++) if (m.cards.item(i) == item) return m.cards.count(i);
+            return 0;
+        }
+
+        private int fluid(int gauge, boolean which) {
             factory.segments();
-            if (b.only() == Box.CLOSED) return 0;
-            return which ? Content.FLUIDS.indexOf(factory.catalog.fluids.name(b.only())) + 1 : (int) (b.segment.amount * 1000 / b.segment.capacity);
+            if (node instanceof Vat v) return which ? number(v.fluid()) : v.amount() == 0 ? 0 : (int) Math.max(1, v.amount() * 1000 / Math.max(1, v.capacity()));
+            if (!(node instanceof Big b) || b.body() == null) {
+                Box box = node.boxes()[gauge];
+                if (box.only() == Box.CLOSED) return 0;
+                return which ? number(box.only()) : (int) (box.segment.amount * 1000 / box.segment.capacity);
+            }
+            boolean gives = gauge >= gauges.in;
+            int fluid = 0;
+            if (node instanceof Turbine) {
+                fluid = factory.catalog.fluids.id("steam");
+            } else if (node instanceof Crafter c && c.recipe() != null) {
+                Stack[] all = gives ? c.recipe().fluidOut() : c.recipe().fluidIn();
+                int i = gives ? gauge - gauges.in : gauge;
+                if (i < all.length) fluid = all[i].item();
+            }
+            if (which || fluid == 0) return number(fluid);
+            long amount = 0, room = 0;
+            for (Box way : Ways.of(b.body().ports(), gives, fluid)) {
+                amount += way.segment.amount;
+                room += way.segment.capacity;
+            }
+            return room == 0 ? 0 : (int) (amount * 1000 / room);
+        }
+
+        private int number(int fluid) {
+            return fluid == 0 ? 0 : Content.FLUIDS.indexOf(factory.catalog.fluids.name(fluid)) + 1;
         }
 
         @Override
@@ -145,8 +270,127 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         @Override
         public int getCount() {
-            return FLUIDS + 2 * proto.ports().size();
+            return FLUIDS + 2 * gauges.size();
         }
+    }
+
+    /** The units in a tank, or the kilowatts that a turbine makes. */
+    public int largeNumber() {
+        return (data.get(LARGE) << 15) + data.get(LARGE + 1);
+    }
+
+    public Shape.Size size() {
+        return new Shape.Size(data.get(WIDTH), data.get(HEIGHT), data.get(DEPTH));
+    }
+
+    public Body.Fault fault() {
+        return Body.Fault.values()[data.get(FAULT)];
+    }
+
+    /** Says what keeps a big machine from working. */
+    public Component faultText() {
+        BlockPos at = pos.offset(data.get(FAULT_X), data.get(FAULT_Y), data.get(FAULT_Z));
+        return Bodies.fault(proto.shape(), fault(), Shape.Cell.values()[data.get(FAULT_CELL)], at.asLong(), data.get(MISSING));
+    }
+
+    // ---- Upgrade cards ----
+
+    private static List<DeferredItem<CardItem>> cardItems() {
+        return List.copyOf(Content.CARDS.keySet());
+    }
+
+    public static Item card(int kind) {
+        return cardItems().get(kind).get();
+    }
+
+    /** How many cards are inside. */
+    public int cards() {
+        int n = 0;
+        for (int i = 0; i < Content.CARDS.size(); i++) n += data.get(CARDS + i);
+        return n;
+    }
+
+    /** The button that takes out one card of a kind, or all of them. */
+    public static int cardButton(int kind, boolean all) {
+        return CARD_BUTTON + kind * 2 + (all ? 1 : 0);
+    }
+
+    /** Whatever is put in here goes to the cards of the machine, so this slot is always empty. */
+    private final class CardSlot extends Slot {
+        CardSlot() {
+            super(new SimpleContainer(1), 0, CARD_X, CARD_Y);
+        }
+
+        private int room() {
+            return node instanceof Machine m ? m.cardSlots() - m.cards.total() : data.get(CARD_SLOTS) - cards();
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack s) {
+            return s.getItem() instanceof CardItem && s.isComponentsPatchEmpty() && room() > 0;
+        }
+
+        @Override
+        public int getMaxStackSize(ItemStack s) {
+            return Math.max(0, Math.min(room(), s.getMaxStackSize()));
+        }
+
+        @Override
+        public ItemStack getItem() {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public void setByPlayer(ItemStack now, ItemStack before) {
+            if (node instanceof Machine m && !now.isEmpty()) m.addCards(factory, Content.id(factory.catalog, now.getItem()), now.getCount());
+        }
+
+        @Override
+        public void set(ItemStack s) {}
+
+        /** The server always shows it. */
+        @Override
+        public boolean isActive() {
+            return node != null || cardsShown;
+        }
+    }
+
+    // ---- Buttons ----
+
+    /**
+     * The button that makes a big machine larger or smaller.
+     *
+     * @param axis 0 for the width, 1 for the height, 2 for the depth
+     * @param fast true for several steps at once
+     */
+    public static int sizeButton(int axis, boolean more, boolean fast) {
+        return SIZE_BUTTON + axis * 4 + (more ? 1 : 0) + (fast ? 2 : 0);
+    }
+
+    public static int emptyButton() {
+        return EMPTY_BUTTON;
+    }
+
+    private boolean special(Player player, int button) {
+        if (button >= CARD_BUTTON) {
+            int kind = (button - CARD_BUTTON) / 2;
+            if (!(node instanceof Machine m) || kind >= Content.CARDS.size()) return false;
+            int item = Content.id(factory.catalog, card(kind)), n = m.takeCards(item, (button - CARD_BUTTON) % 2 == 1 ? Integer.MAX_VALUE : 1);
+            Content.stacks(factory.catalog, item, n, player.getInventory()::placeItemBackInInventory);
+            return n > 0;
+        }
+        if (button == EMPTY_BUTTON) {
+            if (!(node instanceof Vat v)) return false;
+            v.empty();
+            return true;
+        }
+        int code = button - SIZE_BUTTON;
+        if (code >= 12 || !(node instanceof Big b) || b.body() == null) return false;
+        Shape.Size s = b.body().size();
+        // The width is odd.
+        int step = (code % 2 == 1 ? 1 : -1) * (code % 4 >= 2 ? 4 : code < 4 ? 2 : 1);
+        b.body().resize(factory, new Shape.Size(s.width() + (code < 4 ? step : 0), s.height() + (code / 4 == 1 ? step : 0), s.depth() + (code / 4 == 2 ? step : 0)));
+        return true;
     }
 
     private int recipeIndex(Recipe r) {
@@ -170,6 +414,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     /** Crafters: sets the recipe and may fill it. Chests: sets how many slots automation may fill. */
     @Override
     public boolean clickMenuButton(Player player, int button) {
+        if (button >= SIZE_BUTTON) return special(player, button);
         if (node instanceof Crafter c && button >= 0 && button < 3 * recipes.size()) {
             Catalog cat = factory.catalog;
             RecipeHolder<MachineRecipe> chosen = recipes.get(button % recipes.size());
@@ -217,8 +462,9 @@ public final class NodeMenu extends AbstractContainerMenu {
         if (stack.isEmpty()) return ItemStack.EMPTY;
         int before = stack.getCount(), own = layout.size();
         if (index < own) {
-            moveItemStackTo(stack, own, slots.size(), true);
+            moveItemStackTo(stack, own, own + 36, true);
         } else {
+            if (proto.slots() > 0 && stack.getItem() instanceof CardItem) stack = slots.get(own + 36).safeInsert(stack);
             for (int pass = 0; pass < 2; pass++) {
                 for (int i = 0; i < own && !stack.isEmpty(); i++) {
                     Slot to = slots.get(i);

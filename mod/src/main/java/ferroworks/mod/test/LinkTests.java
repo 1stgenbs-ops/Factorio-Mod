@@ -243,7 +243,7 @@ public final class LinkTests {
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
         p.getInventory().setItem(0, new ItemStack(ours("assembler"), 18));
         p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
-        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(pos, h.getLevel().getBlockState(pos)));
+        BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(h.getLevel(), pos));
         h.assertTrue(p.getInventory().countItem(ours("alloy_frame")) == 2, "the blueprint leaves the two blocks where they are");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
         hall.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});

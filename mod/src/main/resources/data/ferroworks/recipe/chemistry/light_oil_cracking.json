@@ -17,5 +17,6 @@
       "fluid": "petroleum_gas",
       "amount": 20
     }
-  ]
+  ],
+  "part": true
 }

@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:bulk_inserter",
+  "requires": [
+    "ferroworks:fast_inserters",
+    "ferroworks:logistics_2",
+    "ferroworks:advanced_circuits"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:bulk_inserter"
+  ]
+}

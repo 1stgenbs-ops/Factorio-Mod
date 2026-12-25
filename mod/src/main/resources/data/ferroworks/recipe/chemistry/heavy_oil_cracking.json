@@ -17,5 +17,6 @@
       "fluid": "light_oil",
       "amount": 30
     }
-  ]
+  ],
+  "part": true
 }

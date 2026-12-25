@@ -51,6 +51,12 @@ public final class Body {
         faultAt = control.pos;
     }
 
+    /** Only for asking where things are. It is never complete, and nothing in it changes. */
+    public Body(Node control, Shape.Size size) {
+        this(control);
+        this.size = size;
+    }
+
     // ---- Where things are ----
 
     public Shape.Size size() {

@@ -44,9 +44,9 @@ final class BlueprintPreview {
         Vec3 cam = e.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         if (b.equals(Blueprint.EMPTY) && Blueprint.needsPlan(mc.level, hit.getBlockPos())) {
-            BlockState control = mc.level.getBlockState(hit.getBlockPos());
             Blueprint plan = Blueprint.plan(mc.level, hit.getBlockPos());
-            copy(mc.level, buffers, cam, plan, plan.origin(Blueprint.planTarget(hit.getBlockPos(), control)));
+            copy(mc.level, buffers, cam, plan, plan.origin(Blueprint.planTarget(mc.level, hit.getBlockPos())));
+            for (BlockPos at : Blueprint.obstacles(mc.level, hit.getBlockPos())) outline(buffers, cam, at, at.offset(1, 1, 1), false);
         } else if (b.blocks().isEmpty()) {
             BlockPos a = b.corner().orElse(hit.getBlockPos()), c = hit.getBlockPos();
             outline(buffers, cam, BlockPos.min(a, c), BlockPos.max(a, c).offset(1, 1, 1), Blueprint.fits(a, c));

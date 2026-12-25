@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 4,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 2
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:turbine_shaft",
+      "count": 1
+    }
+  ]
+}

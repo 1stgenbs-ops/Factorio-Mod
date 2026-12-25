@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 3
+    },
+    {
+      "tag": "c:rods/iron",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:steel_casing",
+      "count": 2
+    }
+  ]
+}

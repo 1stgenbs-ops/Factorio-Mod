@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:steel_casing",
+  "requires": [
+    "ferroworks:assembly_halls"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:steel_casing",
+    "ferroworks:machine_glass"
+  ]
+}

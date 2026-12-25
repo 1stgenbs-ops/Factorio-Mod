@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 2,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 2
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 3
+    },
+    {
+      "tag": "c:plates/bronze",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:turbine_blade",
+      "count": 1
+    }
+  ]
+}

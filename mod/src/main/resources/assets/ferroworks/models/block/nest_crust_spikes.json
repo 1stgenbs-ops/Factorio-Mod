@@ -1,0 +1,386 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "crust": "ferroworks:block/nest_crust_2",
+    "particle": "ferroworks:block/nest_crust_2"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crust",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#crust",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#crust",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#crust",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#crust",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#crust",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        15,
+        4
+      ],
+      "to": [
+        6,
+        22,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crust",
+          "uv": [
+            10,
+            0,
+            13,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#crust",
+          "uv": [
+            3,
+            0,
+            6,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#crust",
+          "uv": [
+            9,
+            0,
+            12,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#crust",
+          "uv": [
+            4,
+            0,
+            7,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#crust",
+          "uv": [
+            3,
+            4,
+            6,
+            7
+          ]
+        },
+        "down": {
+          "texture": "#crust",
+          "uv": [
+            3,
+            9,
+            6,
+            12
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          4.5,
+          16,
+          5.5
+        ],
+        "axis": "z",
+        "angle": 22.5
+      }
+    },
+    {
+      "from": [
+        3.8,
+        21,
+        4.8
+      ],
+      "to": [
+        5.2,
+        27,
+        6.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crust",
+          "uv": [
+            10.8,
+            5,
+            12.2,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#crust",
+          "uv": [
+            3.8,
+            5,
+            5.2,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#crust",
+          "uv": [
+            9.8,
+            5,
+            11.2,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#crust",
+          "uv": [
+            4.8,
+            5,
+            6.2,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#crust",
+          "uv": [
+            3.8,
+            4.8,
+            5.2,
+            6.2
+          ]
+        },
+        "down": {
+          "texture": "#crust",
+          "uv": [
+            3.8,
+            9.8,
+            5.2,
+            11.2
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          4.5,
+          16,
+          5.5
+        ],
+        "axis": "z",
+        "angle": 22.5
+      }
+    },
+    {
+      "from": [
+        9,
+        15,
+        9
+      ],
+      "to": [
+        12,
+        20,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crust",
+          "uv": [
+            4,
+            0,
+            7,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#crust",
+          "uv": [
+            9,
+            0,
+            12,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#crust",
+          "uv": [
+            4,
+            0,
+            7,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#crust",
+          "uv": [
+            9,
+            0,
+            12,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#crust",
+          "uv": [
+            9,
+            9,
+            12,
+            12
+          ]
+        },
+        "down": {
+          "texture": "#crust",
+          "uv": [
+            9,
+            4,
+            12,
+            7
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.5,
+          16,
+          10.5
+        ],
+        "axis": "x",
+        "angle": 22.5
+      }
+    },
+    {
+      "from": [
+        9.8,
+        19,
+        9.8
+      ],
+      "to": [
+        11.2,
+        24,
+        11.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crust",
+          "uv": [
+            4.800000000000001,
+            8,
+            6.199999999999999,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#crust",
+          "uv": [
+            9.8,
+            8,
+            11.2,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#crust",
+          "uv": [
+            4.800000000000001,
+            8,
+            6.199999999999999,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#crust",
+          "uv": [
+            9.8,
+            8,
+            11.2,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#crust",
+          "uv": [
+            9.8,
+            9.8,
+            11.2,
+            11.2
+          ]
+        },
+        "down": {
+          "texture": "#crust",
+          "uv": [
+            9.8,
+            4.800000000000001,
+            11.2,
+            6.199999999999999
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.5,
+          16,
+          10.5
+        ],
+        "axis": "x",
+        "angle": 22.5
+      }
+    }
+  ]
+}

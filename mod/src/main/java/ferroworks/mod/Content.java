@@ -37,6 +37,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.ColorRGBA;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -91,6 +92,7 @@ public final class Content {
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ferroworks.ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Ferroworks.ID);
 
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, Ferroworks.ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Ferroworks.ID);
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Ferroworks.ID);
@@ -279,10 +281,10 @@ public final class Content {
         machine(Proto.wall("wall").health(350));
         TAB.add(ITEMS.registerSimpleBlockItem(NEST));
         TAB.add(ITEMS.registerSimpleBlockItem(NEST_CRUST));
-        skitter(Species.SMALL, 0.7F, 0.5F, 0xB98A4E);
-        skitter(Species.MEDIUM, 0.9F, 0.7F, 0xA8453A);
-        skitter(Species.BIG, 0.98F, 1, 0x4A6FA5);
-        skitter(Species.GIANT, 1.4F, 1.5F, 0x4F8A4B);
+        skitter(Species.SMALL, 0.7F, 0.5F, 0x4E4234);
+        skitter(Species.MEDIUM, 0.9F, 0.7F, 0x4A2622);
+        skitter(Species.BIG, 0.98F, 1, 0x2C3A4E);
+        skitter(Species.GIANT, 1.4F, 1.5F, 0x2A3A26);
         deposit("iron_deposit", () -> Items.RAW_IRON, MapColor.COLOR_LIGHT_BLUE);
         deposit("copper_deposit", () -> Items.RAW_COPPER, MapColor.COLOR_ORANGE);
         deposit("coal_deposit", () -> Items.COAL, MapColor.COLOR_BLACK);
@@ -317,14 +319,14 @@ public final class Content {
         AMMO.put(uranium, 24);
         TAB.add(uranium);
         TAB.addAll(Arsenal.TAB);
-        skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0xB98A4E);
-        skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0xA8453A);
-        skitter(Species.BIG_SPITTER, 0.98F, 1.5F, 0x4A6FA5);
-        skitter(Species.GIANT_SPITTER, 1.4F, 2.2F, 0x4F8A4B);
-        worm(Worm.SMALL, 0.9F, 1.7F, 0xB98A4E);
-        worm(Worm.MEDIUM, 1.1F, 2.2F, 0xA8453A);
-        worm(Worm.BIG, 1.4F, 2.9F, 0x4A6FA5);
-        worm(Worm.GIANT, 1.8F, 3.8F, 0x4F8A4B);
+        skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0x4E4234);
+        skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0x4A2622);
+        skitter(Species.BIG_SPITTER, 0.98F, 1.5F, 0x2C3A4E);
+        skitter(Species.GIANT_SPITTER, 1.4F, 2.2F, 0x2A3A26);
+        worm(Worm.SMALL, 0.9F, 1.7F, 0x4E4234);
+        worm(Worm.MEDIUM, 1.1F, 2.2F, 0x4A2622);
+        worm(Worm.BIG, 1.4F, 2.9F, 0x2C3A4E);
+        worm(Worm.GIANT, 1.8F, 3.8F, 0x2A3A26);
     }
 
     private static void worm(Worm w, float width, float height, int color) {
@@ -332,7 +334,7 @@ public final class Content {
         Supplier<EntityType<WormMob>> type = ENTITIES.register(name, () -> EntityType.Builder.<WormMob>of((t, l) -> new WormMob(t, l, w), MobCategory.MISC)
                 .sized(width, height).eyeHeight(height * 0.85F).clientTrackingRange(8).build(name));
         WORMS.put(w, type);
-        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0xE0B0A0, new Item.Properties())));
+        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0x6E2A26, new Item.Properties())));
     }
 
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
@@ -345,7 +347,28 @@ public final class Content {
     /** The large white clouds over a cooling tower. */
     public static final Supplier<SimpleParticleType> PLUME = PARTICLES.register("plume", () -> new SimpleParticleType(true));
 
+    /** Quiet sounds of single-block machines, by the name of what makes them. */
+    public static final Map<String, Supplier<SoundEvent>> MACHINE_SOUNDS = new LinkedHashMap<>();
+    /** Sounds of enemies. The name is the kind, a dot and what it does. */
+    public static final Map<String, Supplier<SoundEvent>> ENEMY_SOUNDS = new LinkedHashMap<>();
+
+    /** @param kind skitter, spitter or worm
+     *  @param what ambient, hurt, death, attack or step */
+    public static SoundEvent voice(String kind, String what) {
+        return ENEMY_SOUNDS.get(kind + "." + what).get();
+    }
+
     static {
+        for (String name : List.of("furnace", "electric_furnace", "boiler", "drill", "steam_engine", "oil_refinery", "chemical_plant", "centrifuge",
+                "assembler", "lab", "pumpjack", "fluid_pump")) {
+            MACHINE_SOUNDS.put(name, SOUNDS.register("machine." + name, () -> SoundEvent.createVariableRangeEvent(Ferroworks.id("machine." + name))));
+        }
+        for (String kind : List.of("skitter", "spitter", "worm")) {
+            for (String what : List.of("ambient", "hurt", "death", "attack", "step")) {
+                String name = kind + "." + what;
+                ENEMY_SOUNDS.put(name, SOUNDS.register("enemy." + name, () -> SoundEvent.createVariableRangeEvent(Ferroworks.id("enemy." + name))));
+            }
+        }
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.ferroworks"))
                 .icon(() -> MACHINES.get("assembler").toStack())
@@ -363,10 +386,15 @@ public final class Content {
                 .pushReaction(PushReaction.BLOCK);
     }
 
-    /** Fuel shines through the glass of a reactor, and hot pipes glow a little. */
+    /** Fuel shines through the glass of a reactor, fire lights up its surroundings, and lamps and hot pipes glow a little. */
     private static int light(Proto p, BlockState s) {
-        boolean glows = p.kind() == Kind.INNER || p.kind() == Kind.HEAT_PIPE;
-        return !glows || !s.hasProperty(MachineBlock.ACTIVE) || !s.getValue(MachineBlock.ACTIVE) ? 0 : p.kind() == Kind.INNER ? 15 : 6;
+        if (!s.hasProperty(MachineBlock.ACTIVE) || !s.getValue(MachineBlock.ACTIVE)) return 0;
+        if (p.burner() || p.kind() == Kind.FURNACE) return 13;
+        return switch (p.kind()) {
+            case INNER -> 15;
+            case HEAT_PIPE, LAB, CRAFTER -> 6;
+            default -> 0;
+        };
     }
 
     private static void machine(Proto p) {
@@ -384,7 +412,7 @@ public final class Content {
         Supplier<EntityType<Skitter>> type = ENTITIES.register(name, () -> EntityType.Builder.<Skitter>of((t, l) -> new Skitter(t, l, s), MobCategory.MISC)
                 .sized(width, height).clientTrackingRange(8).build(name));
         SKITTERS.put(s, type);
-        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, s.spits() ? 0xB8DC2E : 0x2A1D1A, new Item.Properties())));
+        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, s.spits() ? 0x8C9A34 : 0xB4A078, new Item.Properties())));
     }
 
     /** The name of an enemy in the registry and of its picture. */
@@ -408,7 +436,7 @@ public final class Content {
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, PARTICLES, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, PARTICLES, SOUNDS, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
         bus.addListener((EntityAttributeCreationEvent e) -> WORMS.forEach((w, t) -> e.put(t.get(), WormMob.attributes(w).build())));
     }

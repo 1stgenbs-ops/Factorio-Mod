@@ -7,11 +7,7 @@ import ferroworks.mod.swarm.WormMob;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -41,9 +37,27 @@ final class WormRenderer extends MobRenderer<WormMob, WormRenderer.Model> {
         return texture;
     }
 
+    @Override
+    protected float getAttackAnim(WormMob e, float partial) {
+        return e.strike(partial);
+    }
+
+    /** As with the ones that walk: it dies in its own colours. */
+    @Override
+    public void render(WormMob e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        int death = e.deathTime, hurt = e.hurtTime;
+        model.dead = death == 0 ? 0 : death + partial;
+        e.deathTime = 0;
+        if (death > 0) e.hurtTime = 0;
+        super.render(e, yaw, partial, pose, buffers, light);
+        e.deathTime = death;
+        e.hurtTime = hurt;
+    }
+
     /** It stands in a heap of earth and is bent like an S. */
     static final class Model extends HierarchicalModel<WormMob> {
         private static final int JAWS = 4;
+        private float dead;
         private final ModelPart root, low, middle, high, head;
         private final ModelPart[] jaws = new ModelPart[JAWS];
 
@@ -56,21 +70,6 @@ final class WormRenderer extends MobRenderer<WormMob, WormRenderer.Model> {
             for (int i = 0; i < JAWS; i++) jaws[i] = head.getChild("jaw" + i);
         }
 
-        static LayerDefinition create() {
-            MeshDefinition mesh = new MeshDefinition();
-            PartDefinition root = mesh.getRoot();
-            root.addOrReplaceChild("mound", CubeListBuilder.create().texOffs(0, 0).addBox(-7, -2, -7, 14, 2, 14), PartPose.offset(0, 24, 0));
-            PartDefinition low = root.addOrReplaceChild("low", CubeListBuilder.create().texOffs(0, 16).addBox(-5, -10, -5, 10, 11, 10), PartPose.offset(0, 24, 0));
-            PartDefinition middle = low.addOrReplaceChild("middle", CubeListBuilder.create().texOffs(56, 0).addBox(-4.5F, -9, -4.5F, 9, 10, 9), PartPose.offset(0, -9, 0));
-            PartDefinition high = middle.addOrReplaceChild("high", CubeListBuilder.create().texOffs(92, 0).addBox(-4, -8, -4, 8, 9, 8), PartPose.offset(0, -8, 0));
-            PartDefinition head = high.addOrReplaceChild("head", CubeListBuilder.create().texOffs(40, 20).addBox(-5, -4, -9, 10, 7, 10), PartPose.offset(0, -8, 0));
-            for (int i = 0; i < JAWS; i++) {
-                head.addOrReplaceChild("jaw" + i, CubeListBuilder.create().texOffs(80, 20).addBox(-1, -1, -5, 2, 2, 5),
-                        PartPose.offset(i % 2 == 0 ? 3.5F : -3.5F, i < 2 ? -2.5F : 1.5F, -8.5F));
-            }
-            return LayerDefinition.create(mesh, 128, 64);
-        }
-
         @Override
         public ModelPart root() {
             return root;
@@ -78,20 +77,59 @@ final class WormRenderer extends MobRenderer<WormMob, WormRenderer.Model> {
 
         @Override
         public void setupAnim(WormMob e, float walked, float speed, float age, float yaw, float pitch) {
-            float spit = Mth.sin(attackTime * Mth.TWO_PI), sway = Mth.sin(age * 0.06F + e.getId());
-            low.xRot = -0.25F + sway * 0.04F - spit * 0.1F;
-            low.zRot = Mth.cos(age * 0.045F + e.getId()) * 0.06F;
-            middle.xRot = 0.1F + sway * 0.05F - spit * 0.15F;
-            middle.zRot = -low.zRot * 0.5F;
-            high.xRot = 0.45F - spit * 0.25F;
-            high.yRot = yaw * Mth.DEG_TO_RAD * 0.4F;
-            head.yRot = yaw * Mth.DEG_TO_RAD * 0.5F;
-            // The bends of the body are taken back, so that the head looks where it spits.
-            head.xRot = -(low.xRot + middle.xRot + high.xRot) + pitch * Mth.DEG_TO_RAD * 0.8F;
-            float open = 0.3F + sway * 0.08F + Mth.sin(attackTime * Mth.PI) * 0.6F;
+            root.getAllParts().forEach(ModelPart::resetPose);
+            float own = e.getId() * 1.7F, open;
+            // A slow wave runs up the body.
+            float wave = age * 0.055F + own;
+            low.zRot += 0.07F * Mth.sin(wave);
+            middle.zRot += 0.1F * Mth.sin(wave - 1);
+            high.zRot += 0.1F * Mth.sin(wave - 2);
+            low.xRot += 0.04F * Mth.cos(wave * 0.8F);
+            middle.xRot += 0.06F * Mth.cos(wave * 0.8F - 1);
+            high.xRot += 0.06F * Mth.cos(wave * 0.8F - 2);
+            float breath = 1 + 0.02F * Mth.sin(age * 0.1F + own);
+            middle.xScale = middle.zScale = breath;
+            if (dead > 0) {
+                // It goes limp, falls to the front and sinks back into its hole.
+                float fall = Math.min(1, dead / 14), sink = Mth.clamp((dead - 16) / 34, 0, 1);
+                fall *= fall;
+                low.xRot += fall * 0.75F;
+                middle.xRot += fall * 0.55F;
+                high.xRot += fall * 0.35F;
+                middle.zRot += fall * 0.25F * (e.getId() % 2 == 0 ? 1 : -1);
+                low.y += sink * sink * 34;
+                open = fall * 0.4F + (dead < 30 ? 0.12F * Mth.sin(dead * 1.9F) * (1 - dead / 30) : 0);
+            } else {
+                // It comes out of the ground.
+                float below = Math.max(0, 1 - age / 25);
+                low.y += below * below * 34;
+                low.yRot += below * 1.5F;
+                float aim = Mth.clamp(yaw, -70, 70) * Mth.DEG_TO_RAD;
+                low.yRot += aim * 0.15F;
+                high.yRot += aim * 0.35F;
+                head.yRot += aim * 0.45F;
+                // The jaws open and close like a fist, not all at once.
+                open = 0.08F * Mth.sin(age * 0.08F + own) + 0.1F * Math.max(0, Mth.sin(age * 0.031F + own));
+                if (attackTime > 0) {
+                    float back = attackTime < 0.4F ? Mth.sin(attackTime / 0.4F * Mth.HALF_PI) : Math.max(0, 1 - (attackTime - 0.4F) / 0.15F);
+                    float thrust = attackTime < 0.4F ? 0 : Mth.sin((attackTime - 0.4F) / 0.6F * Mth.PI);
+                    low.xRot -= back * 0.12F - thrust * 0.1F;
+                    middle.xRot -= back * 0.25F - thrust * 0.2F;
+                    high.xRot -= back * 0.25F - thrust * 0.25F;
+                    open += thrust * 0.6F - back * 0.2F;
+                }
+                if (e.hurtTime > 0) {
+                    float flinch = (float) e.hurtTime / Math.max(1, e.hurtDuration);
+                    high.xRot -= flinch * 0.2F;
+                    head.zRot += flinch * 0.25F * (e.getId() % 2 == 0 ? 1 : -1);
+                }
+                // The head looks where it spits, however the body is bent.
+                head.xRot = -(low.xRot + middle.xRot + high.xRot) + pitch * Mth.DEG_TO_RAD * 0.8F;
+            }
             for (int i = 0; i < JAWS; i++) {
-                jaws[i].yRot = (i % 2 == 0 ? -1 : 1) * open;
-                jaws[i].xRot = (i < 2 ? -1 : 1) * open;
+                float each = open + 0.04F * Mth.sin(age * 0.19F + own + i * 1.9F);
+                jaws[i].xRot += (i < 2 ? 1 : -1) * each;
+                jaws[i].yRot -= (i % 2 == 0 ? 1 : -1) * each;
             }
         }
     }

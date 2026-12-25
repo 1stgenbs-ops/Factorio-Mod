@@ -31,7 +31,7 @@ import org.joml.Vector3f;
 /** A blob of acid from a spitter or a worm. It flies in an arc, so whoever keeps moving is not hit. */
 public final class Acid extends Projectile {
     public static final ResourceKey<DamageType> DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, Ferroworks.id("acid"));
-    private static final DustParticleOptions DROPS = new DustParticleOptions(new Vector3f(0.72F, 0.86F, 0.18F), 1.1F);
+    private static final DustParticleOptions DROPS = new DustParticleOptions(new Vector3f(0.55F, 0.62F, 0.16F), 1.1F);
     private static final double FALL = 0.05, SPLASH = 1.3;
     private static final int SLOWED = 40;
 
@@ -53,7 +53,7 @@ public final class Acid extends Projectile {
         a.setPos(from);
         a.setDeltaMovement(dx / ticks, (at.y - from.y) / ticks + FALL * (ticks - 1) / 2, dz / ticks);
         by.level().addFreshEntity(a);
-        by.level().playSound(null, by, SoundEvents.LLAMA_SPIT, SoundSource.HOSTILE, 1, 0.7F + by.getRandom().nextFloat() * 0.2F);
+        by.level().playSound(null, by, Content.voice(by instanceof WormMob ? "worm" : "spitter", "attack"), SoundSource.HOSTILE, 1, by.getVoicePitch());
     }
 
     @Override

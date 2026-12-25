@@ -46,7 +46,6 @@ public final class FerroworksClient {
 
         bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(Content.PLUME.get(), PlumeParticle::provider));
 
-        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> e.registerLayerDefinition(SkitterRenderer.LAYER, SkitterRenderer.Model::create));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> Content.SKITTERS.forEach((s, t) -> e.registerEntityRenderer(t.get(), c -> new SkitterRenderer(c, s))));
 
         bus.addListener((RegisterClientExtensionsEvent e) -> Content.PIPE_FLUIDS.forEach((name, fluid) -> e.registerFluidType(new IClientFluidTypeExtensions() {

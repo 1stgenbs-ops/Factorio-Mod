@@ -41,44 +41,8 @@ SIZES = ("small", "medium", "big", "giant")
 ENEMIES = [f"{size}_{kind}" for kind in ("skitter", "spitter", "worm") for size in SIZES]
 
 
-def spitters_and_worms(a):
-    save, shade, skin = a.save, a.shade, a.skin
-    acid, bone, flesh = (190, 222, 52), (226, 214, 184), (150, 60, 66)
-    for i, (kind, (shell, spot)) in enumerate(a.SKITTERS.items()):
-        img, part = skin((64, 32), 160 + i, spot)
-        d = ImageDraw.Draw(img)
-        part(0, 0, 7, 4, 8, shell, 4)
-        part(0, 12, 8, 7, 8, shade(shell, 1.1), 3)
-        # The acid shines through the sac.
-        for x, y in ((9, 13), (13, 16), (10, 17), (2, 22), (5, 24), (18, 23), (21, 21), (26, 22), (29, 24), (11, 23)):
-            d.rectangle((x, y, x + 1, y + 1), acid, None)
-            d.point((x, y), (232, 250, 130))
-        part(32, 0, 3, 8, 3, shade(shell, 0.85), 0, 3)
-        part(32, 12, 5, 3, 6, shade(shell, 0.8), 0)
-        part(44, 0, 2, 2, 3, shade(acid, 0.7), 0)
-        d.rectangle((47, 3, 48, 4), (54, 66, 16))
-        part(32, 24, 8, 1, 1, shade(spot, 0.9), 0)
-        for x in (38, 42):
-            d.point((x, 18), (255, 206, 70))
-            d.point((x, 19), (255, 206, 70))
-        save(img, f"entity/{kind}_spitter")
-
-        img, part = skin((128, 64), 170 + i, spot)
-        d = ImageDraw.Draw(img)
-        part(0, 0, 14, 2, 14, (96, 72, 54), 9)
-        skin_color = tuple((c * 2 + b) // 3 for c, b in zip(shell, (206, 160, 140)))
-        part(0, 16, 10, 11, 10, shade(skin_color, 0.85), 0, 4)
-        part(56, 0, 9, 10, 9, shade(skin_color, 0.95), 0, 4)
-        part(92, 0, 8, 9, 8, skin_color, 0, 4)
-        part(40, 20, 10, 7, 10, shell, 8)
-        # The open mouth with acid in it, and eyes on both sides.
-        d.rectangle((51, 31, 58, 35), flesh, (70, 24, 30))
-        d.rectangle((53, 32, 56, 34), acid)
-        for x in (46, 48, 61, 63):
-            d.rectangle((x, 31, x, 32), (255, 206, 70))
-        part(80, 20, 2, 2, 5, bone, 0)
-        save(img, f"entity/{kind}_worm")
-    save(a.noise(16, acid, 0.16, 180), "entity/acid")
+def spawn_eggs(a):
+    a.save(a.noise(16, (190, 222, 52), 0.16, 180), "entity/acid")
     for enemy in ENEMIES:
         a.write(a.ASSETS / f"models/item/{enemy}_spawn_egg.json", {"parent": "minecraft:item/template_spawn_egg"})
 
@@ -241,5 +205,5 @@ def damage(a):
 
 
 def write_all(a):
-    for step in (spitters_and_worms, arsenal, recipes, damage):
+    for step in (spawn_eggs, arsenal, recipes, damage):
         step(a)

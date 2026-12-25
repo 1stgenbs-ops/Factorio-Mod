@@ -1,7 +1,63 @@
 {
   "variants": {
-    "": {
-      "model": "ferroworks:block/nest_crust"
-    }
+    "": [
+      {
+        "model": "ferroworks:block/nest_crust",
+        "weight": 4
+      },
+      {
+        "model": "ferroworks:block/nest_crust",
+        "y": 90,
+        "weight": 4
+      },
+      {
+        "model": "ferroworks:block/nest_crust",
+        "y": 180,
+        "weight": 4
+      },
+      {
+        "model": "ferroworks:block/nest_crust",
+        "y": 270,
+        "weight": 4
+      },
+      {
+        "model": "ferroworks:block/nest_crust_2",
+        "weight": 3
+      },
+      {
+        "model": "ferroworks:block/nest_crust_2",
+        "y": 90,
+        "weight": 3
+      },
+      {
+        "model": "ferroworks:block/nest_crust_2",
+        "y": 180,
+        "weight": 3
+      },
+      {
+        "model": "ferroworks:block/nest_crust_2",
+        "y": 270,
+        "weight": 3
+      },
+      {
+        "model": "ferroworks:block/nest_crust_spikes",
+        "weight": 2
+      },
+      {
+        "model": "ferroworks:block/nest_crust_spikes",
+        "y": 90,
+        "weight": 2
+      },
+      {
+        "model": "ferroworks:block/nest_crust_spikes",
+        "y": 180,
+        "weight": 2
+      },
+      {
+        "model": "ferroworks:block/nest_crust_spikes",
+        "y": 270,
+        "weight": 2
+      }
+    ]
   }
 }

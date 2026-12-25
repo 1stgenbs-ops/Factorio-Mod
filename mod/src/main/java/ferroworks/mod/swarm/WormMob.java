@@ -2,13 +2,15 @@ package ferroworks.mod.swarm;
 
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Worm;
+import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -25,8 +27,11 @@ import net.minecraft.world.phys.Vec3;
 public final class WormMob extends Monster {
     private static final int PAUSE = 40;
     private static final double SPEED = 1;
+    /** Ticks that an attack takes to look at. */
+    private static final float STRIKE = 14;
 
     public final Worm kind;
+    private int struck = -100;
 
     public WormMob(EntityType<? extends WormMob> type, Level level, Worm kind) {
         super(type, level);
@@ -94,25 +99,67 @@ public final class WormMob extends Monster {
         return false;
     }
 
+    // ---- Dying ----
+
+    /** It lies there for a while, and is gone without the usual white puff. */
+    @Override
+    protected void tickDeath() {
+        if (++deathTime < Remains.TICKS || level().isClientSide || isRemoved()) return;
+        level().broadcastEntityEvent(this, EntityEvent.POOF);
+        remove(RemovalReason.KILLED);
+    }
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event == EntityEvent.POOF) Remains.scatter(this, 12);
+        else super.handleEntityEvent(event);
+        if (event == EntityEvent.DEATH) Remains.scatter(this, 6);
+    }
+
+    /** Nobody aims at a dead one that lies in front of a living one. */
+    @Override
+    public boolean isPickable() {
+        return isAlive() && super.isPickable();
+    }
+
+    // ---- Attacks as seen by players ----
+
+    @Override
+    public void swing(InteractionHand hand, boolean all) {
+        super.swing(hand, all);
+        struck = tickCount;
+    }
+
+    /** How far its last attack has got, from 0 to 1, and 0 again when it is over. */
+    public float strike(float partial) {
+        float t = (tickCount - struck + partial) / STRIKE;
+        return t >= 0 && t < 1 ? t : 0;
+    }
+
     // ---- Sounds ----
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.SILVERFISH_AMBIENT;
+        return Content.voice("worm", "ambient");
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.SILVERFISH_HURT;
+        return Content.voice("worm", "hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.SILVERFISH_DEATH;
+        return Content.voice("worm", "death");
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 300;
     }
 
     @Override
     public float getVoicePitch() {
-        return 0.55F - kind.ordinal() * 0.05F + random.nextFloat() * 0.1F;
+        return 1.1F - kind.ordinal() * 0.1F + random.nextFloat() * 0.1F;
     }
 }

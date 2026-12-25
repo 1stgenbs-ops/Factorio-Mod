@@ -9,6 +9,7 @@ import ferroworks.mod.FactoryLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -178,6 +179,11 @@ public class MachineBlock extends Block {
     protected boolean skipRendering(BlockState s, BlockState next, Direction side) {
         if (!(next.getBlock() instanceof MachineBlock m)) return super.skipRendering(s, next, side);
         return proto.kind() == Kind.CASING && m.proto.kind() == Kind.CASING || proto.kind() == Kind.GLASS && m.proto.kind() == Kind.GLASS;
+    }
+
+    @Override
+    public void animateTick(BlockState s, Level level, BlockPos pos, RandomSource random) {
+        if (s.hasProperty(ACTIVE) && s.getValue(ACTIVE)) MachineLife.tick(proto, s, level, pos, random);
     }
 
     @Override

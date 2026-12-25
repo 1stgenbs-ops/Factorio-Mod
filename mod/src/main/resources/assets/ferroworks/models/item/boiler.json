@@ -1,3 +1,22 @@
 {
-  "parent": "ferroworks:block/boiler"
+  "parent": "ferroworks:block/boiler",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        -1.4,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  }
 }

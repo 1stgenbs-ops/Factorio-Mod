@@ -3,13 +3,14 @@ package ferroworks.mod.swarm;
 import ferroworks.core.swarm.FlowField;
 import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
+import ferroworks.mod.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -34,13 +36,15 @@ import java.util.EnumSet;
 public final class Skitter extends Monster {
     /** Ticks without getting anywhere after which one leaves its group. */
     private static final int LOST = 600;
+    /** Ticks that an attack takes to look at. */
+    private static final float STRIKE = 11;
 
     public final Species species;
     /** Where it belongs, or 0. At most one of them is set. */
     private long nest, group;
     /** Set together with one of them. */
     private SwarmLevel swarm;
-    private int bite;
+    private int bite, struck = -100;
     /** Only for one that spits. */
     private Spit spit;
 
@@ -151,9 +155,14 @@ public final class Skitter extends Monster {
             return;
         }
         if (bite > 0) return;
+        snap();
+        swarm.bite(p, species.damage);
+    }
+
+    private void snap() {
         bite = species.attackTicks;
         swing(InteractionHand.MAIN_HAND);
-        swarm.bite(p, species.damage);
+        playSound(voice("attack"), getSoundVolume(), getVoicePitch());
     }
 
     private final class Bite extends MeleeAttackGoal {
@@ -180,8 +189,7 @@ public final class Skitter extends Monster {
         @Override
         protected void checkAndPerformAttack(LivingEntity target) {
             if (bite > 0 || !isWithinMeleeAttackRange(target) || !getSensing().hasLineOfSight(target)) return;
-            bite = species.attackTicks;
-            swing(InteractionHand.MAIN_HAND);
+            snap();
             doHurtTarget(target);
         }
     }
@@ -257,25 +265,82 @@ public final class Skitter extends Monster {
         }
     }
 
+    // ---- Dying ----
+
+    /** It lies there for a while, and is gone without the usual white puff. */
+    @Override
+    protected void tickDeath() {
+        if (++deathTime < Remains.TICKS || level().isClientSide || isRemoved()) return;
+        level().broadcastEntityEvent(this, EntityEvent.POOF);
+        remove(RemovalReason.KILLED);
+    }
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event == EntityEvent.POOF) Remains.scatter(this, 12);
+        else super.handleEntityEvent(event);
+        if (event == EntityEvent.DEATH) Remains.scatter(this, 6);
+    }
+
+    /** Nobody aims at a dead one that lies in front of a living one. */
+    @Override
+    public boolean isPickable() {
+        return isAlive() && super.isPickable();
+    }
+
+    // ---- Attacks as seen by players ----
+
+    @Override
+    public void swing(InteractionHand hand, boolean all) {
+        super.swing(hand, all);
+        struck = tickCount;
+    }
+
+    /** How far its last attack has got, from 0 to 1, and 0 again when it is over. */
+    public float strike(float partial) {
+        float t = (tickCount - struck + partial) / STRIKE;
+        return t >= 0 && t < 1 ? t : 0;
+    }
+
     // ---- Sounds ----
+
+    private SoundEvent voice(String what) {
+        return Content.voice(species.spits() ? "spitter" : "skitter", what);
+    }
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.SILVERFISH_AMBIENT;
+        return voice("ambient");
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.SILVERFISH_HURT;
+        return voice("hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.SILVERFISH_DEATH;
+        return voice("death");
+    }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+        playSound(voice("step"), 0.5F + species.size() * 0.2F, getVoicePitch());
+    }
+
+    /** Many of them live side by side, so each one is rarely heard. */
+    @Override
+    public int getAmbientSoundInterval() {
+        return 240;
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.6F + species.size() * 0.15F;
     }
 
     @Override
     public float getVoicePitch() {
-        return (species.spits() ? 1.1F : 0.9F) - species.size() * 0.15F + random.nextFloat() * 0.1F;
+        return 1.2F - species.size() * 0.15F + random.nextFloat() * 0.15F;
     }
 }

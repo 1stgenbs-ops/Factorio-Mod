@@ -1,0 +1,413 @@
+{
+  "machine.furnace": {
+    "subtitle": "subtitles.ferroworks.machine.furnace",
+    "sounds": [
+      {
+        "name": "minecraft:block.furnace.fire_crackle",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "machine.electric_furnace": {
+    "subtitle": "subtitles.ferroworks.machine.electric_furnace",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event",
+        "volume": 0.16,
+        "pitch": 1.7
+      }
+    ]
+  },
+  "machine.boiler": {
+    "subtitle": "subtitles.ferroworks.machine.boiler",
+    "sounds": [
+      {
+        "name": "minecraft:block.blastfurnace.fire_crackle",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block.lava.extinguish",
+        "type": "event",
+        "volume": 0.07,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "machine.drill": {
+    "subtitle": "subtitles.ferroworks.machine.drill",
+    "sounds": [
+      {
+        "name": "minecraft:block.stone.break",
+        "type": "event",
+        "volume": 0.35,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block.deepslate.break",
+        "type": "event",
+        "volume": 0.35,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block.grindstone.use",
+        "type": "event",
+        "volume": 0.07,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "machine.steam_engine": {
+    "subtitle": "subtitles.ferroworks.machine.steam_engine",
+    "sounds": [
+      {
+        "name": "minecraft:block.piston.extend",
+        "type": "event",
+        "volume": 0.16,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block.piston.contract",
+        "type": "event",
+        "volume": 0.16,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "machine.oil_refinery": {
+    "subtitle": "subtitles.ferroworks.machine.oil_refinery",
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.upwards_ambient",
+        "type": "event",
+        "volume": 0.3,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block.blastfurnace.fire_crackle",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "machine.chemical_plant": {
+    "subtitle": "subtitles.ferroworks.machine.chemical_plant",
+    "sounds": [
+      {
+        "name": "minecraft:block.brewing_stand.brew",
+        "type": "event",
+        "volume": 0.35,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "machine.centrifuge": {
+    "subtitle": "subtitles.ferroworks.machine.centrifuge",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event",
+        "volume": 0.3,
+        "pitch": 2.0
+      }
+    ]
+  },
+  "machine.assembler": {
+    "subtitle": "subtitles.ferroworks.machine.assembler",
+    "sounds": [
+      {
+        "name": "minecraft:block.piston.extend",
+        "type": "event",
+        "volume": 0.1,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block.piston.contract",
+        "type": "event",
+        "volume": 0.1,
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block.iron_trapdoor.close",
+        "type": "event",
+        "volume": 0.12,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block.chain.place",
+        "type": "event",
+        "volume": 0.25,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "machine.lab": {
+    "subtitle": "subtitles.ferroworks.machine.lab",
+    "sounds": [
+      {
+        "name": "minecraft:block.brewing_stand.brew",
+        "type": "event",
+        "volume": 0.18,
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block.amethyst_block.resonate",
+        "type": "event",
+        "volume": 0.2,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "machine.pumpjack": {
+    "subtitle": "subtitles.ferroworks.machine.pumpjack",
+    "sounds": [
+      {
+        "name": "minecraft:block.piston.contract",
+        "type": "event",
+        "volume": 0.2,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:block.chain.step",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "machine.fluid_pump": {
+    "subtitle": "subtitles.ferroworks.machine.fluid_pump",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event",
+        "volume": 0.2,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "enemy.skitter.ambient": {
+    "subtitle": "subtitles.ferroworks.enemy.skitter.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.ambient",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:entity.ravager.ambient",
+        "type": "event",
+        "volume": 0.25,
+        "pitch": 1.5
+      }
+    ]
+  },
+  "enemy.skitter.hurt": {
+    "subtitle": "subtitles.ferroworks.enemy.skitter.hurt",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.hurt",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity.zoglin.hurt",
+        "type": "event",
+        "volume": 0.4,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "enemy.skitter.death": {
+    "subtitle": "subtitles.ferroworks.enemy.skitter.death",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.death",
+        "type": "event",
+        "volume": 0.9,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:entity.ravager.hurt",
+        "type": "event",
+        "volume": 0.4,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "enemy.skitter.attack": {
+    "subtitle": "subtitles.ferroworks.enemy.skitter.attack",
+    "sounds": [
+      {
+        "name": "minecraft:entity.phantom.bite",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity.hoglin.attack",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "enemy.skitter.step": {
+    "subtitle": "subtitles.ferroworks.enemy.skitter.step",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.step",
+        "type": "event",
+        "volume": 0.25,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "enemy.spitter.ambient": {
+    "subtitle": "subtitles.ferroworks.enemy.spitter.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.ambient",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity.drowned.ambient_water",
+        "type": "event",
+        "volume": 0.4,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "enemy.spitter.hurt": {
+    "subtitle": "subtitles.ferroworks.enemy.spitter.hurt",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.hurt",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:entity.drowned.hurt",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "enemy.spitter.death": {
+    "subtitle": "subtitles.ferroworks.enemy.spitter.death",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.death",
+        "type": "event",
+        "volume": 0.9,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity.drowned.death",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "enemy.spitter.attack": {
+    "subtitle": "subtitles.ferroworks.enemy.spitter.attack",
+    "sounds": [
+      {
+        "name": "minecraft:entity.llama.spit",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.65
+      }
+    ]
+  },
+  "enemy.spitter.step": {
+    "subtitle": "subtitles.ferroworks.enemy.spitter.step",
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.step",
+        "type": "event",
+        "volume": 0.2,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "enemy.worm.ambient": {
+    "subtitle": "subtitles.ferroworks.enemy.worm.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.ambient",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:entity.hoglin.ambient",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "enemy.worm.hurt": {
+    "subtitle": "subtitles.ferroworks.enemy.worm.hurt",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.hurt",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 0.65
+      },
+      {
+        "name": "minecraft:entity.hoglin.hurt",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "enemy.worm.death": {
+    "subtitle": "subtitles.ferroworks.enemy.worm.death",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.death",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "enemy.worm.attack": {
+    "subtitle": "subtitles.ferroworks.enemy.worm.attack",
+    "sounds": [
+      {
+        "name": "minecraft:entity.llama.spit",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "enemy.worm.step": {
+    "subtitle": "subtitles.ferroworks.enemy.worm.step",
+    "sounds": [
+      {
+        "name": "minecraft:block.gravel.step",
+        "type": "event",
+        "volume": 0.3,
+        "pitch": 0.6
+      }
+    ]
+  }
+}

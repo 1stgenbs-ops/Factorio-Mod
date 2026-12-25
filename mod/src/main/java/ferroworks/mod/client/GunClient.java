@@ -40,8 +40,9 @@ final class GunClient {
         bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(Arsenal.TRACER.get(), TracerParticle::provider));
         bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(Arsenal.FLASH.get(), FlashParticle::provider));
         bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> {
-            e.registerLayerDefinition(SkitterRenderer.SPITTER, SkitterRenderer.SpitterModel::create);
-            e.registerLayerDefinition(WormRenderer.LAYER, WormRenderer.Model::create);
+            e.registerLayerDefinition(SkitterRenderer.LAYER, () -> Shapes.load("skitter"));
+            e.registerLayerDefinition(SkitterRenderer.SPITTER, () -> Shapes.load("spitter"));
+            e.registerLayerDefinition(WormRenderer.LAYER, () -> Shapes.load("worm"));
             e.registerLayerDefinition(AcidRenderer.LAYER, AcidRenderer::create);
         });
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {

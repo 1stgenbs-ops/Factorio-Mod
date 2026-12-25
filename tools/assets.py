@@ -16,6 +16,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 import combat
+import enemies as enemies_look
+import small_machines
 
 ID = "ferroworks"
 ROOT = Path(__file__).resolve().parent.parent / "mod/src/main/resources"
@@ -134,9 +136,6 @@ FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230))
           "used_steam": ("Used Steam", (180, 188, 200)), "sulfuric_acid": ("Sulfuric Acid", (216, 224, 74)),
           "lubricant": ("Lubricant", (79, 168, 60))}
 ITEMS |= {f"{k}_barrel": f"{FLUIDS[k][0]} Barrel" for k in BARRELS}
-# name: title, shell colour, spot colour
-SKITTERS = {"small": ((185, 138, 78), (120, 82, 44)), "medium": ((168, 69, 58), (98, 36, 34)),
-            "big": ((74, 111, 165), (38, 58, 98)), "giant": ((79, 138, 75), (38, 76, 42))}
 METAL = {"iron": (176, 182, 188), "copper": (208, 118, 74), "tin": (206, 214, 208), "bronze": (190, 138, 62),
          "steel": (112, 122, 136), "coal": (38, 38, 42), "stone": (196, 178, 140), "uranium": (118, 206, 74)}
 
@@ -398,64 +397,12 @@ def cube(name, side, top, front, front_on, back=None):
 
 
 def machines():
-    grey, dark = (140, 134, 126), (96, 100, 108)
-
-    def furnace(name, wall):
-        def front(lit):
-            img = wall(9)
-            fire(img, (4, 8, 11, 13), lit)
-            ImageDraw.Draw(img).line([(3, 7), (12, 7)], (60, 56, 54))
-            return img
-        top = wall(10)
-        ImageDraw.Draw(top).rectangle((5, 5, 10, 10), (40, 36, 36), (74, 68, 64))
-        cube(name, wall(8), top, front(False), front(True))
-
-    furnace("stone_furnace", lambda s: bricks(grey, s))
-    furnace("steel_furnace", lambda s: panel(METAL["steel"], s))
-
-    def kiln(lit):
-        img = bricks((170, 96, 66), 12)
-        d = ImageDraw.Draw(img)
-        for x in (3, 9):  # two crucibles
-            d.rectangle((x, 3, x + 3, 6), (64, 52, 48))
-            d.line([(x + 1, 4), (x + 2, 4)], (250, 170, 60) if lit else (120, 100, 90))
-        return fire(img, (4, 9, 11, 13), lit)
-
-    top = bricks((170, 96, 66), 13)
-    for x in (3, 9):
-        ImageDraw.Draw(top).rectangle((x, 6, x + 3, 9), (50, 40, 38), (92, 72, 60))
-    cube("alloy_kiln", bricks((170, 96, 66), 11), top, kiln(False), kiln(True))
-
     def gear_face(color, lit, seed):
         img = panel(color, seed)
         draw_gear(ImageDraw.Draw(img), 8, 8, 5, 3.6, 1.6, (196, 196, 200), color)
         return lamp(img, 12, 3, lit)
 
     a = (96, 120, 150)
-    top = panel(a, 15)
-    ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a, 0.5), shade(a, 1.2))
-    cube("assembler", panel(a, 14), top, gear_face(a, False, 16), gear_face(a, True, 16))
-
-    a2 = (92, 138, 110)
-    top = panel(a2, 35)
-    ImageDraw.Draw(top).rectangle((4, 4, 11, 11), shade(a2, 0.5), shade(a2, 1.2))
-    cube("assembler_2", panel(a2, 36), top, gear_face(a2, False, 37), gear_face(a2, True, 37), port(panel(a2, 36), None))
-
-    def flasks(lit):
-        w = (206, 210, 214)
-        img = panel(w, 38)
-        d = ImageDraw.Draw(img)
-        d.rectangle((2, 3, 13, 12), (58, 70, 84), (120, 126, 134))
-        for x, c in ((4, (206, 62, 56)), (9, (72, 176, 82))):
-            c = c if lit else shade(c, 0.6)
-            d.rectangle((x + 1, 5, x + 1, 7), (190, 206, 216))
-            d.rectangle((x, 8, x + 2, 11), c)
-            d.point((x, 8), shade(c, 1.35))
-        return img
-
-    top = panel((206, 210, 214), 39)
-    ImageDraw.Draw(top).ellipse((4, 4, 11, 11), (108, 158, 190), (120, 126, 134))
-    cube("lab", panel((206, 210, 214), 40), top, flasks(False), flasks(True))
 
     def screen(lit):
         img = gear_face(a, lit, 31)
@@ -503,46 +450,11 @@ def machines():
         variants(name, {"": name})
         item_model(name, name)
 
-    def drill(color, burner, lit):
-        img = panel(color, 18)
-        d = ImageDraw.Draw(img)
-        d.rectangle((5, 9, 10, 15), (36, 34, 34), shade(color, 0.6))  # the chute
-        if burner:
-            fire(img, (5, 3, 10, 6), lit)
-        else:
-            d.line([(4, 5), (11, 5)], (232, 190, 60))
-            lamp(img, 7, 2, lit)
-        return img
-
-    for name, c, burner in (("burner_drill", (130, 108, 88), True), ("electric_drill", (188, 150, 58), False)):
-        top = panel(c, 20)
-        draw_gear(ImageDraw.Draw(top), 8, 8, 6, 4.5, 2, (90, 90, 96), shade(c, 0.6))
-        cube(name, panel(c, 19), top, drill(c, burner, False), drill(c, burner, True))
-
-    b = METAL["bronze"]
-
-    def boiler(lit):
-        return fire(panel(b, 21), (3, 7, 12, 13), lit)
-
     def hole(img, inner):
         d = ImageDraw.Draw(img)
         d.ellipse((4, 4, 11, 11), (92, 94, 100), (60, 60, 66))
         d.ellipse((6, 6, 9, 9), inner)
         return img
-
-    cube("boiler", hole(panel(b, 22), (52, 96, 190)), hole(panel(b, 23), (226, 226, 230)), boiler(False), boiler(True))
-
-    def wheel(lit):
-        img = panel(dark, 24)
-        d = ImageDraw.Draw(img)
-        d.ellipse((2, 2, 13, 13), None, b, 2)
-        for i in range(3):
-            t = math.pi * i / 3 + (0.5 if lit else 0)
-            d.line([(8 - 5 * math.cos(t), 8 - 5 * math.sin(t)), (8 + 5 * math.cos(t), 8 + 5 * math.sin(t))], shade(b, 0.8))
-        return lamp(img, 7, 7, lit)
-
-    s = hole(panel(dark, 25), (226, 226, 230))
-    cube("steam_engine", s, s, wheel(False), wheel(True))
 
     c = (84, 124, 130)
     save(panel(c, 26), "block/offshore_pump")
@@ -564,15 +476,15 @@ def port(img, fluid):
     return img
 
 
-def sided(name, faces, active):
-    """A full block with its own picture on every side. active holds the pictures that change while it works."""
+def sided(name, faces, active, more=(), **textures):
+    """A full block with its own picture on every side. active holds the pictures that change while it works. more stands on top of it."""
     for side, img in faces.items():
         save(img, f"block/{name}_{side}")
     for side, img in active.items():
         save(img, f"block/{name}_{side}_on")
     for suffix, on in (("", ()), ("_on", active)):
-        model(f"block/{name}{suffix}", {s: f"{name}_{s}" + ("_on" if s in on else "") for s in faces},
-              [box((0, 0, 0), (16, 16, 16), {s: s for s in faces} | {"*": "up"})])
+        model(f"block/{name}{suffix}", {s: f"{name}_{s}" + ("_on" if s in on else "") for s in faces} | textures,
+              [box((0, 0, 0), (16, 16, 16), {s: s for s in faces} | {"*": "up"}), *more])
     variants(name, {"active=false": name, "active=true": f"{name}_on"})
     item_model(name, name)
 
@@ -1122,17 +1034,6 @@ def sun_and_batteries():
     variants("fluid_pump", {"active=false": "fluid_pump", "active=true": "fluid_pump_on"})
     item_model("fluid_pump", "fluid_pump")
 
-    # A mast of four struts with two pairs of arms.
-    save(noise(16, (150, 156, 166), 0.05, 167), "block/big_pole")
-    save(noise(16, (188, 214, 206), 0.05, 168), "block/insulator")
-    mast = [box((x, 0, z), (x + 1.5, 16, z + 1.5), "pole") for x in (4.5, 10) for z in (4.5, 10)]
-    mast += [box((4.5, y, 4.5), (11.5, y + 1, 11.5), "pole") for y in (0, 5, 10)]
-    mast += [box((0, y, 7.2), (16, y + 1.2, 8.8), "pole") for y in (8, 14.8)]
-    mast += [box((x, y, 7.3), (x + 1.4, y + 2.2, 8.7), "tip") for x in (0.2, 14.4) for y in (5.8, 12.6)]
-    model("block/big_pole", {"pole": "big_pole", "tip": "insulator"}, mast)
-    variants("big_pole", {"": "big_pole"})
-    item_model("big_pole", "big_pole")
-
     c = (134, 142, 150)
     img = panel(c, 169)
     d = ImageDraw.Draw(img)
@@ -1211,6 +1112,12 @@ def cards():
 def oil():
     c = (150, 152, 146)
 
+    img = noise(16, (150, 158, 168), 0.04, 69)
+    for y in range(16):
+        for x, f in ((2, 0.72), (3, 1.14), (4, 1.2), (5, 1.0), (6, 0.74), (9, 0.72), (10, 1.14), (11, 1.2), (12, 0.78)):
+            img.putpixel((x, y), shade(img.getpixel((x, y)), f * (0.7 if y % 4 == 0 else 1)) + (255,))
+    save(img, "block/refinery_column")
+
     def tower(lit):
         img = panel(c, 70)
         d = ImageDraw.Draw(img)
@@ -1219,7 +1126,10 @@ def oil():
         return fire(img, (6, 6, 9, 9), True) if lit else img
 
     sided("oil_refinery", {"north": port(panel(c, 71), "light_oil"), "east": port(panel(c, 72), "petroleum_gas"), "south": port(panel(c, 73), "crude_oil"),
-                           "west": port(panel(c, 74), "heavy_oil"), "down": port(panel(c, 75), "water"), "up": tower(False)}, {"up": tower(True)})
+                           "west": port(panel(c, 74), "heavy_oil"), "down": port(panel(c, 75), "water"), "up": tower(False)}, {"up": tower(True)},
+          # Two columns of different height, and the stack in which gas burns.
+          [box((2.5, 16, 2.5), (6.5, 23, 6.5), "column"), box((2.5, 16, 9), (6.5, 20.5, 13), "column"), box((2, 18, 2), (7, 19, 7), "pipe"), box((4, 19, 6), (5, 20, 10), "pipe"),
+           box((11.75, 16, 11.75), (13.25, 24.5, 13.25), "pipe"), box((11.25, 23, 11.25), (13.75, 24.6, 13.75), "column")], column="refinery_column", pipe="pipe")
 
     g = (104, 138, 128)
 
@@ -1236,20 +1146,6 @@ def oil():
     ImageDraw.Draw(side).line([(3, 11), (12, 11)], shade(g, 0.6))
     sided("chemical_plant", {"north": vats(False), "east": side, "south": port(panel(g, 78), "petroleum_gas"), "west": side,
                              "down": port(panel(g, 79), "water"), "up": port(panel(g, 80), None)}, {"north": vats(True)})
-
-    e = (176, 182, 190)
-
-    def coil(lit):
-        img = panel(e, 81)
-        d = ImageDraw.Draw(img)
-        d.rectangle((3, 4, 12, 12), (40, 38, 40), (92, 96, 102))
-        for y in (6, 8, 10):
-            d.line([(5, y), (10, y)], (255, 142, 50) if lit else (112, 74, 60))
-        return lamp(img, 7, 2, lit)
-
-    top = panel(e, 82)
-    ImageDraw.Draw(top).rectangle((4, 4, 11, 11), (92, 96, 102), (64, 66, 72))
-    cube("electric_furnace", panel(e, 83), top, coil(False), coil(True))
 
     t = (168, 172, 176)
     img = panel(t, 84)
@@ -1347,16 +1243,6 @@ def pipes():
     item_model("pipe", "pipe_item")
 
 
-def poles():
-    for name, c, arm in (("small_pole", (134, 96, 58), 5), ("medium_pole", (134, 140, 150), 7)):
-        save(noise(16, c, 0.07, 29), f"block/{name}")
-        model(f"block/{name}", {"pole": name, "tip": "arm"}, [
-            box((7, 0, 7), (9, 16, 9), "pole"), box((8 - arm, 12, 7.2), (8 + arm, 13.5, 8.8), "pole"),
-            box((8 - arm, 13.5, 7.5), (9 - arm, 15, 8.5), "tip"), box((7 + arm, 13.5, 7.5), (8 + arm, 15, 8.5), "tip")])
-        variants(name, {"": name})
-        item_model(name, name)
-
-
 def coupler():
     """Blue arrows point inwards while it takes power in, orange ones outwards while it gives power away."""
     shell = (104, 108, 118)
@@ -1407,68 +1293,21 @@ def defence():
     item_model("wall", "wall")
 
 
-def nests():
-    crust = noise(16, (104, 62, 58), 0.12, 54)
-    d, rng = ImageDraw.Draw(crust), random.Random(55)
-    for _ in range(6):
-        x, y = rng.randrange(1, 13), rng.randrange(1, 13)
-        d.ellipse((x, y, x + 3, y + 2), (134, 78, 66), (76, 42, 44))
-    save(crust, "block/nest_crust")
-    heart = noise(16, (92, 46, 60), 0.12, 56)
-    d = ImageDraw.Draw(heart)
-    d.ellipse((2, 2, 13, 13), (150, 52, 92), (60, 26, 40))
-    d.ellipse((5, 5, 10, 10), (240, 110, 170), (200, 74, 130))
-    d.point((6, 6), (255, 200, 226))
-    save(heart, "block/nest")
-    for name in ("nest", "nest_crust"):
-        write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}})
-        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
-        item_model(name, name)
-
-
-def skin(size, seed, spot):
-    """An empty picture for an enemy, and the brush for it."""
-    rng = random.Random(seed)
-    img = Image.new("RGBA", size)
-
-    def part(u, v, w, h, l, color, spots, rings=0):
-        """Paints the faces of a box of w by h by l in the layout of entity textures."""
-        for x0, y0, x1, y1, light in ((u + l, v, u + l + w, v + l, 1.12), (u + l + w, v, u + l + 2 * w, v + l, 0.6),
-                                      (u, v + l, u + 2 * l + 2 * w, v + l + h, 0.85)):
-            for y in range(y0, y1):
-                for x in range(x0, x1):
-                    dark = 0.72 if rings and y >= v + l and (y - v - l) % rings == rings - 1 else 1
-                    img.putpixel((x, y), shade(color, light * dark * rng.uniform(0.9, 1.08)) + (255,))
-        for _ in range(spots):
-            x, y = rng.randrange(u + l, u + l + w - 1), rng.randrange(v, v + l - 1)
-            ImageDraw.Draw(img).rectangle((x, y, x + 1, y + 1), spot)
-
-    return img, part
-
-
-def skitters():
-    for i, (kind, (shell, spot)) in enumerate(SKITTERS.items()):
-        img, part = skin((64, 32), 60 + i, spot)
-
-        part(0, 0, 9, 5, 11, shell, 7)
-        part(0, 16, 7, 2, 7, shade(shell, 1.12), 4)
-        part(40, 0, 6, 4, 4, shade(shell, 0.8), 0)
-        part(40, 8, 1, 1, 4, (226, 214, 184), 0)
-        part(28, 16, 8, 1, 1, shade(spot, 0.9), 0)
-        for x in (44, 48):  # eyes on the front of the head
-            ImageDraw.Draw(img).rectangle((x, 5, x + 1, 6), (255, 206, 70))
-        save(img, f"entity/{kind}_skitter")
-
-
 def deposits():
+    """Nuggets with a lit top and a shadow, in dark rock, so that the ore stands out from far away."""
+    colors = {"iron": (212, 178, 158), "copper": (222, 116, 66), "coal": (34, 33, 38), "stone": (214, 196, 156), "tin": (216, 226, 220), "uranium": (122, 220, 70)}
     for i, (kind, _) in enumerate(DEPOSITS.items()):
-        img = noise(16, (124, 122, 118) if kind != "stone" else (150, 140, 120), 0.07, 30 + i)
-        rng, d, c = random.Random(40 + i), ImageDraw.Draw(img), METAL[kind] if kind != "iron" else (172, 152, 146)
-        for _ in range(9):
-            x, y = rng.randrange(0, 14), rng.randrange(0, 14)
-            d.rectangle((x, y, x + 2, y + 1), shade(c, 0.85))
-            d.point((x, y), shade(c, 1.25))
-            d.point((x + 1, y + 2), shade(c, 0.65))
+        rock = (112, 112, 113) if kind not in ("stone", "coal") else (136, 124, 104) if kind == "stone" else (128, 126, 122)
+        img, c = noise(16, rock, 0.08, 30 + i), colors[kind]
+        for n, (cx, cy, w) in enumerate(((3, 2, 3), (10, 1, 4), (6, 6, 3), (13, 6, 3), (1, 9, 3), (9, 10, 4), (4, 13, 3), (13, 13, 3))):
+            for x in range(w):
+                for y in range(3):
+                    if (y == 0 and x == w - 1) or (y == 2 and x == 0):
+                        continue
+                    k = shade(c, (1.2 if kind != "coal" else 1.9, 1, 0.66)[y] * (0.8 if x == w - 1 else 1) * (0.94 + 0.03 * ((n * 5 + i) % 5)))
+                    img.putpixel(((cx + x) % 16, (cy + y) % 16), k + (255,))
+            for x in range(1, w):
+                img.putpixel(((cx + x) % 16, (cy + 3) % 16), shade(rock, 0.58) + (255,))
         name = f"{kind}_deposit"
         save(img, f"block/{name}")
         write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}})
@@ -1477,6 +1316,73 @@ def deposits():
 
 
 # ---- Items ----
+
+def pixels(rows, colors):
+    """A picture from rows of digits, each of which stands for one of the colours."""
+    colors = [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,) for c in colors.split()]
+    img = Image.new("RGBA", (16, 16))
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c != ".":
+                img.putpixel((x, y), colors[int(c)])
+    return img
+
+
+IRON_GEAR = [
+    "......0000......", "......4444......",
+    "..004004400300..", "..044444433330..",
+    "..444334422333..", "..043440033230..",
+    "0404340..0322020", "044440....022220",
+    "044440....022220", "0403230..0222020",
+    "..032330022220..", "..333222222222..",
+    "..033322222220..", "..003002200200..",
+    "......2222......", "......0000......"]
+IRON_STICK = [
+    "..........000...", ".........03210..",
+    "........03210...", ".......03210.00.",
+    "......03210.0320", ".....03210.03210",
+    "....03210.03210.", "...03210.03210..",
+    "..03210.03210...", ".03210.03210....",
+    "03210.03210.....", "0210.03210......",
+    ".00.03210.......", "...03210........",
+    "...0210.........", "....00.........."]
+COPPER_WIRE = [
+    "................", "..0000....0000..",
+    ".04420....04420.", ".04220000002220.",
+    ".04205653102220.", ".04206533102220.",
+    ".04205311302220.", ".04205653102220.",
+    ".04206533102220.", ".04205311302220.",
+    ".04205653102220.", ".04206533102220.",
+    ".04220000002220.", ".02220..5.02220.",
+    "..0000..35.0000.", ".........355...."]
+MAGAZINE = [
+    "................", "...776.444450...",
+    "..7766.4445540..", "...000000000000.",
+    "...032222222210.", "...032888888210.",
+    "...032888888210.", "...03222222210..",
+    "...03202020210..", "..03222222210...",
+    "..03202020210...", "..0322222210....",
+    ".03202020210....", ".0322222210.....",
+    ".0000000000.....", "................"]
+URANIUM_235 = [
+    ".......2........", "....2..4...2....",
+    ".....200000.....", "....007655002...",
+    "...00765555300..", "..0076655553300.",
+    "..0766555553310.", ".205655555333102",
+    "4405555555333104", ".205555553331102",
+    "..0355553333110.", "..0033533331100.",
+    "...00333331100..", "....001111100...",
+    ".....2000002....", "....2...4...2..."]
+URANIUM_238 = [
+    "................", "................",
+    "......00000.....", "....00433330....",
+    "...0443332220...", "..043332222210..",
+    "..0332222211110.", ".04322200221110.",
+    ".03222022022110.", ".03222222221110.",
+    ".02222112211110.", ".0021111111110..",
+    "..001111111000..", "...000000000....",
+    "................", "................"]
+
 
 def draw_gear(d, cx, cy, outer, inner, hole, color, back):
     for i in range(8):
@@ -1492,13 +1398,25 @@ def items():
         img = Image.new("RGBA", (16, 16))
         return img, ImageDraw.Draw(img)
 
-    for metal in ("iron", "copper", "tin", "bronze", "steel"):
+    # A thick sheet, seen from above. Each metal has a stamp of its own, so that the colour is not all that tells them apart.
+    # u and v go from 0 to 1 along the sheet and across it.
+    stamps = {"iron": lambda u, v: abs(u - v) < 0.07, "copper": lambda u, v: 0.2 < max(abs(u - 0.5), abs(v - 0.5)) < 0.31,
+              "tin": lambda u, v: 0.2 < v < 0.8 and (abs(u - 0.34) < 0.07 or abs(u - 0.66) < 0.07), "bronze": lambda u, v: 0.16 < math.hypot(u - 0.5, v - 0.5) < 0.3,
+              "steel": lambda u, v: 0.1 < u < 0.9 and 0.1 < v < 0.9 and (int(u * 10) + int(v * 7)) % 3 == 0}
+    plate = {"iron": (184, 192, 202), "copper": (216, 114, 68), "tin": (220, 228, 218), "bronze": (200, 150, 60), "steel": (98, 110, 130)}
+    for metal, c in plate.items():
         img, d = blank()
-        c = METAL[metal]
-        d.polygon([(1, 9), (9, 3), (14, 6), (6, 12)], c, shade(c, 0.6))
-        d.line([(2, 9), (9, 4)], shade(c, 1.3))
-        d.line([(1, 10), (6, 13), (14, 7)], shade(c, 0.5))
-        d.line([(5, 9), (9, 6)], shade(c, 1.15))
+        for low in (3, 2, 1, 0):
+            for y in range(16):
+                for x in range(16):
+                    dx, dy = x + 0.5 - 0.4, y + 0.5 - 7.6 - low
+                    u, v = (dx * 4.6 - dy * 6.6) / 69, (dx * 4.8 + dy * 8.4) / 69
+                    if not (0 <= u <= 1 and 0 <= v <= 1):
+                        continue
+                    f = 0.4 if low == 3 else 0.62 if low == 2 else 0.74
+                    if low == 0:
+                        f = 1.32 if v < 0.12 else 1.18 if u < 0.09 else 0.8 if v > 0.88 or u > 0.92 else 0.74 if stamps[metal](u, v) else 1.02
+                    img.putpixel((x, y), shade(c, f) + (255,))
         save(img, f"item/{metal}_plate")
     img, d = blank()
     c = METAL["tin"]
@@ -1512,21 +1430,9 @@ def items():
         d.rectangle((x, y, x + 5, y + 3), c, shade(c, 0.6))
         d.line([(x + 1, y), (x + 4, y)], shade(c, 1.2))
     save(img, "item/stone_brick")
-    img, d = blank()
-    draw_gear(d, 8, 8, 6, 5, 2, METAL["iron"], (0, 0, 0, 0))
-    save(img, "item/iron_gear")
-    img, d = blank()
-    c = METAL["iron"]
-    for o in (0, 4):
-        d.line([(2 + o, 12), (10 + o, 3)], c, 2)
-        d.line([(2 + o, 13), (10 + o, 4)], shade(c, 0.6))
-    save(img, "item/iron_stick")
-    img, d = blank()
-    c = METAL["copper"]
-    for r in (6, 4):
-        d.ellipse((8 - r, 8 - r, 7 + r, 7 + r), None, c if r == 6 else shade(c, 0.8))
-    d.line([(12, 12), (14, 14)], c)
-    save(img, "item/copper_cable")
+    save(pixels(IRON_GEAR, "3f444d 595f6b 868c96 b0b6c0 d6dae2"), "item/iron_gear")
+    save(pixels(IRON_STICK, "3f444d 838a96 b2b8c2 e4e8ee"), "item/iron_stick")
+    save(pixels(COPPER_WIRE, "3d2716 7a2f12 8a5a30 c9582a b07a45 f08a4c ffc08a"), "item/copper_cable")
     img, d = blank()
     d.rectangle((2, 3, 13, 12), (62, 142, 66), (36, 88, 42))
     d.rectangle((6, 6, 9, 9), (44, 44, 50), (24, 24, 28))
@@ -1552,15 +1458,8 @@ def items():
     d.line([(8, 7), (11, 7)], (226, 236, 250))
     d.point((11, 10), (226, 236, 250))
     save(img, "item/blueprint")
-    for name, tip in (("magazine", (206, 160, 74)), ("piercing_magazine", (190, 70, 60)), ("uranium_magazine", (120, 222, 70))):
-        img, d = blank()
-        d.rectangle((4, 5, 11, 14), (86, 92, 88), (48, 52, 50))
-        d.line([(5, 6), (5, 13)], (124, 130, 126))
-        for x in (5, 7, 9):
-            d.line([(x, 2), (x, 5)], tip)
-            d.point((x, 2), shade(tip, 1.3))
-        d.rectangle((6, 9, 10, 11), tip)
-        save(img, f"item/{name}")
+    for name, tip, dark, stripe in (("magazine", "d47a3c", "9a4a22", "e8b84a"), ("piercing_magazine", "d83a34", "8c1f1c", "d83a34"), ("uranium_magazine", "a6f552", "4a9a1e", "a6f552")):
+        save(pixels(MAGAZINE, f"1e2224 3b4245 59625f 7a8581 c8952e f5cf6b {dark} {tip} {stripe}"), f"item/{name}")
     img, d = blank()
     d.rectangle((2, 5, 13, 13), (176, 58, 50), (104, 32, 30))
     d.rectangle((6, 3, 9, 5), None, (70, 70, 74))
@@ -1613,12 +1512,8 @@ def items():
         d.rectangle((x, y, x + 1, y + 1), c)
         d.point((x, y), shade(c, 1.35))
     save(img, "item/raw_uranium")
-    for name, k in (("uranium_235", (142, 244, 82)), ("uranium_238", (62, 104, 58))):
-        img, d = blank()
-        for x, y in ((2, 9), (8, 9), (5, 4)):
-            d.rectangle((x, y, x + 5, y + 4), k, shade(k, 0.55))
-            d.line([(x + 1, y + 1), (x + 3, y + 1)], tuple(min(255, v + 60) for v in k))
-        save(img, f"item/{name}")
+    save(pixels(URANIUM_235, "2c5a14 4a9a1e 5f9a34 6fce2c 93e04a a6f552 e0ff9e f4ffd8"), "item/uranium_235")
+    save(pixels(URANIUM_238, "16211a 314036 465a4b 647a69 8fa394"), "item/uranium_238")
     for name, k in (("fuel_cell", (142, 244, 82)), ("used_fuel_cell", (74, 82, 70))):
         img, d = blank()
         d.rectangle((4, 1, 11, 14), (132, 138, 148), (72, 76, 86))
@@ -1669,8 +1564,46 @@ def items():
         item_model(name)
 
 
+# What it is: subtitle, and sounds of Minecraft with their volume and pitch, one of which is played at a time.
+SOUNDS = {
+    "machine.furnace": ("Furnace crackles", [("block.furnace.fire_crackle", 0.6, 0.9)]),
+    "machine.electric_furnace": ("Electric furnace hums", [("block.beacon.ambient", 0.16, 1.7)]),
+    "machine.boiler": ("Boiler hisses", [("block.blastfurnace.fire_crackle", 0.6, 0.7), ("block.lava.extinguish", 0.07, 0.6)]),
+    "machine.drill": ("Drill grinds", [("block.stone.break", 0.35, 0.6), ("block.deepslate.break", 0.35, 0.7), ("block.grindstone.use", 0.07, 0.6)]),
+    "machine.steam_engine": ("Steam engine chugs", [("block.piston.extend", 0.16, 0.6), ("block.piston.contract", 0.16, 0.55)]),
+    "machine.oil_refinery": ("Refinery bubbles", [("block.bubble_column.upwards_ambient", 0.3, 0.6), ("block.blastfurnace.fire_crackle", 0.6, 0.6)]),
+    "machine.chemical_plant": ("Chemical plant bubbles", [("block.brewing_stand.brew", 0.35, 0.8)]),
+    "machine.centrifuge": ("Centrifuge whirs", [("block.beacon.ambient", 0.3, 2.0)]),
+    "machine.assembler": ("Assembler clanks", [("block.piston.extend", 0.1, 1.7), ("block.piston.contract", 0.1, 1.6), ("block.iron_trapdoor.close", 0.12, 1.8), ("block.chain.place", 0.25, 1.2)]),
+    "machine.lab": ("Lab bubbles", [("block.brewing_stand.brew", 0.18, 1.5), ("block.amethyst_block.resonate", 0.2, 1.2)]),
+    "machine.pumpjack": ("Pumpjack creaks", [("block.piston.contract", 0.2, 0.5), ("block.chain.step", 0.5, 0.5)]),
+    "machine.fluid_pump": ("Pump runs", [("block.beacon.ambient", 0.2, 1.4)]),
+    "enemy.skitter.ambient": ("Skitter hisses", [("entity.spider.ambient", 0.7, 0.55), ("entity.ravager.ambient", 0.25, 1.5)]),
+    "enemy.skitter.hurt": ("Skitter shrieks", [("entity.spider.hurt", 0.8, 0.6), ("entity.zoglin.hurt", 0.4, 1.4)]),
+    "enemy.skitter.death": ("Skitter dies", [("entity.spider.death", 0.9, 0.55), ("entity.ravager.hurt", 0.4, 1.3)]),
+    "enemy.skitter.attack": ("Skitter bites", [("entity.phantom.bite", 0.8, 0.7), ("entity.hoglin.attack", 0.5, 1.2)]),
+    "enemy.skitter.step": ("Skitter runs", [("entity.spider.step", 0.25, 0.8)]),
+    "enemy.spitter.ambient": ("Spitter gurgles", [("entity.spider.ambient", 0.6, 0.7), ("entity.drowned.ambient_water", 0.4, 0.7)]),
+    "enemy.spitter.hurt": ("Spitter shrieks", [("entity.spider.hurt", 0.8, 0.75), ("entity.drowned.hurt", 0.5, 0.8)]),
+    "enemy.spitter.death": ("Spitter dies", [("entity.spider.death", 0.9, 0.7), ("entity.drowned.death", 0.5, 0.7)]),
+    "enemy.spitter.attack": ("Spitter spits", [("entity.llama.spit", 1.0, 0.65)]),
+    "enemy.spitter.step": ("Spitter runs", [("entity.spider.step", 0.2, 0.9)]),
+    "enemy.worm.ambient": ("Worm rumbles", [("entity.ravager.ambient", 0.7, 0.55), ("entity.hoglin.ambient", 0.6, 0.5)]),
+    "enemy.worm.hurt": ("Worm bellows", [("entity.ravager.hurt", 0.8, 0.65), ("entity.hoglin.hurt", 0.7, 0.55)]),
+    "enemy.worm.death": ("Worm dies", [("entity.ravager.death", 1.0, 0.55)]),
+    "enemy.worm.attack": ("Worm spits", [("entity.llama.spit", 1.0, 0.5)]),
+    "enemy.worm.step": ("Worm stirs", [("block.gravel.step", 0.3, 0.6)]),
+}
+
+
+def sounds():
+    write(ASSETS / "sounds.json", {name: {"subtitle": f"subtitles.{ID}.{name}", "sounds": [
+        {"name": f"minecraft:{event}", "type": "event", "volume": volume, "pitch": pitch} for event, volume, pitch in events]} for name, (_, events) in SOUNDS.items()})
+
+
 def language():
     t = {"itemGroup.ferroworks": "Ferroworks"}
+    t |= {f"subtitles.{ID}.{k}": v[0] for k, v in SOUNDS.items()}
     t |= {f"block.{ID}.{k}": v for k, v in MACHINES.items()}
     t |= {f"block.{ID}.{k}_deposit": f"{k.title()} Deposit" for k in DEPOSITS}
     t |= {f"item.{ID}.{k}": v for k, v in ITEMS.items()}
@@ -2211,7 +2144,9 @@ def test_rooms():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, poles, coupler, defence, nests, skitters, deposits, items, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
+    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, deposits, items, sounds, language, recipes, technologies, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
+    small_machines.write_all(sys.modules[__name__])
+    enemies_look.write_all(sys.modules[__name__])
     combat.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

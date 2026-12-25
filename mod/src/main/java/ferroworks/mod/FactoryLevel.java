@@ -484,6 +484,9 @@ public final class FactoryLevel {
         return b.ins().get(0).dir == b.dir.left() ? BeltShape.RIGHT : BeltShape.LEFT;
     }
 
+    /** Machines that were found at rest once but still look busy. */
+    private final LongSet resting = new LongOpenHashSet();
+
     /** Lights machines up while they work. Slow on purpose, because each change rebuilds a piece of the world mesh. */
     private void showActivity() {
         List<Node> nodes = factory.nodes();
@@ -505,7 +508,11 @@ public final class FactoryLevel {
                 factory.segments();
                 on = Heat.degrees(n.boxes()[0].segment) >= Heat.BOILING;
             }
+            if (on) resting.remove(n.id);
             if (s.hasProperty(MachineBlock.ACTIVE) && s.getValue(MachineBlock.ACTIVE) != on) {
+                // A short wait for the next ingredient should not make lights flicker.
+                if (!on && resting.add(n.id)) continue;
+                resting.remove(n.id);
                 level.setBlock(pos, s.setValue(MachineBlock.ACTIVE, on), Block.UPDATE_CLIENTS);
             }
         }

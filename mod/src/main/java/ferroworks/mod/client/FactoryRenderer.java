@@ -13,6 +13,7 @@ import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Turret;
+import ferroworks.core.power.PowerNet;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.MachineBlock;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -22,13 +23,17 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +43,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
 /**
  * Draws what moves: items on belts, inserter arms and wires. Everything goes into one buffer with the texture
  * of the block atlas, so the number of draw calls does not grow with the factory.
@@ -46,12 +55,22 @@ final class FactoryRenderer {
     static final FactoryRenderer INSTANCE = new FactoryRenderer();
 
     private static final double ITEM_RANGE = 64, ARM_RANGE = 48, WIRE_RANGE = 96;
-    private static final float BELT_TOP = 3 / 16F + 0.01F, LANE = 0.22F, ITEM = 0.14F, SHOULDER = 0.45F, WIRE_HEIGHT = 0.95F;
+    private static final float BELT_TOP = 3 / 16F + 0.01F, LANE = 0.22F, ITEM = 0.14F, SHOULDER = 0.45F;
+    /** Blocks on belts are drawn this large, and only flat when they are further away than SOLID_RANGE. */
+    private static final float BLOCK = 0.3F;
+    private static final double SOLID_RANGE = 32;
     /** Just above the hood of a splitter, and how far the arrows are from its middle. */
     private static final float HOOD = 0.5F + 0.01F, MARK = 0.32F;
+    /** The middle of the head of a turret. */
+    private static final float HEAD = 0.82F;
 
     private final Int2ObjectMap<TextureAtlasSprite> sprites = new Int2ObjectOpenHashMap<>();
+    private final Int2ObjectMap<Solid> solids = new Int2ObjectOpenHashMap<>();
     private BakedModel lastMissing;
+    private record Wire(Pole a, Pole b) {}
+    /** The wires to draw. They only change together with the electric networks. */
+    private final List<Wire> wires = new ArrayList<>();
+    private Collection<PowerNet> lastNets;
     private VertexConsumer out;
     Level level;
     double cx, cy, cz;
@@ -75,6 +94,7 @@ final class FactoryRenderer {
         if (missing != lastMissing) {
             // Resources were reloaded.
             sprites.clear();
+            solids.clear();
             lastMissing = missing;
         }
         Vec3 cam = e.getCamera().getPosition();
@@ -89,15 +109,19 @@ final class FactoryRenderer {
         Frustum view = e.getFrustum();
         items = 0;
         for (Line line : f.belts.lines()) belt(line, view);
-        TextureAtlasSprite metal = atlas("block/arm"), wire = atlas("block/wire");
+        TextureAtlasSprite metal = atlas("block/arm"), armour = atlas("block/gun_turret"), wire = atlas("block/wire");
         for (Inserter i : ClientFactory.INSTANCE.inserters) if (visible(i.pos, 2, ARM_RANGE, view)) arm(i, metal);
         TextureAtlasSprite in = atlas("block/splitter_in"), away = atlas("block/splitter_out");
         for (BeltNode b : ClientFactory.INSTANCE.splitters) if (visible(b.pos, 1.5, ARM_RANGE, view)) splitter(b, in, away);
-        for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal);
+        for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal, armour);
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
         BigRenderer.render(this, view);
-        f.nets();
-        for (Node n : f.nodes()) if (n instanceof Pole p) wires(p, wire, view);
+        Collection<PowerNet> nets = f.nets();
+        if (nets != lastNets) {
+            lastNets = nets;
+            string(f);
+        }
+        for (Wire w : wires) if (visible(w.a.pos, w.a.proto.reach() / 2.0, WIRE_RANGE, view)) wire(w, wire);
         buffers.endBatch(type);
         // What one can see through comes last.
         type = RenderType.translucentMovingBlock();
@@ -119,6 +143,45 @@ final class FactoryRenderer {
             s = Minecraft.getInstance().getItemRenderer().getModel(stack, level, null, 0).getParticleIcon();
             sprites.put(item, s);
         }
+        return s;
+    }
+
+    /** The faces of a block as an item: five numbers for each corner, and a colour for each face. */
+    private record Solid(float[] corners, int[] colors) {
+        static final Solid NONE = new Solid(new float[0], new int[0]);
+    }
+
+    /** NONE for items that are only a flat picture. */
+    private Solid solid(int item) {
+        Solid s = solids.get(item);
+        if (s != null) return s;
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.byId(item));
+        BakedModel m = Minecraft.getInstance().getItemRenderer().getModel(stack, level, null, 0);
+        List<BakedQuad> quads = new ArrayList<>();
+        if (m.isGui3d() && !m.isCustomRenderer()) {
+            RandomSource random = RandomSource.create(42);
+            // Nobody sees them from below.
+            for (Direction d : Direction.values()) if (d != Direction.DOWN) quads.addAll(m.getQuads(null, d, random));
+            for (BakedQuad q : m.getQuads(null, null, random)) if (q.getDirection() != Direction.DOWN) quads.add(q);
+        }
+        s = quads.isEmpty() ? Solid.NONE : new Solid(new float[quads.size() * 20], new int[quads.size()]);
+        for (int q = 0; q < quads.size(); q++) {
+            BakedQuad quad = quads.get(q);
+            int[] v = quad.getVertices();
+            int size = v.length / 4;
+            for (int i = 0; i < 4; i++) {
+                int to = q * 20 + i * 5;
+                for (int k = 0; k < 3; k++) s.corners[to + k] = (Float.intBitsToFloat(v[i * size + k]) - (k == 1 ? 0 : 0.5F)) * BLOCK;
+                for (int k = 0; k < 2; k++) s.corners[to + 3 + k] = Float.intBitsToFloat(v[i * size + 4 + k]);
+            }
+            int shade = switch (quad.getDirection()) {
+                case UP, DOWN -> 0xFFFFFFFF;
+                case NORTH, SOUTH -> 0xFFCCCCCC;
+                default -> 0xFF999999;
+            };
+            s.colors[q] = quad.isTinted() ? FastColor.ARGB32.multiply(shade, Minecraft.getInstance().getItemColors().getColor(stack, quad.getTintIndex())) : shade;
+        }
+        solids.put(item, s);
         return s;
     }
 
@@ -156,7 +219,7 @@ final class FactoryRenderer {
                 float at = (dist - tile.visibleStart() + (i >= lane.movingFrom() ? behind : 0)) / Belts.TILE;
                 if (tile.kind == Belt.Kind.ENTRY && at < 0.5F || tile.kind == Belt.Kind.EXIT && at > 0.5F) continue;
                 along(tile, side, at);
-                item(sprite(lane.item(i)), light);
+                thing(lane.item(i), light);
             }
         }
     }
@@ -179,6 +242,23 @@ final class FactoryRenderer {
         ax = (float) (Pos.x(b.pos) - cx) + 0.5F + dx * forward - dz * right;
         ay = (float) (Pos.y(b.pos) - cy) + BELT_TOP + up;
         az = (float) (Pos.z(b.pos) - cz) + 0.5F + dz * forward + dx * right;
+    }
+
+    /** Blocks stand on the belt as small blocks. Everything else lies flat. */
+    private void thing(int item, int light) {
+        Solid s = ax * ax + ay * ay + az * az < SOLID_RANGE * SOLID_RANGE ? solid(item) : Solid.NONE;
+        if (s == Solid.NONE) {
+            item(sprite(item), light);
+            return;
+        }
+        items++;
+        int before = tint;
+        float[] c = s.corners;
+        for (int q = 0; q < s.colors.length; q++) {
+            tint = s.colors[q];
+            for (int i = q * 20, end = i + 20; i < end; i += 5) vertex(ax + c[i], ay + c[i + 1], az + c[i + 2], c[i + 3], c[i + 4], light, 1);
+        }
+        tint = before;
     }
 
     /** An item lying flat, always the same way up. */
@@ -249,7 +329,7 @@ final class FactoryRenderer {
             ax = x + ux * reach;
             ay = y + 0.3F;
             az = z + uz * reach;
-            item(sprite(i.held()), light);
+            thing(i.held(), light);
         }
     }
 
@@ -269,20 +349,30 @@ final class FactoryRenderer {
             float a2 = k == 3 || k == 2 ? 1 : -1, b2 = k == 0 || k == 3 ? 1 : -1;
             float px = sx * a2 + ux * b2, py = uy * b2, pz = sz * a2 + uz * b2;
             float shade = k == 0 ? 1 : k == 2 ? 0.55F : 0.75F;
-            vertex(x0 + ox, y0 + oy, z0 + oz, u0, v0, light, shade);
-            vertex(x0 + px, y0 + py, z0 + pz, u1, v0, light, shade);
-            vertex(x1 + px, y1 + py, z1 + pz, u1, v1, light, shade);
             vertex(x1 + ox, y1 + oy, z1 + oz, u0, v1, light, shade);
+            vertex(x1 + px, y1 + py, z1 + pz, u1, v1, light, shade);
+            vertex(x0 + px, y0 + py, z0 + pz, u1, v0, light, shade);
+            vertex(x0 + ox, y0 + oy, z0 + oz, u0, v0, light, shade);
+        }
+        // Thin wires and rods need no ends.
+        if (half < 0.03F) return;
+        for (int end = 0; end < 2; end++) {
+            float x = end == 0 ? x0 : x1, y = end == 0 ? y0 : y1, z = end == 0 ? z0 : z1;
+            for (int k = 0; k < 4; k++) {
+                int j = end == 0 ? k : 3 - k;
+                float a = j == 0 || j == 3 ? 1 : -1, b = j < 2 ? 1 : -1;
+                vertex(x + sx * a + ux * b, y + uy * b, z + sz * a + uz * b, a > 0 ? u0 : u1, b > 0 ? v0 : v1, light, 0.65F);
+            }
         }
     }
 
     // ---- Turrets ----
 
     /** Two barrels that point at the enemy, and a short flash of light while it fires. */
-    private void turret(Turret t, TextureAtlasSprite metal) {
+    private void turret(Turret t, TextureAtlasSprite metal, TextureAtlasSprite armour) {
         ClientFactory.Aim a = ClientFactory.INSTANCE.aims.get(t);
         float dx = t.dir.dx, dy = 0, dz = t.dir.dz, far = 0;
-        double x0 = Pos.x(t.pos) + 0.5, y0 = Pos.y(t.pos) + 0.72, z0 = Pos.z(t.pos) + 0.5;
+        double x0 = Pos.x(t.pos) + 0.5, y0 = Pos.y(t.pos) + HEAD, z0 = Pos.z(t.pos) + 0.5;
         if (a != null) {
             Entity e = a.entity == 0 ? null : level.getEntity(a.entity);
             Vec3 at = e == null ? a.at : e.getPosition(1 - rest).add(0, e.getBbHeight() / 2, 0);
@@ -295,10 +385,14 @@ final class FactoryRenderer {
         }
         int light = light(t.pos);
         float x = (float) (x0 - cx), y = (float) (y0 - cy), z = (float) (z0 - cz), flat = Math.max(1E-3F, Mth.sqrt(dx * dx + dz * dz));
-        beam(x - dx * 0.3F, y - dy * 0.3F, z - dz * 0.3F, x + dx * 0.3F, y + dy * 0.3F, z + dz * 0.3F, 0.2F, metal, light);
+        // The neck stays upright, so that the head never cuts into the base.
+        beam(x, y - HEAD + 0.55F, z, x, y - 0.1F, z, 0.12F, metal, light);
+        beam(x - dx * 0.3F, y - dy * 0.3F, z - dz * 0.3F, x + dx * 0.26F, y + dy * 0.26F, z + dz * 0.26F, 0.19F, armour, light);
+        beam(x + dx * 0.24F, y + dy * 0.24F, z + dz * 0.24F, x + dx * 0.34F, y + dy * 0.34F, z + dz * 0.34F, 0.15F, metal, light);
         for (int side = -1; side <= 1; side += 2) {
             float sx = x - dz / flat * 0.1F * side, sz = z + dx / flat * 0.1F * side;
-            beam(sx, y, sz, sx + dx * 0.85F, y + dy * 0.85F, sz + dz * 0.85F, 0.05F, metal, light);
+            beam(sx + dx * 0.3F, y + dy * 0.3F, sz + dz * 0.3F, sx + dx * 0.85F, y + dy * 0.85F, sz + dz * 0.85F, 0.045F, metal, light);
+            beam(sx + dx * 0.78F, y + dy * 0.78F, sz + dz * 0.78F, sx + dx * 0.9F, y + dy * 0.9F, sz + dz * 0.9F, 0.06F, metal, light);
             long age = a == null ? 99 : ClientFactory.INSTANCE.ticks - a.shot;
             if (age > 4 || (ClientFactory.INSTANCE.ticks + (side > 0 ? 1 : 0)) % 2 == 0) continue;
             float from = 1 + (ClientFactory.INSTANCE.ticks * 3 + 1 - rest) % 4 / 4 * Math.max(0, far - 3), to = Math.min(far, from + 2);
@@ -324,22 +418,53 @@ final class FactoryRenderer {
 
     // ---- Wires ----
 
-    private void wires(Pole p, TextureAtlasSprite s, Frustum view) {
-        for (Pole q : p.wires) {
+    /** Where wires are fixed to a pole. Under a ceiling the top of the pole is hidden, so they start below it. */
+    private float top(Pole p) {
+        if (p.proto.supply() > 9) return 0.98F;
+        BlockPos above = BlockPos.of(p.pos).above();
+        if (level.getBlockState(above).isSolidRender(level, above)) return 0.9F;
+        return p.proto.reach() > 72 ? 1.93F : 1.78F;
+    }
+
+    private static long distance(Pole p, Pole q) {
+        long x = Pos.x(p.pos) - Pos.x(q.pos), y = Pos.y(p.pos) - Pos.y(q.pos), z = Pos.z(p.pos) - Pos.z(q.pos);
+        return x * x + y * y + z * z;
+    }
+
+    /** True when two shorter wires join these poles anyway. The wire is there, but drawing it would only make a tangle. */
+    private static boolean detour(Pole p, Pole q) {
+        long d = distance(p, q);
+        for (Pole r : p.wires) {
+            if (r == q || !q.wires.contains(r)) continue;
+            long a = distance(p, r), b = distance(r, q), most = Math.max(a, b);
+            if (most < d || most == d && Math.min(a, b) < d && r.id < Math.max(p.id, q.id)) return true;
+        }
+        return false;
+    }
+
+    private void string(Factory f) {
+        wires.clear();
+        for (Node n : f.nodes()) {
+            if (!(n instanceof Pole p)) continue;
             // Each wire is in the lists of both ends.
-            if (p.id > q.id || !visible(p.pos, p.proto.reach() / 2.0, WIRE_RANGE, view)) continue;
-            float x0 = (float) (Pos.x(p.pos) - cx) + 0.5F, y0 = (float) (Pos.y(p.pos) - cy) + WIRE_HEIGHT, z0 = (float) (Pos.z(p.pos) - cz) + 0.5F;
-            float dx = Pos.x(q.pos) - Pos.x(p.pos), dy = Pos.y(q.pos) - Pos.y(p.pos), dz = Pos.z(q.pos) - Pos.z(p.pos);
-            float sag = 0.03F * Mth.sqrt(dx * dx + dz * dz);
-            int light = light(p.pos), parts = 6;
-            float lx = x0, ly = y0, lz = z0;
-            for (int i = 1; i <= parts; i++) {
-                float t = (float) i / parts, x = x0 + dx * t, y = y0 + dy * t - sag * 4 * t * (1 - t), z = z0 + dz * t;
-                beam(lx, ly, lz, x, y, z, 0.015F, s, light);
-                lx = x;
-                ly = y;
-                lz = z;
-            }
+            for (Pole q : p.wires) if (p.id < q.id && !detour(p, q)) wires.add(new Wire(p, q));
+        }
+    }
+
+    private void wire(Wire w, TextureAtlasSprite s) {
+        Pole p = w.a, q = w.b;
+        float from = top(p);
+        float x0 = (float) (Pos.x(p.pos) - cx) + 0.5F, y0 = (float) (Pos.y(p.pos) - cy) + from, z0 = (float) (Pos.z(p.pos) - cz) + 0.5F;
+        float dx = Pos.x(q.pos) - Pos.x(p.pos), dy = Pos.y(q.pos) - Pos.y(p.pos) + top(q) - from, dz = Pos.z(q.pos) - Pos.z(p.pos);
+        float sag = 0.03F * Mth.sqrt(dx * dx + dz * dz);
+        int light = light(Pos.add(p.pos, 0, 1, 0)), parts = 6;
+        float lx = x0, ly = y0, lz = z0;
+        for (int i = 1; i <= parts; i++) {
+            float t = (float) i / parts, x = x0 + dx * t, y = y0 + dy * t - sag * 4 * t * (1 - t), z = z0 + dz * t;
+            beam(lx, ly, lz, x, y, z, 0.015F, s, light);
+            lx = x;
+            ly = y;
+            lz = z;
         }
     }
 }

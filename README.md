@@ -63,8 +63,8 @@ frames. Two of the corners are an input block and an output block. They move not
 put ingredients into the input block and take products out of the output block. The rest of the hall is closed to them. Use
 more of these blocks when one is not enough, and click one with an item to let only that item through.
 
-**Big machines:** the blast furnace, distillation tower, steam turbine, big tank, nuclear reactor and cooling tower are built out of single
-blocks. Edges are casing. Faces are casing, glass or ports. The control block sits at the bottom in the middle of the front, and
+**Big machines:** the blast furnace, chemical reactor, assembly line, battery bank, distillation tower, steam turbine, big tank, nuclear reactor
+and cooling tower are built out of single blocks. Edges are casing. Faces are casing, glass or ports. The control block sits at the bottom in the middle of the front, and
 its screen sets the size and says which block is missing. An empty blueprint on the control block shows the whole machine, and
 a click builds it from the inventory. Only full layers inside count.
 
@@ -72,6 +72,9 @@ a click builds it from the inventory. Only full layers inside count.
 |---|---|---|---|
 | Blast furnace | 5 x 5 to 9 x 5 | rings of 8 heating coils around an open middle, hearth left free | 8 electric furnaces per ring |
 | Distillation tower | 5 x 5 to 16 x 5 | layers of 9 trays, free above and below | 1 refinery per layer |
+| Chemical reactor | 5 x 5 to 11 x 5 | stirrers under each other in the middle, free above and below | 4 chemical plants per stirrer |
+| Assembly line | 5 x 5, 9 to 25 long | a track from front to back, and pairs of robot arms beside it | 12 assemblers of level 2 per pair |
+| Battery bank | 3 x 3 x 3 to 9 x 9 x 9 | layers of battery cells | 5 MJ and 300 kW per cell |
 | Steam turbine | 7 x 7 or 9 x 9, 5 to 32 long | a shaft from front to back with rings of blades | 12 steam engines per ring, 24 when 9 wide |
 | Big tank | 3 x 3 x 3 to 15 x 15 x 15 | nothing | 25,000 units per block of space |
 | Nuclear reactor | 7 x 10 x 7 to 15 x 18 x 15, even height | columns of fuel channels, each with a control rod at the top | 10 MW per channel, and more for each column beside it |
@@ -82,6 +85,15 @@ of an output block decides its fluid: petroleum gas leaves at the top, light oil
 block takes the fluid of the pipe in front of it. Sneak and right-click it with an empty hand to choose another one.
 A turbine takes steam from ordinary boilers and joins the network through
 a pole nearby. A hole in the wall stops a machine but loses nothing. Breaking the control block of a tank pours its fluid away.
+
+**Solar power and batteries:** a solar panel makes 60 kW by day under the open sky, less in rain. An accumulator holds 5 MJ. It takes
+what sunlight and steam have to spare and gives it back when the network runs short. Its lights show how full it is, and so do the
+glowing bars behind the glass of a battery bank. A network uses sunlight first, then steam, then batteries.
+
+**Lubricant, blue belts and barrels:** heavy oil becomes lubricant, which goes into electric engines and blue belts. A blue belt
+moves 45 items a second, and its tunnels cross 8 blocks. Assemblers of level 2 and assembly lines take one fluid through a pipe, for
+recipes that need it, but an assembly hall does not. A barrel holds 50 units of a fluid. Chemical plants fill and empty barrels, so fluids can travel on belts.
+A fluid pump moves fluid one way.
 
 **Nuclear power:** uranium lies in patches from 600 blocks away from the start. Use a centrifuge in the air to find the nearest one.
 Only electric drills that get sulfuric acid can mine it. The centrifuge sorts raw uranium, 0.7% of which is the rare kind that
@@ -96,8 +108,12 @@ fuel cells need, and later makes more of it (Uranium Enrichment) or gets some ba
   reactor shuts down, and it can start again when it has cooled to 800 °C.
 - `/gamerule ferroworksMeltdown true`, also a button for new worlds, takes that protection away: at 1,200 °C the reactor explodes.
 
-**Ashen Craters:** a grey land with craters, dead trees and twice as much uranium. It appears only when
-[TerraBlender](https://modrinth.com/mod/terrablender) is installed too, and only in new land.
+**Biomes:** they appear only when [TerraBlender](https://modrinth.com/mod/terrablender) is installed too, and only in new land.
+
+- Ashen Craters: a grey land with craters, dead trees and twice as much uranium.
+- Rust Flats: orange plains with dry grass and iron-stained rock. Patches of iron and copper cover twice the ground, but almost
+  nothing absorbs pollution.
+- Tar Basin: black pools and dead trees under low fog. Large oil fields lie close together. Whoever walks on tar is slow.
 
 **Upgrades:** machines that craft, smelt or drill have an Upgrades tab for 2 or 3 cards. A big machine takes as many
 cards as all the small machines it replaces. Sneak and right-click a machine with cards to put them in.

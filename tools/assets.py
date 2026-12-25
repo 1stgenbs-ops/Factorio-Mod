@@ -1150,7 +1150,7 @@ def sun_and_batteries():
 
 def wild_ground():
     """Rust Flats and Tar Basin."""
-    c = (176, 96, 48)
+    c = (170, 98, 54)
     img = noise(16, c, 0.09, 171)
     rng = random.Random(172)
     for _ in range(16):
@@ -1170,8 +1170,9 @@ def wild_ground():
             for x in range(16):
                 a, b, c = x / 16 * turn, y / 16 * turn, t / frames * turn
                 v = math.sin(a + 1.4 * math.sin(b + c)) + 0.7 * math.sin(2 * b + a - c)
-                k = 17 + 5 * v + (26 if v > 1.45 else 0)
-                img.putpixel((x, y + 16 * t), (round(k + 1), round(k), round(k + 4 + (8 if v > 1.45 else 0)), 255))
+                shine = max(0, v - 1.5) * 60
+                k = 16 + 5 * v + shine
+                img.putpixel((x, y + 16 * t), (round(k + 1), round(k), round(k + 4 + shine * 0.3), 255))
     save(img, "block/tar")
     write(ASSETS / "textures/block/tar.png.mcmeta", {"animation": {"frametime": 9, "interpolate": True}})
     for name in ("rust_soil", "rust_rock", "tar"):
@@ -1179,7 +1180,7 @@ def wild_ground():
         if name == "tar":
             parent = {"parent": "minecraft:block/block", "textures": {"all": f"{ID}:block/tar", "particle": f"{ID}:block/tar"}, "elements": [box((0, 0, 0), (16, 15, 16), "all")]}
         write(ASSETS / f"models/block/{name}.json", parent)
-        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
+        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": [ref(name, y) for y in TURN.values()]}})
         item_model(name, name)
 
 
@@ -1283,9 +1284,13 @@ def oil():
 
     soil = noise(16, (58, 50, 44), 0.14, 88)
     d, rng = ImageDraw.Draw(soil), random.Random(89)
-    for _ in range(7):
-        x, y = rng.randrange(0, 13), rng.randrange(0, 13)
-        d.ellipse((x, y, x + 3, y + 2), (30, 27, 28))
+    # Stains with ragged edges that go on in the next block.
+    spots = [(rng.uniform(0, 16), rng.uniform(0, 16), rng.uniform(1.4, 3.4)) for _ in range(6)]
+    for y in range(16):
+        for x in range(16):
+            v = max(1 - math.hypot((x - sx + 8) % 16 - 8, (y - sy + 8) % 16 - 8) / r for sx, sy, r in spots) + rng.uniform(-0.18, 0.18)
+            if v > 0:
+                soil.putpixel((x, y), shade((42, 37, 35) if v < 0.3 else (29, 26, 28), rng.uniform(0.9, 1.1)) + (255,))
     save(soil, "block/oily_ground")
     seep = noise(16, (40, 35, 34), 0.12, 90)
     d = ImageDraw.Draw(seep)
@@ -1296,7 +1301,7 @@ def oil():
     save(seep, "block/oil_seep")
     for name in ("oily_ground", "oil_seep"):
         write(ASSETS / f"models/block/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{name}"}})
-        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": ref(name)}})
+        write(ASSETS / f"blockstates/{name}.json", {"variants": {"": [ref(name, y) for y in TURN.values()] if name == "oily_ground" else ref(name)}})
         item_model(name, name)
 
     for i, (kind, (_, k)) in enumerate(FLUIDS.items()):
@@ -2105,8 +2110,8 @@ def worldgen():
 
 def biomes():
     """Wild land. TerraBlender puts it into the world, but the biomes are there without it, too."""
-    def placed(file, *placement, feature=None):
-        write(DATA / ID / f"worldgen/placed_feature/{file}.json", {"feature": f"{ID}:{feature or file}", "placement": [*placement, {"type": "minecraft:biome"}]})
+    def placed(file, *placement):
+        write(DATA / ID / f"worldgen/placed_feature/{file}.json", {"feature": f"{ID}:{file}", "placement": [*placement, {"type": "minecraft:biome"}]})
 
     def configured(file, kind, config):
         write(DATA / ID / f"worldgen/configured_feature/{file}.json", {"type": kind, "config": config})
@@ -2127,18 +2132,22 @@ def biomes():
     placed("tar_pool", {"type": "minecraft:count", "count": 3}, square, height("OCEAN_FLOOR_WG"))
     configured("rust_boulder", "minecraft:forest_rock", {"state": {"Name": name("rust_rock")}})
     placed("rust_boulder", one_in(3), square, height("OCEAN_FLOOR"))
-    configured("dead_tree", "minecraft:tree", {
-        "trunk_provider": state("minecraft:dark_oak_log", axis="y"), "foliage_provider": state("minecraft:air"), "dirt_provider": state(f"{ID}:ash_rock"),
-        "trunk_placer": {"type": "minecraft:forking_trunk_placer", "base_height": 4, "height_rand_a": 2, "height_rand_b": 2},
-        "foliage_placer": {"type": "minecraft:blob_foliage_placer", "radius": 0, "offset": 0, "height": 0},
-        "minimum_size": {"type": "minecraft:two_layers_feature_size", "limit": 1, "lower_size": 0, "upper_size": 1},
-        "decorators": [], "ignore_vines": True, "force_dirt": False})
+    def tree(ground):
+        return {
+            "trunk_provider": state("minecraft:dark_oak_log", axis="y"), "foliage_provider": state("minecraft:air"), "dirt_provider": state(name(ground)),
+            "trunk_placer": {"type": "minecraft:forking_trunk_placer", "base_height": 4, "height_rand_a": 2, "height_rand_b": 2},
+            "foliage_placer": {"type": "minecraft:blob_foliage_placer", "radius": 0, "offset": 0, "height": 0},
+            "minimum_size": {"type": "minecraft:two_layers_feature_size", "limit": 1, "lower_size": 0, "upper_size": 1},
+            "decorators": [], "ignore_vines": True, "force_dirt": False}
+
+    configured("dead_tree", "minecraft:tree", tree("ash_rock"))
+    configured("tar_tree", "minecraft:tree", tree("oily_ground"))
 
     def on(*blocks):
         return {"type": "minecraft:block_predicate_filter", "predicate": {"type": "minecraft:matching_blocks", "offset": [0, -1, 0], "blocks": [name(b) for b in blocks]}}
 
     placed("dead_tree", one_in(2), square, height("OCEAN_FLOOR"), on("ash", "ash_rock"))
-    placed("tar_tree", {"type": "minecraft:count", "count": 2}, square, height("OCEAN_FLOOR"), on("oily_ground", "minecraft:mud"), feature="dead_tree")
+    placed("tar_tree", {"type": "minecraft:count", "count": 2}, square, height("OCEAN_FLOOR"), on("oily_ground", "minecraft:mud"))
     write(DATA / "minecraft/tags/block/dead_bush_may_place_on.json", {"values": [name("ash"), name("ash_rock"), name("rust_soil"), name("oily_ground"), "minecraft:mud"]})
     # Dry grass grows on it.
     write(DATA / "minecraft/tags/block/dirt.json", {"values": [name("rust_soil")]})
@@ -2169,8 +2178,8 @@ def biomes():
         "particle": {"options": {"type": "minecraft:white_ash"}, "probability": 0.008}},
         [f"{ID}:crater"], [], ["minecraft:patch_dead_bush_badlands", f"{ID}:dead_tree"])
     biome("rust_flats", 1.6, 0.0, {
-        "sky_color": 0xA8B4C0, "fog_color": 0xDCB48C, "water_color": 0x8A6A44, "water_fog_color": 0x4A3420, "grass_color": 0xC8A050, "foliage_color": 0xB08A48},
-        [], [f"{ID}:rust_boulder"], ["minecraft:patch_grass_savanna", "minecraft:patch_dead_bush"], [spawn("rabbit", 4, 2, 3), spawn("armadillo", 6, 2, 3)])
+        "sky_color": 0xA8B4C0, "fog_color": 0xDCB48C, "water_color": 0x8A6A44, "water_fog_color": 0x4A3420, "grass_color": 0xEAB860, "foliage_color": 0xC89A50},
+        [], [f"{ID}:rust_boulder"], ["minecraft:patch_grass_plain", "minecraft:patch_dead_bush"], [spawn("rabbit", 4, 2, 3), spawn("armadillo", 6, 2, 3)])
     biome("tar_basin", 0.9, 0.4, {
         "sky_color": 0x6E7272, "fog_color": 0x4C4E4A, "water_color": 0x2E2C26, "water_fog_color": 0x0E0D0B, "grass_color": 0x4E4C34, "foliage_color": 0x46442E,
         "particle": {"options": {"type": "minecraft:ash"}, "probability": 0.004}},

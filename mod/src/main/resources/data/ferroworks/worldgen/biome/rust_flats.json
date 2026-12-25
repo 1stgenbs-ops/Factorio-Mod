@@ -8,8 +8,8 @@
     "fog_color": 14464140,
     "water_color": 9071172,
     "water_fog_color": 4863008,
-    "grass_color": 13148240,
-    "foliage_color": 11569736,
+    "grass_color": 15382624,
+    "foliage_color": 13146704,
     "mood_sound": {
       "sound": "minecraft:ambient.cave",
       "tick_delay": 6000,
@@ -73,7 +73,7 @@
     ],
     [
       "minecraft:glow_lichen",
-      "minecraft:patch_grass_savanna",
+      "minecraft:patch_grass_plain",
       "minecraft:patch_dead_bush"
     ],
     []

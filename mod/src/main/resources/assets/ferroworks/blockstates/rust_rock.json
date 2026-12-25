@@ -1,7 +1,21 @@
 {
   "variants": {
-    "": {
-      "model": "ferroworks:block/rust_rock"
-    }
+    "": [
+      {
+        "model": "ferroworks:block/rust_rock"
+      },
+      {
+        "model": "ferroworks:block/rust_rock",
+        "y": 90
+      },
+      {
+        "model": "ferroworks:block/rust_rock",
+        "y": 180
+      },
+      {
+        "model": "ferroworks:block/rust_rock",
+        "y": 270
+      }
+    ]
   }
 }

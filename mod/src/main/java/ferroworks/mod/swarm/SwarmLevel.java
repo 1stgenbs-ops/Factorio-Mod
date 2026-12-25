@@ -8,6 +8,7 @@ import ferroworks.core.swarm.Cell;
 import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Terrain;
+import ferroworks.core.swarm.Worm;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Ferroworks;
@@ -48,6 +49,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -89,6 +91,8 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     private static final int APPEAR = 72;
     private static final int GUARDS = 7, CROWD = 6, GUARD_RANGE = 64;
     private static final int WATCH = 8;
+    /** Blocks from the start, beyond the land without nests, at which worms are as strong as they get. */
+    private static final int WORM_COUNTRY = 5000;
     private static final int ALARM = 1200;
 
     public final Hive hive;
@@ -282,7 +286,10 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
 
     void nestPlaced(BlockPos p) {
         if (quiet || nestAt(p) != null) return;
-        hive.found(p.getX(), p.getZ()).y = p.getY();
+        Hive.Nest n = hive.found(p.getX(), p.getZ());
+        n.y = p.getY();
+        // One that somebody has put down stays alone.
+        n.worms = true;
     }
 
     void nestGone(BlockPos p) {
@@ -308,9 +315,40 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     private void second() {
         boolean attacks = !peaceful() && level.getGameRules().getBoolean(ATTACKS);
         hive.second(!level.players().isEmpty(), attacks);
-        if (peaceful() || level.players().isEmpty()) return;
-        for (Hive.Nest n : List.copyOf(hive.nests())) if (n.y != Hive.NO_HEIGHT) guard(n);
+        if (peaceful()) {
+            // They are gone, but come back with the others.
+            for (Hive.Nest n : hive.nests()) n.worms = false;
+            return;
+        }
+        if (level.players().isEmpty()) return;
+        for (Hive.Nest n : List.copyOf(hive.nests())) {
+            if (n.y == Hive.NO_HEIGHT) continue;
+            if (!n.worms) worms(n);
+            guard(n);
+        }
         for (Hive.Group g : List.copyOf(hive.groups())) lead(g);
+    }
+
+    /** Gives a nest its worms, once. The further from the start and the more evolved the enemies, the stronger they are. */
+    private void worms(Hive.Nest n) {
+        if (!level.isPositionEntityTicking(new BlockPos(n.x, 0, n.z))) return;
+        n.worms = true;
+        BlockPos start = DepositMap.of(level).centre();
+        double far = (Math.hypot(n.x - start.getX(), n.z - start.getZ()) - WorldRules.safe(level.getGameRules())) / WORM_COUNTRY;
+        double danger = Math.min(1, Math.max(far, hive.evolution()));
+        int count = level.random.nextInt(danger < 0.3 ? 2 : 3) - level.getEntitiesOfClass(WormMob.class, new AABB(new BlockPos(n.x, n.y, n.z)).inflate(10)).size();
+        for (int i = 0; i < 16 && count > 0; i++) {
+            double angle = level.random.nextDouble() * Math.PI * 2, away = 5 + level.random.nextDouble() * 4;
+            int x = n.x + (int) Math.round(Math.cos(angle) * away), z = n.z + (int) Math.round(Math.sin(angle) * away);
+            if (!level.isPositionEntityTicking(new BlockPos(x, 0, z))) continue;
+            int y = ground(x, z);
+            if (y == Hive.NO_HEIGHT || Math.abs(y - n.y) > 5) continue;
+            WormMob w = Content.WORMS.get(Worm.pick(danger, level.random::nextLong)).get().create(level);
+            w.moveTo(x + 0.5, y + 1, z + 0.5, level.random.nextFloat() * 360, 0);
+            if (!level.noCollision(w)) continue;
+            level.addFreshEntity(w);
+            count--;
+        }
     }
 
     private void guard(Hive.Nest n) {
@@ -318,7 +356,7 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         if (n.cooldown > 0 || n.guards >= GUARDS || !level.isPositionEntityTicking(new BlockPos(n.x, 0, n.z))) return;
         Vec3 at = new Vec3(n.x + 0.5, n.y, n.z + 0.5);
         if (level.getNearestPlayer(at.x, at.y, at.z, GUARD_RANGE, false) == null) return;
-        if (level.getEntitiesOfClass(Skitter.class, new net.minecraft.world.phys.AABB(at, at).inflate(8)).size() >= CROWD) return;
+        if (level.getEntitiesOfClass(Skitter.class, new AABB(at, at).inflate(8)).size() >= CROWD) return;
         for (int i = 0; i < 8; i++) {
             int x = n.x + level.random.nextInt(9) - 4, z = n.z + level.random.nextInt(9) - 4;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
@@ -439,7 +477,19 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         return new Vec3(Pos.x(pos) + 0.5, Pos.y(pos) + 0.8, Pos.z(pos) + 0.5);
     }
 
-    private static boolean hostile(Entity e) {
+    /** The nearest building in sight that spitters or worms may spit at, or null. */
+    BlockPos prey(Vec3 from, int range, boolean turretsOnly) {
+        List<Vec3> near = new ArrayList<>();
+        for (Node n : turretsOnly ? factory.turrets() : factory.nodes()) {
+            Vec3 at = Vec3.atCenterOf(BlockPos.of(n.pos));
+            if (at.distanceToSqr(from) <= range * range) near.add(at);
+        }
+        near.sort(Comparator.comparingDouble(at -> at.distanceToSqr(from)));
+        for (int i = 0; i < Math.min(6, near.size()); i++) if (sees(from, near.get(i))) return BlockPos.containing(near.get(i));
+        return null;
+    }
+
+    public static boolean hostile(Entity e) {
         return e instanceof Enemy && !(e instanceof NeutralMob);
     }
 
@@ -498,13 +548,39 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
             e.setDeltaMovement(speed);
             if (!e.isAlive()) by.lost();
         } else {
-            Hive.Nest n = hive.nest(-foe);
-            n.health -= damage;
-            BlockPos p = new BlockPos(n.x, n.y, n.z);
-            level.destroyBlockProgress(crack(p), p, n.health <= 0 ? -1 : 9 - n.health * 9 / Hive.NEST_HEALTH);
-            if (n.health > 0) return;
-            level.destroyBlock(p, false);
-            by.lost();
+            if (hurt(hive.nest(-foe), damage)) by.lost();
+        }
+    }
+
+    /** Returns true when the nest is destroyed. */
+    private boolean hurt(Hive.Nest n, int damage) {
+        n.health -= damage;
+        BlockPos p = new BlockPos(n.x, n.y, n.z);
+        level.destroyBlockProgress(crack(p), p, n.health <= 0 ? -1 : 9 - n.health * 9 / Hive.NEST_HEALTH);
+        if (n.health > 0) return false;
+        level.destroyBlock(p, false);
+        return true;
+    }
+
+    // ---- Weapons of players ----
+
+    /** Hurts the nest in this block, if there is one, and makes everything that lives around it angry. */
+    public void shootNest(BlockPos p, int damage, LivingEntity by) {
+        Hive.Nest n = nestAt(p);
+        if (n == null) return;
+        hurt(n, damage);
+        if (by == null || !by.canBeSeenAsEnemy()) return;
+        for (Skitter s : level.getEntitiesOfClass(Skitter.class, new AABB(p).inflate(12))) if (!s.marches() && s.getTarget() == null) s.setTarget(by);
+    }
+
+    /** Hurts all nests in reach of an explosion. */
+    public void blastNests(Vec3 at, double radius, int damage, LivingEntity by) {
+        long cell = Cell.at((int) Math.floor(at.x), (int) Math.floor(at.z));
+        for (int i = 0; i < 9; i++) {
+            for (Hive.Nest n : List.copyOf(hive.nestsIn(Cell.of(Cell.x(cell) + i % 3 - 1, Cell.z(cell) + i / 3 - 1)))) {
+                BlockPos p = new BlockPos(n.x, n.y, n.z);
+                if (n.y != Hive.NO_HEIGHT && level.isLoaded(p) && new AABB(p).distanceToSqr(at) <= radius * radius) shootNest(p, damage, by);
+            }
         }
     }
 }

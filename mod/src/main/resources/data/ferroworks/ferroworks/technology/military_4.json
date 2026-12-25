@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:cluster_grenade",
+  "requires": [
+    "ferroworks:military_3",
+    "ferroworks:explosives"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 150,
+  "seconds": 45,
+  "unlocks": [
+    "ferroworks:cluster_grenade",
+    "ferroworks:piercing_shells"
+  ]
+}

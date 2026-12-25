@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:grenade",
+      "count": 7
+    },
+    {
+      "item": "ferroworks:explosives",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:cluster_grenade",
+      "count": 1
+    }
+  ]
+}

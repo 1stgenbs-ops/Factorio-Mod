@@ -1,0 +1,14 @@
+{
+  "icon": "ferroworks:submachine_gun",
+  "requires": [],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 10,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:submachine_gun",
+    "ferroworks:shotgun",
+    "ferroworks:shotgun_shells"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "OOO",
+    "POP"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "O": {
+      "item": "minecraft:coal"
+    }
+  },
+  "result": {
+    "id": "ferroworks:grenade",
+    "count": 1
+  }
+}

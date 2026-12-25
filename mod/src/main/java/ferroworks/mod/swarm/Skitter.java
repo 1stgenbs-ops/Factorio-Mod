@@ -29,7 +29,7 @@ import java.util.EnumSet;
 
 /**
  * An enemy. It lives at a nest, or walks with a group to a factory. In a group it follows the shared direction
- * map, so hundreds of them need no path of their own.
+ * map, so hundreds of them need no path of their own. Half of the species bite, the others spit acid.
  */
 public final class Skitter extends Monster {
     /** Ticks without getting anywhere after which one leaves its group. */
@@ -41,28 +41,34 @@ public final class Skitter extends Monster {
     /** Set together with one of them. */
     private SwarmLevel swarm;
     private int bite;
+    /** Only for one that spits. */
+    private Spit spit;
 
     public Skitter(EntityType<? extends Skitter> type, Level level, Species species) {
         super(type, level);
         this.species = species;
-        xpReward = 1 + species.ordinal() * 4;
+        xpReward = 1 + species.size() * 4;
+        // Not with the other goals, because those are made before the species is known.
+        if (level.isClientSide) return;
+        if (species.spits()) {
+            spit = new Spit(this, species.range, species.damage, species.attackTicks, 0.8, () -> group == 0,
+                    () -> group == 0 ? null : swarm.prey(getEyePosition(), species.range, true));
+            goalSelector.addGoal(1, spit);
+        } else {
+            goalSelector.addGoal(1, new Bite());
+        }
     }
 
     public static AttributeSupplier.Builder attributes(Species s) {
-        double speed = switch (s) {
-            case SMALL -> 0.35;
-            case MEDIUM, BIG -> 0.38;
-            case GIANT -> 0.42;
-        };
+        double speed = new double[]{0.35, 0.38, 0.38, 0.42}[s.size()] * (s.spits() ? 0.85 : 1);
         return createMonsterAttributes().add(Attributes.MAX_HEALTH, (double) s.health / Species.POINTS)
                 .add(Attributes.ATTACK_DAMAGE, (double) s.damage / Species.POINTS).add(Attributes.MOVEMENT_SPEED, speed)
                 .add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.FOLLOW_RANGE, 24)
-                .add(Attributes.KNOCKBACK_RESISTANCE, s.ordinal() * 0.3).add(Attributes.SAFE_FALL_DISTANCE, 6);
+                .add(Attributes.KNOCKBACK_RESISTANCE, s.size() * 0.3).add(Attributes.SAFE_FALL_DISTANCE, 6);
     }
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1, new Bite());
         goalSelector.addGoal(2, new March());
         goalSelector.addGoal(5, new RandomStrollGoal(this, 0.6));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8));
@@ -140,6 +146,10 @@ public final class Skitter extends Monster {
 
     private void bite(BlockPos p) {
         getLookControl().setLookAt(Vec3.atCenterOf(p));
+        if (spit != null) {
+            spit.spit(Vec3.atCenterOf(p));
+            return;
+        }
         if (bite > 0) return;
         bite = species.attackTicks;
         swing(InteractionHand.MAIN_HAND);
@@ -266,6 +276,6 @@ public final class Skitter extends Monster {
 
     @Override
     public float getVoicePitch() {
-        return 0.9F - species.ordinal() * 0.15F + random.nextFloat() * 0.1F;
+        return (species.spits() ? 1.1F : 0.9F) - species.size() * 0.15F + random.nextFloat() * 0.1F;
     }
 }

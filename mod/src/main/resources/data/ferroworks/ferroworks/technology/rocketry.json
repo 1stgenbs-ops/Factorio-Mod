@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:rocket_launcher",
+  "requires": [
+    "ferroworks:explosives",
+    "ferroworks:flamethrowers"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 120,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:rocket_launcher",
+    "ferroworks:rocket"
+  ]
+}

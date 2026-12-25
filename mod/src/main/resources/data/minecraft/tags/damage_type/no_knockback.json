@@ -1,5 +1,9 @@
 {
   "values": [
-    "ferroworks:bullet"
+    "ferroworks:bullet",
+    "ferroworks:shot",
+    "ferroworks:flame",
+    "ferroworks:poison",
+    "ferroworks:acid"
   ]
 }

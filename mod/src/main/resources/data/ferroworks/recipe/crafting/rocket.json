@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 4,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:explosives",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:rocket",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "CC",
+    "PP"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    }
+  },
+  "result": {
+    "id": "ferroworks:shotgun_shells",
+    "count": 1
+  }
+}

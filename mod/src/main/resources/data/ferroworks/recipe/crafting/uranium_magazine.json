@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:piercing_magazine",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:uranium_238",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:uranium_magazine",
+      "count": 1
+    }
+  ]
+}

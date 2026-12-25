@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:grenade",
+  "requires": [
+    "ferroworks:military",
+    "ferroworks:piercing_rounds"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 20,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:grenade"
+  ]
+}

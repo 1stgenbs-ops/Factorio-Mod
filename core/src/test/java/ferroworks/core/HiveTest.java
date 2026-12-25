@@ -5,6 +5,7 @@ import ferroworks.core.swarm.Cell;
 import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Pollution;
 import ferroworks.core.swarm.Species;
+import ferroworks.core.swarm.Worm;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -147,12 +148,21 @@ class HiveTest {
     void evolutionBringsStrongerEnemies() {
         Random r = new Random(1);
         for (int i = 0; i < 1000; i++) assertEquals(Species.SMALL, Species.pick(0.1, r));
-        int[] n = new int[4];
+        int[] n = new int[Species.ALL.length];
         for (int i = 0; i < 80_000; i++) n[Species.pick(1, r).ordinal()]++;
         assertEquals(0, n[0]);
-        assertEquals(0.125, n[1] / 80_000.0, 0.01);
-        assertEquals(0.5, n[2] / 80_000.0, 0.01);
-        assertEquals(0.375, n[3] / 80_000.0, 0.01);
+        // Two thirds bite and one third spits.
+        assertEquals(0.125 * 2 / 3, n[1] / 80_000.0, 0.01);
+        assertEquals(0.5 * 2 / 3, n[2] / 80_000.0, 0.01);
+        assertEquals(0.375 * 2 / 3, n[3] / 80_000.0, 0.01);
+        assertEquals(0, n[4]);
+        assertEquals(0.125 / 3, n[5] / 80_000.0, 0.01);
+        assertEquals(0.5 / 3, n[6] / 80_000.0, 0.01);
+        assertEquals(0.375 / 3, n[7] / 80_000.0, 0.01);
+        for (int i = 0; i < 1000; i++) {
+            assertEquals(Worm.SMALL, Worm.pick(0.2, r));
+            assertTrue(Worm.pick(0.6, r).ordinal() >= 1 && Worm.pick(0.6, r).ordinal() <= 2);
+        }
 
         Hive h = new Hive(new Pollution(), new Island());
         h.remove(h.found(0, 0), true);
@@ -176,6 +186,7 @@ class HiveTest {
         Hive h = new Hive(f.pollution, new Island());
         Hive.Nest n = h.found(400, 10);
         h.found(500, 10).y = 70;
+        n.worms = true;
         h.seen.add(7L);
         for (int i = 0; i < 1200 && h.groups().isEmpty(); i++) {
             f.pollution.add(n.cell(), Pollution.UNIT);
@@ -194,6 +205,37 @@ class HiveTest {
         assertEquals(g.size(), l.group(g.id).size());
         assertEquals(0, l.group(g.id).out[0]);
         assertTrue(l.seen.contains(7L));
+        assertTrue(l.nest(n.id).worms);
+    }
+
+    /** Worlds from before there were spitters know four species. */
+    @Test
+    void recordsOfTheFirstFormatStillLoad() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeInt(1);
+        new Pollution().save(out);
+        out.writeDouble(0.4);
+        out.writeLong(9);
+        out.writeInt(100);
+        out.writeInt(0);
+        out.writeInt(1);
+        out.writeLong(3);
+        for (int v : new int[]{400, 10, 70, 350}) out.writeInt(v);
+        out.writeLong(0);
+        for (int v : new int[]{1, -1, 4, 3, 2, 1}) out.writeInt(v);
+        out.writeInt(1);
+        out.writeLong(5);
+        for (int v : new int[]{300, 10}) out.writeInt(v);
+        out.writeLong(Cell.at(0, 0));
+        for (int v : new int[]{0, 6, 0, 0, 1}) out.writeInt(v);
+        Hive h = new Hive(new Pollution(), new Island());
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        h.load(in);
+        assertEquals(0, in.available());
+        assertEquals(10, h.nest(3).waiting());
+        assertFalse(h.nest(3).worms);
+        assertEquals(7, h.group(5).size());
     }
 
     /** One enemy that stands still. */

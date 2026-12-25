@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 3,
+  "ingredients": [
+    {
+      "tag": "c:plates/copper",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:shotgun_shells",
+      "count": 1
+    }
+  ]
+}

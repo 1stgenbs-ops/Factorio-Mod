@@ -1,0 +1,26 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "PPG",
+    "CCW"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "W": {
+      "item": "minecraft:stripped_oak_log"
+    }
+  },
+  "result": {
+    "id": "ferroworks:shotgun",
+    "count": 1
+  }
+}

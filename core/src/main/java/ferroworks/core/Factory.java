@@ -317,6 +317,10 @@ public final class Factory {
         loose.add(b);
     }
 
+    public List<Turret> turrets() {
+        return Collections.unmodifiableList(turrets);
+    }
+
     /** The control blocks of all big machines. */
     public List<Body> bodies() {
         return Collections.unmodifiableList(bodies);

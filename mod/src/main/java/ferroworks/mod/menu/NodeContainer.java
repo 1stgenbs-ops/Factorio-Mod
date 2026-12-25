@@ -101,10 +101,11 @@ public final class NodeContainer implements Container {
         }
     }
 
+    /** Machines may hold more in a slot than a stack of the game may have, and a larger stack in a hand could not be saved. */
     @Override
     public ItemStack removeItem(int slot, int amount) {
         ItemStack all = getItem(slot);
-        ItemStack taken = all.split(amount);
+        ItemStack taken = all.split(Math.min(amount, all.getMaxStackSize()));
         if (!taken.isEmpty()) setItem(slot, all);
         return taken;
     }

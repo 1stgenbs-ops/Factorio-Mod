@@ -1046,7 +1046,7 @@
   "message.ferroworks.circuit.count": "Count",
   "message.ferroworks.circuit.one": "1",
   "message.ferroworks.circuit.choose": "Choose",
-  "message.ferroworks.circuit.pick": "Choose a signal",
+  "message.ferroworks.circuit.search": "Type to search",
   "message.ferroworks.circuit.clear": "Clear",
   "message.ferroworks.circuit.condition.on": "Circuit condition: on",
   "message.ferroworks.circuit.condition.off": "Circuit condition: off",

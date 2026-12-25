@@ -4,19 +4,23 @@ import ferroworks.core.circuit.Circuits;
 import ferroworks.core.circuit.Signals;
 import ferroworks.core.node.Combinator;
 import ferroworks.mod.Content;
+import ferroworks.mod.Ferroworks;
 import ferroworks.mod.menu.NodeMenu;
 import ferroworks.mod.net.Packets;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +31,8 @@ import java.util.Locale;
  * condition of a machine, and the signals that come in and go out.
  */
 final class CircuitPanel {
-    private static final int W = 176, ROW = 18;
+    static final int W = 176;
+    private static final int ROW = 18;
     private final NodeMenu menu;
     private final Font font;
     private int x, y, h;
@@ -35,6 +40,9 @@ final class CircuitPanel {
     private int picking;
     private int scroll;
     private List<String> choices = List.of();
+    /** All signals that can be chosen now, and what the player has typed to find one. */
+    private List<String> all = List.of();
+    private String search = "";
 
     CircuitPanel(NodeMenu menu, Font font) {
         this.menu = menu;
@@ -44,6 +52,23 @@ final class CircuitPanel {
     void place(int x, int y) {
         this.x = x;
         this.y = y;
+    }
+
+    Rect2i area() {
+        return new Rect2i(x, y, W, height());
+    }
+
+    /** The strip with the title, unless a signal is being chosen there. */
+    boolean titleAt(double mx, double my) {
+        return picking == 0 && over(mx, my, x, y, W, 17);
+    }
+
+    /** Two small lamps for the tab: whether a red and a green wire are joined to this block. */
+    void lamps(GuiGraphics g, int lx, int ly) {
+        Packets.CircuitState st = state();
+        int colors = st == null ? 0 : st.colors();
+        if ((colors & 1) != 0) g.fill(lx, ly, lx + 4, ly + 4, 0xFFD93B3B);
+        if ((colors & 2) != 0) g.fill(lx, ly + 6, lx + 4, ly + 10, 0xFF35B84B);
     }
 
     private Packets.CircuitState state() {
@@ -266,17 +291,22 @@ final class CircuitPanel {
         List<String> list = new ArrayList<>();
         for (String v : Signals.VIRTUALS) if (special || !Signals.isSpecial(v)) list.add(v);
         for (String f : Content.FLUIDS) list.add(Signals.fluid(f));
-        for (Item item : BuiltInRegistries.ITEM) {
+        // What a factory works with comes before the items of the game and of other mods.
+        for (boolean own : new boolean[] {true, false}) for (Item item : BuiltInRegistries.ITEM) {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-            if (item != Items.AIR) list.add(id.toString());
+            if (item != Items.AIR && id.getNamespace().equals(Ferroworks.ID) == own) list.add(id.toString());
         }
         return list;
     }
 
     private void picker(GuiGraphics g, int mouseX, int mouseY) {
+        // Above the item pictures of what lies behind it.
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200);
         NodeScreen.panel(g, x, y, W, 22 + 9 * ROW);
-        g.drawString(font, Component.translatable("message.ferroworks.circuit.pick"), x + 8, y + 6, 0xFFE0E6EA, false);
-        g.drawString(font, Component.translatable("message.ferroworks.circuit.clear").withStyle(ChatFormatting.GRAY), x + W - 8 - font.width(Component.translatable("message.ferroworks.circuit.clear")), y + 6, 0xFFB0BEC5, false);
+        if (search.isEmpty()) g.drawString(font, Component.translatable("message.ferroworks.circuit.search"), x + 8, y + 6, 0xFF78848E, false);
+        else g.drawString(font, font.plainSubstrByWidth(search, W - 28 - clearWidth(), true) + "_", x + 8, y + 6, 0xFFE0E6EA, false);
+        g.drawString(font, Component.translatable("message.ferroworks.circuit.clear").withStyle(ChatFormatting.GRAY), x + W - 8 - clearWidth(), y + 6, 0xFFB0BEC5, false);
         for (int i = 0; i < 9; i++) {
             int at = scroll + i;
             if (at >= choices.size()) break;
@@ -288,18 +318,51 @@ final class CircuitPanel {
             if (font.width(name) > W - 36) name = font.plainSubstrByWidth(name, W - 40) + "…";
             g.drawString(font, name, x + 28, ry + 4, 0xFFE0E6EA, false);
         }
+        g.pose().popPose();
+    }
+
+    private int clearWidth() {
+        return font.width(Component.translatable("message.ferroworks.circuit.clear"));
+    }
+
+    /** Shows only signals with all of the typed words in their name or id. */
+    private void find(String text) {
+        search = text;
+        scroll = 0;
+        String[] words = text.toLowerCase(Locale.ROOT).strip().split("\\s+");
+        choices = text.isBlank() ? all : all.stream().filter(s -> {
+            String name = label(s).getString().toLowerCase(Locale.ROOT) + " " + s;
+            for (String w : words) if (!name.contains(w)) return false;
+            return true;
+        }).toList();
+    }
+
+    /** A typed letter. Returns true while a signal is being chosen. */
+    boolean typed(char c) {
+        if (picking == 0) return false;
+        if (StringUtil.isAllowedChatCharacter(c) && search.length() < 40) find(search + c);
+        return true;
+    }
+
+    /** A pressed key. While a signal is being chosen, all keys belong to the search. */
+    boolean key(int key) {
+        if (picking == 0) return false;
+        if (key == GLFW.GLFW_KEY_ESCAPE) picking = 0;
+        else if (key == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) find(search.substring(0, search.length() - 1));
+        else if (key == GLFW.GLFW_KEY_ENTER && !search.isBlank() && !choices.isEmpty()) choose(choices.get(0));
+        return true;
     }
 
     boolean scroll(double mx, double my, double dy) {
         if (picking == 0 || !over(mx, my, x, y, W, 22 + 9 * ROW)) return false;
-        scroll = Math.max(0, Math.min(Math.max(0, choices.size() - 9), scroll - (int) Math.signum(dy)));
+        scroll = Math.max(0, Math.min(Math.max(0, choices.size() - 9), scroll - (int) Math.signum(dy) * (Screen.hasShiftDown() ? 9 : 1)));
         return true;
     }
 
     private void pick(int what, boolean special) {
         picking = what;
-        scroll = 0;
-        choices = allSignals(special);
+        all = allSignals(special);
+        find("");
     }
 
     /** Returns true when the click was for this panel. */
@@ -310,7 +373,7 @@ final class CircuitPanel {
                 return false;
             }
             if (my < y + 18) {
-                choose("");
+                if (mx >= x + W - 12 - clearWidth()) choose("");
                 return true;
             }
             int i = (int) ((my - (y + 20)) / ROW);
@@ -320,7 +383,7 @@ final class CircuitPanel {
         if (!over(mx, my, x, y, W, height())) return false;
         Circuits.Setup s = setup();
         int step = button == 1 ? -1 : 1;
-        int big = Minecraft.getInstance().options.keyShift.isDown() ? 10 : 1;
+        int big = Screen.hasShiftDown() ? 10 : 1;
         int top = y + 22;
         if (constant()) {
             if (over(mx, my, x + 8, top, 60, 14)) edit(NodeMenu.C_ON, 0, 0, "");

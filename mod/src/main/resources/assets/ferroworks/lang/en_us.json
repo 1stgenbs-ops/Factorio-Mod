@@ -1210,5 +1210,14 @@
   "message.ferroworks.train.signal_green": "Green: the track behind it is free",
   "message.ferroworks.train.signal_red": "Red: another train is in the track behind it",
   "jei.ferroworks.info.railway": "Lay rails, which join each other. Put train stops next to the track and name them. Put a locomotive and wagons on the rails; cars next to each other couple. In the locomotive window add stops to the schedule, choose when it leaves each stop, and switch it to automatic. Inserters and pumps reach wagons only while the train stands at a train stop. Sneak-right-click a car to take it back.",
-  "jei.ferroworks.info.rail_signal": "Rail signals divide the track into blocks. A signal is green while the stretch behind it is free and red while another train is there. Automated trains stop before a red signal and go on when it turns green. Wired to the circuit network, a red signal gives out the signal red."
+  "jei.ferroworks.info.rail_signal": "Rail signals divide the track into blocks. A signal is green while the stretch behind it is free and red while another train is there. Automated trains stop before a red signal and go on when it turns green. Wired to the circuit network, a red signal gives out the signal red.",
+  "block.ferroworks.nether_quartz_deposit": "Nether Quartz Deposit",
+  "block.ferroworks.brimstone_deposit": "Brimstone Deposit",
+  "block.ferroworks.ancient_debris_vein": "Ancient Debris Vein",
+  "block.ferroworks.void_crystal_deposit": "Void Crystal Deposit",
+  "item.ferroworks.void_crystal": "Void Crystal",
+  "config.ferroworks.ancient_debris_yield": "Ancient debris in veins",
+  "config.ferroworks.ancient_debris_frequency": "Ancient debris veins",
+  "jei.ferroworks.info.nether_outpost": "Nether quartz deposits, brimstone deposits and ancient debris veins lie in the floors of the Nether, in every Nether biome, never on top of the bedrock roof or in the lava sea. Put drills on them: they give quartz, sulfur and ancient debris. Processing units need quartz, rocket fuel needs blaze powder, and nuclear reactors and the rocket silo need netherite. How much ancient debris the veins hold can be changed in the server config.",
+  "jei.ferroworks.info.end_outpost": "Void crystal deposits lie on the outer End islands, more than 500 blocks from the middle of the End, on solid end stone away from the edges. Drills on them give void crystals. Every rocket control unit needs 2 void crystals and every satellite 20, so bring them back from an End outpost, for example with a cross-dimensional link from another mod. The rocket silo itself needs a nether star and 4 dragon's breath, once."
 }

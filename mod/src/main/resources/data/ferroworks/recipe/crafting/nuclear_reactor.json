@@ -18,6 +18,10 @@
     {
       "item": "ferroworks:concrete",
       "count": 50
+    },
+    {
+      "tag": "c:ingots/netherite",
+      "count": 4
     }
   ],
   "results": [

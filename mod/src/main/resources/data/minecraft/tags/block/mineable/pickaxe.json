@@ -124,6 +124,10 @@
     "ferroworks:refined_concrete",
     "ferroworks:refined_hazard_concrete",
     "ferroworks:ash_rock",
-    "ferroworks:rust_rock"
+    "ferroworks:rust_rock",
+    "ferroworks:nether_quartz_deposit",
+    "ferroworks:brimstone_deposit",
+    "ferroworks:ancient_debris_vein",
+    "ferroworks:void_crystal_deposit"
   ]
 }

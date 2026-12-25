@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ferroworks:block/nether_quartz_deposit"
+  }
+}

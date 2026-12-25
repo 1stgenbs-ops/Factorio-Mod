@@ -22,6 +22,14 @@
     {
       "item": "ferroworks:rocket_fuel",
       "count": 5
+    },
+    {
+      "item": "ferroworks:void_crystal",
+      "count": 20
+    },
+    {
+      "item": "minecraft:ender_eye",
+      "count": 4
     }
   ],
   "results": [

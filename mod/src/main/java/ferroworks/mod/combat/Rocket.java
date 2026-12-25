@@ -80,7 +80,7 @@ public final class Rocket extends ThrowableItemProjectile {
         LivingEntity by = getOwner() instanceof LivingEntity l ? l : null;
         if (a != null) {
             if (a.damage() > 0 && hit instanceof EntityHitResult e) Shots.hurt(e.getEntity(), Shots.source(level, Shots.BLAST, this, by), a.damage());
-            Shots.blast(level, this, by, at, a.radius(), a.blast());
+            Shots.blast(level, this, by, at, a.radius(), a.blast(), a.crater());
         }
         discard();
     }

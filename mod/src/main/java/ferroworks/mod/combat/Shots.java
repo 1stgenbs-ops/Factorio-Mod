@@ -30,7 +30,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** What happens when a player shoots. Nothing here breaks blocks, so that nobody blows up their own factory. */
+/** What happens when a player shoots. What becomes of blocks is in {@link Wreck}. */
 public final class Shots {
     private Shots() {}
 
@@ -38,6 +38,8 @@ public final class Shots {
     /** Part of an explosion that reaches the player who caused it, in percent. */
     private static final int OWN_FAULT = 40;
     private static final int BURNS = 100;
+    /** Blocks that one bullet can break and fly through. */
+    private static final int THROUGH = 4;
 
     private static ResourceKey<DamageType> type(String name) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, Ferroworks.id(name));
@@ -108,9 +110,15 @@ public final class Shots {
     }
 
     private static void shoot(ServerLevel level, Player p, Vec3 from, Vec3 muzzle, Vec3 dir, int range, int damage) {
-        BlockHitResult block = level.clip(new ClipContext(from, from.add(dir.scale(range)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-        Vec3 end = block.getLocation();
-        EntityHitResult hit = ProjectileUtil.getEntityHitResult(level, p, from, end, new AABB(from, end).inflate(1), e -> target(e, p), 0.1F);
+        BlockHitResult block;
+        Vec3 end;
+        EntityHitResult hit;
+        int through = 0;
+        do {
+            block = level.clip(new ClipContext(from, from.add(dir.scale(range)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+            end = block.getLocation();
+            hit = ProjectileUtil.getEntityHitResult(level, p, from, end, new AABB(from, end).inflate(1), e -> target(e, p), 0.1F);
+        } while (hit == null && block.getType() == HitResult.Type.BLOCK && through++ < THROUGH && Wreck.shoot(level, p, block.getBlockPos(), damage));
         if (hit != null) {
             end = from.add(dir.scale(Math.sqrt(hit.getEntity().getBoundingBox().distanceToSqr(from))));
             hurt(hit.getEntity(), source(level, SHOT, p, p), damage);
@@ -135,6 +143,7 @@ public final class Shots {
         if (block.getType() == HitResult.Type.BLOCK && level.getBlockState(block.getBlockPos()).is(Content.NEST)) {
             FactoryLevel.get(level).swarm.shootNest(block.getBlockPos(), damage, p);
         }
+        Wreck.burn(level, p, from, dir, Math.min(far, range), block, damage);
         for (int i = 0; i < 5; i++) {
             Vec3 speed = stray(dir, 5, p.getRandom()).scale(Math.min(far, range) * (0.055 + p.getRandom().nextDouble() * 0.02));
             // The smoke starts further away, or it would cover the view.
@@ -144,17 +153,20 @@ public final class Shots {
     }
 
     /**
-     * An explosion that hurts enemies and nests around it, but leaves blocks alone.
+     * An explosion that hurts everything around it and tears a hole into the ground.
      *
-     * @param by the player who caused it, or null
+     * @param by     the player who caused it, or null
+     * @param crater how hard it hits blocks. TNT has 4
      */
-    static void blast(ServerLevel level, Entity direct, LivingEntity by, Vec3 at, double radius, int damage) {
+    static void blast(ServerLevel level, Entity direct, LivingEntity by, Vec3 at, double radius, int damage, double crater) {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius), e -> e.isAlive() && !e.isSpectator())) {
             if (e.getBoundingBox().distanceToSqr(at) > radius * radius || Explosion.getSeenPercent(at, e) == 0) continue;
             if (e != by && by instanceof Player p && e instanceof Player o && !p.canHarmPlayer(o)) continue;
             hurt(e, source(level, BLAST, direct, by), e == by ? damage * OWN_FAULT / 100.0 : damage);
         }
         FactoryLevel.get(level).swarm.blastNests(at, radius, damage, by);
+        // Last, because walls protect whoever stands behind them.
+        Wreck.crater(level, direct, by, at, crater, damage);
         show(level, radius > 3 ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION, at, Vec3.ZERO);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, (int) (radius * 5), radius / 3, radius / 5, radius / 3, 0.02);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, radius > 3 ? 2.5F : 1.6F, 1 + level.random.nextFloat() * 0.3F);

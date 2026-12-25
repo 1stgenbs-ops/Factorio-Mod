@@ -103,6 +103,8 @@ final class WorldRulesScreen extends Screen {
         rows.addChild(new Steps("nest_distance", WorldRules.NEST_DISTANCE, WorldRules.DISTANCE));
         rows.addChild(toggle("attacks", SwarmLevel.ATTACKS, WIDTH));
         rows.addChild(toggle("meltdown", WorldRules.MELTDOWN, WIDTH));
+        rows.addChild(toggle("weapons", WorldRules.WEAPONS, WIDTH));
+        rows.addChild(toggle("weapons_machines", WorldRules.WEAPONS_MACHINES, WIDTH));
         LinearLayout buttons = layout.addToFooter(LinearLayout.horizontal().spacing(8));
         buttons.addChild(Button.builder(CommonComponents.GUI_DONE, b -> {
             done.accept(rules);

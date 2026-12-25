@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /** Hurts everything alive inside of it, as often as it comes. Armour does not help, which makes it the way to kill worms. */
 public final class PoisonCloud extends Entity {
-    private static final int LIFE = 400, EVERY = 10, DAMAGE = 8;
+    private static final int LIFE = 400, EVERY = 10, DAMAGE = 8, WITHERS = 24;
     private static final double RADIUS = 6, HEIGHT = 3;
     private static final DustParticleOptions HAZE = new DustParticleOptions(new Vector3f(0.47F, 0.68F, 0.27F), 3);
 
@@ -56,6 +56,7 @@ public final class PoisonCloud extends Entity {
         if (age % EVERY != 0) return;
         ServerLevel level = (ServerLevel) level();
         LivingEntity by = owner != null && level.getEntity(owner) instanceof LivingEntity l ? l : null;
+        Wreck.wither(level, by, position(), RADIUS, HEIGHT, WITHERS);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(RADIUS, HEIGHT, RADIUS), LivingEntity::isAlive)) {
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             if (dx * dx + dz * dz <= RADIUS * RADIUS) Shots.hurt(e, Shots.source(level, Shots.POISON, this, by), DAMAGE);

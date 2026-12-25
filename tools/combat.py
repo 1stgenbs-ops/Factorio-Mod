@@ -172,12 +172,12 @@ def language(ID):
         t |= {f"death.attack.{ID}.{k}": f"%1$s {v}" + (" by %2$s" if k != "acid" else " from %2$s"), f"death.attack.{ID}.{k}.item": f"%1$s {v} by %2$s with %3$s"}
     t |= {f"message.{ID}.gun.{k}": v for k, v in {
         "empty": "No ammunition. This gun needs %s", "help": "Hold right-click to shoot. Ammunition in your other hand goes first",
-        "magazine": "Shoots magazines", "shells": "Shoots shotgun shells", "rocket": "Shoots rockets", "fuel": "Burns flamethrower fuel",
+        "magazine": "Shoots magazines", "shells": "Shoots shotgun shells", "rocket": "Shoots rockets", "fuel": "Burns flamethrower fuel. Sets fire to wood and plants",
         "numbers": "Reaches %s blocks, %s shots per second", "loaded": "Loaded: %s, %s shots left"}.items()}
     t |= {f"message.{ID}.help.{k}": v for k, v in {
-        "grenade": "Explodes where it lands. Leaves blocks alone", "cluster_grenade": "Explodes and throws seven more grenades around",
-        "poison_capsule": "A cloud that hurts everything alive for 20 seconds. Armour does not help, so it is good against worms",
-        "slowdown_capsule": "Makes everything within 7 blocks much slower for 30 seconds"}.items()}
+        "grenade": "Explodes where it lands and tears a hole into the ground", "cluster_grenade": "Explodes and throws seven more grenades around",
+        "poison_capsule": "A cloud that hurts everything alive for 20 seconds. Armour does not help, so it is good against worms. Kills plants too",
+        "slowdown_capsule": "Makes everything within 7 blocks much slower for 30 seconds and puts out fires"}.items()}
     return t
 
 
@@ -204,6 +204,26 @@ def damage(a):
     a.write(a.DATA / "minecraft/tags/entity_type/arthropod.json", {"values": [a.name(e) for e in ENEMIES]})
 
 
+def surroundings(a):
+    """What the weapons of players do to blocks. Everything with something inside counts as a machine, unless it is in weapons_ruin."""
+    mc = lambda *names: [f"minecraft:{n}" for n in names]
+    group = lambda *names: [f"#minecraft:{n}" for n in names]
+    glass = ["#c:glass_blocks", "#c:glass_panes"]
+    for tag, blocks in {
+        "shots_shatter": glass + group("leaves", "ice") + mc(
+            "glowstone", "sea_lantern", "redstone_lamp", "lantern", "soul_lantern", "decorated_pot", "flower_pot", "melon", "pumpkin", "carved_pumpkin", "jack_o_lantern",
+            "cobweb", "cactus", "bamboo", "scaffolding", "amethyst_cluster", "pointed_dripstone", "chorus_plant", "chorus_flower"),
+        "shots_wear": group("planks", "logs", "wooden_stairs", "wooden_slabs", "wooden_doors", "wooden_fences", "fence_gates", "wooden_trapdoors", "wool", "wool_carpets", "beds",
+                            "all_signs", "banners") + mc("hay_block", "bookshelf", "crafting_table", "ladder", "snow_block"),
+        "flames_melt": group("snow", "ice"),
+        "poison_kills": group("leaves", "flowers", "saplings", "crops") + mc(
+            "grass_block", "short_grass", "tall_grass", "fern", "large_fern", "vine", "sugar_cane", "sweet_berry_bush", "lily_pad", "azalea"),
+        "weapons_ruin": group("beds", "all_signs", "banners") + mc("decorated_pot"),
+        "weapons_spare": [a.name(f"{d}_deposit") for d in a.DEPOSITS] + [a.name("oil_seep"), a.name("nest")],
+    }.items():
+        a.write(a.DATA / a.ID / f"tags/block/{tag}.json", {"values": blocks})
+
+
 def write_all(a):
-    for step in (spawn_eggs, arsenal, recipes, damage):
+    for step in (spawn_eggs, arsenal, recipes, damage, surroundings):
         step(a)

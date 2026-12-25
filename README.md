@@ -83,8 +83,20 @@ beside the hotbar shows what is left. Walking is as fast as always while shootin
 
 Magazines come plain, piercing and with uranium, and all three also fit into gun turrets. Grenades and cluster grenades explode where they land,
 a poison capsule leaves a cloud that armour does not help against, and a slowdown capsule makes everything around it slower.
-Explosions hurt enemies, nests and careless players, but never break blocks. Damage, recipes and technologies follow Factorio, the
-ranges are shorter.
+Explosions hurt enemies, nests and careless players. Damage, recipes and technologies follow Factorio, the ranges are shorter.
+
+**What weapons do to the surroundings:**
+
+- Flamethrower: sets fire to wood, wool, leaves and plants, melts snow and ice, and lights TNT, campfires and candles. The fire spreads like
+  any other fire in Minecraft, so `/gamerule doFireTick false` stops that, and then flames only burn away what they hit.
+- Rockets and grenades: leave craters. A grenade digs a small hole, a rocket hits a little softer than TNT, an explosive rocket harder.
+- Bullets and shells: shatter glass, ice, leaves, lamps and pots and fly on, wear down wood and wool until it breaks, and light TNT.
+- Poison capsule: kills grass, leaves, flowers and crops. Slowdown capsule: puts out fires within 7 blocks.
+
+Machines, chests and everything else that holds something, also from other mods, stay whole, and so do ore deposits and oil seeps.
+`/gamerule ferroworksWeaponsHitMachines true` lets weapons damage machines and chests as well, and `/gamerule ferroworksWeaponDamage false` turns all
+damage to blocks off. Both are buttons for new worlds too. The tags `ferroworks:shots_shatter`, `shots_wear`, `flames_melt`,
+`poison_kills`, `weapons_spare` and `weapons_ruin` say which blocks are meant. Mods that protect land are asked before anything breaks.
 
 **Multiblock inspector:** every larger machine is put together out of single blocks and forms by itself as soon as the last block is in place.
 The joining wrench is now an optional inspector: right-click a larger machine to show or hide a hologram of missing and wrong blocks, and to hear what is missing.

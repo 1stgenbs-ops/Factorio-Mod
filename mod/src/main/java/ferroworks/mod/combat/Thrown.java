@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** A grenade or a capsule in the air. */
 public final class Thrown extends ThrowableItemProjectile {
-    private static final double GRENADE = 5.5, SLOWS = 7;
+    private static final double GRENADE = 5.5, CRATER = 2.2, SLOWS = 7;
     private static final int DAMAGE = 35, PARTS = 7;
     /** Three quarters slower for half a minute. */
     private static final int SLOW_TICKS = 600, SLOW_LEVEL = 4;
@@ -45,9 +45,9 @@ public final class Thrown extends ThrowableItemProjectile {
         // A little away from the wall, which would shield everything else.
         Vec3 at = hit.getLocation().subtract(getDeltaMovement().normalize().scale(0.2)).add(0, 0.1, 0);
         switch (item.kind) {
-            case GRENADE -> Shots.blast(level, this, by, at, GRENADE, DAMAGE);
+            case GRENADE -> Shots.blast(level, this, by, at, GRENADE, DAMAGE, CRATER);
             case CLUSTER_GRENADE -> {
-                Shots.blast(level, this, by, at, GRENADE, DAMAGE);
+                Shots.blast(level, this, by, at, GRENADE, DAMAGE, CRATER);
                 for (int i = 0; i < PARTS; i++) {
                     Thrown t = Arsenal.THROWN_ENTITY.get().create(level);
                     t.setItem(new ItemStack(getDefaultItem()));
@@ -63,6 +63,7 @@ public final class Thrown extends ThrowableItemProjectile {
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(SLOWS), e -> e != by && e.distanceToSqr(at) <= SLOWS * SLOWS)) {
                     e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_LEVEL), by);
                 }
+                Wreck.douse(level, at, SLOWS);
                 level.sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y + 0.5, at.z, 160, SLOWS / 2.5, 0.5, SLOWS / 2.5, 0.05);
                 level.playSound(null, at.x, at.y, at.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1, 0.8F);
             }

@@ -21,6 +21,10 @@ public final class WorldRules {
     public static final GameRules.Key<GameRules.BooleanValue> MELTDOWN = GameRules.register("ferroworksMeltdown", GameRules.Category.MISC,
             GameRules.BooleanValue.create(false));
 
+    /** Whether the weapons of players burn, break and blow up blocks, and whether that includes machines and chests. */
+    public static final GameRules.Key<GameRules.BooleanValue> WEAPONS = GameRules.register("ferroworksWeaponDamage", GameRules.Category.PLAYER, GameRules.BooleanValue.create(true)),
+            WEAPONS_MACHINES = GameRules.register("ferroworksWeaponsHitMachines", GameRules.Category.PLAYER, GameRules.BooleanValue.create(false));
+
     public static final List<GameRules.Key<GameRules.IntegerValue>> ALL = List.of(ORE_FREQUENCY, OIL_FREQUENCY, ORE_SIZE, OIL_RICHNESS, ORE_RICHNESS,
             NEST_FREQUENCY, NEST_DISTANCE);
 

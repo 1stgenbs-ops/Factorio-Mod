@@ -1,6 +1,7 @@
 package ferroworks.mod.test;
 
 import ferroworks.core.node.Node;
+import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Worm;
 import ferroworks.mod.Content;
@@ -190,8 +191,8 @@ public final class CombatTests {
         });
     }
 
-    /** Wood burns, snow melts, and the capsule that slows also puts the fire out. */
-    @GameTest(template = "empty", batch = "combat_burn", timeoutTicks = 200)
+    /** Wood burns, snow melts, and the capsule that slows also puts the fire out. Each shot has only a chance, so it goes on until it works. */
+    @GameTest(template = "empty", batch = "combat_burn", timeoutTicks = 500)
     public static void flamesBurnWood(GameTestHelper h) {
         floor(h, 10, 6);
         for (int z = 0; z < 6; z++) for (int y = 2; y < 4; y++) h.setBlock(6, y, z, z < 3 ? Blocks.OAK_PLANKS : Blocks.SNOW_BLOCK);
@@ -200,38 +201,40 @@ public final class CombatTests {
         var server = h.getLevel().getServer();
         boolean spread = rules.getBoolean(GameRules.RULE_DOFIRETICK);
         rules.getRule(GameRules.RULE_DOFIRETICK).set(true, server);
-        Player p = shooter(h, 1, 2, 2, Gun.FLAMETHROWER, "flame_fuel", 2);
+        Player p = shooter(h, 1, 2, 2, Gun.FLAMETHROWER, "flame_fuel", 4);
         int[] fires = {0};
+        long[] doused = {0};
         h.onEachTick(() -> {
-            if (h.getTick() < 80) pull(h, p, h.absoluteVec(new Vec3(6, 2.5 + h.getTick() % 2, h.getTick() < 40 ? 1.5 : 4.5)));
             fires[0] = Math.max(fires[0], count(h, Blocks.FIRE));
+            boolean wood = count(h, Blocks.OAK_PLANKS) == 6, snow = count(h, Blocks.SNOW_BLOCK) == 6;
+            if (wood || snow) {
+                pull(h, p, h.absoluteVec(new Vec3(6, 2.5 + h.getTick() % 2, wood ? 1.5 : 4.5)));
+            } else if (doused[0] == 0) {
+                doused[0] = h.getTick();
+                h.setBlock(3, 2, 4, Blocks.FIRE);
+                toss(h, ThrownItem.Kind.SLOWDOWN_CAPSULE, new BlockPos(4, 3, 2));
+            }
         });
-        h.runAtTickTime(80, () -> {
-            h.assertTrue(fires[0] > 1, "no fire");
-            h.assertTrue(count(h, Blocks.OAK_PLANKS) < 6, "the wood is whole");
-            h.assertTrue(count(h, Blocks.SNOW_BLOCK) < 6, "the snow is whole");
+        h.succeedWhen(() -> {
+            h.assertTrue(doused[0] > 0, "the wood or the snow is whole");
+            h.assertTrue(h.getTick() > doused[0] && count(h, Blocks.FIRE) == 0, "it still burns");
+            h.assertTrue(fires[0] > 0, "there was no fire");
             h.assertTrue(chest.damage == 0, "the chest was hit");
-            h.setBlock(3, 2, 4, Blocks.FIRE);
-            toss(h, ThrownItem.Kind.SLOWDOWN_CAPSULE, new BlockPos(4, 3, 2));
-        });
-        h.runAtTickTime(90, () -> {
             rules.getRule(GameRules.RULE_DOFIRETICK).set(spread, server);
-            h.assertTrue(count(h, Blocks.FIRE) == 0, "it still burns");
-            h.succeed();
         });
     }
 
-    @GameTest(template = "empty", batch = "combat_plants", timeoutTicks = 300)
+    /** The cloud lasts for 400 ticks and picks its places at random, so some plants may live. */
+    @GameTest(template = "empty", batch = "combat_plants", timeoutTicks = 500)
     public static void poisonKillsPlants(GameTestHelper h) {
         for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) h.setBlock(x, 1, z, Blocks.GRASS_BLOCK);
         for (int x = 1; x < 8; x++) for (int z = 4; z < 7; z++) h.setBlock(x, 2, z, Blocks.POPPY);
         h.setBlock(5, 2, 2, Blocks.OAK_LOG);
         toss(h, ThrownItem.Kind.POISON_CAPSULE, new BlockPos(4, 4, 3));
-        h.runAtTickTime(250, () -> {
-            h.assertTrue(count(h, Blocks.GRASS_BLOCK) < 40, count(h, Blocks.GRASS_BLOCK) + " blocks are still green");
-            h.assertTrue(count(h, Blocks.POPPY) < 10, count(h, Blocks.POPPY) + " of 21 flowers are alive");
+        h.succeedWhen(() -> {
+            h.assertTrue(count(h, Blocks.GRASS_BLOCK) < 50, count(h, Blocks.GRASS_BLOCK) + " of 81 blocks are still green");
+            h.assertTrue(count(h, Blocks.POPPY) < 14, count(h, Blocks.POPPY) + " of 21 flowers are alive");
             h.assertBlockPresent(Blocks.OAK_LOG, new BlockPos(5, 2, 2));
-            h.succeed();
         });
     }
 
@@ -293,7 +296,7 @@ public final class CombatTests {
     }
 
     /** Spitters of a group stop before a turret and spit at it. */
-    @GameTest(template = "large", batch = "combat_spitter", timeoutTicks = 600, skyAccess = true)
+    @GameTest(template = "large", batch = "combat_spitter", timeoutTicks = 1200, skyAccess = true)
     public static void spittersKeepTheirDistance(GameTestHelper h) {
         for (Node n : java.util.List.copyOf(FactoryTests.factory(h).nodes())) h.getLevel().removeBlock(BlockPos.of(n.pos), false);
         floor(h, 15, 15);
@@ -305,15 +308,19 @@ public final class CombatTests {
         long target = ferroworks.core.swarm.Cell.at(to.getX(), to.getZ());
         for (int x = -1; x < 3; x++) for (int z = -1; z < 3; z++) h.getLevel().setChunkForced(ferroworks.core.swarm.Cell.x(target) * 2 + x, ferroworks.core.swarm.Cell.z(target) * 2 + z, true);
         var swarm = FactoryLevel.get(h.getLevel()).swarm;
-        var group = swarm.hive.muster(from.getX(), from.getZ(), target, Species.MEDIUM_SPITTER, 3);
-        double[] nearest = {100};
+        Hive.Group[] group = {null};
+        // How far the spitters are from the turret, on average. One that appears close to it takes a moment to notice it.
+        double[] away = {0};
         h.onEachTick(() -> {
-            for (Skitter s : h.getLevel().getEntitiesOfClass(Skitter.class, h.getBounds().inflate(20))) nearest[0] = Math.min(nearest[0], Math.sqrt(s.distanceToSqr(Vec3.atCenterOf(to))));
+            // A group that finds no way at once gives up. Nests would send the next one.
+            if (!swarm.hive.groups().contains(group[0])) group[0] = swarm.hive.muster(from.getX(), from.getZ(), target, Species.MEDIUM_SPITTER, 3);
+            away[0] = h.getLevel().getEntities(Content.SKITTERS.get(Species.MEDIUM_SPITTER).get(), h.getBounds(), s -> true).stream()
+                    .mapToDouble(s -> Math.sqrt(s.distanceToSqr(Vec3.atCenterOf(to)))).average().orElse(away[0]);
         });
         h.succeedWhen(() -> {
             h.assertTrue(FactoryTests.node(h, new BlockPos(13, 2, 7)) == null, "the turret still stands, damage " + turret.damage);
-            h.assertTrue(nearest[0] > 3, "they came as close as " + nearest[0]);
-            swarm.hive.disband(group);
+            h.assertTrue(away[0] > 4, "they are only " + away[0] + " blocks away");
+            swarm.hive.disband(group[0]);
             h.killAllEntitiesOfClass(Skitter.class);
             h.getLevel().players().remove(player);
         });

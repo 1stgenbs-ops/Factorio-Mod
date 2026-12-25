@@ -12,6 +12,7 @@ import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.swarm.Cell;
+import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
@@ -390,13 +391,15 @@ public final class FactoryTests {
         var swarm = FactoryLevel.get(h.getLevel()).swarm;
         long target = Cell.at(furnace.getX(), furnace.getZ());
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.getLevel().setChunkForced(Cell.x(target) * 2 + x, Cell.z(target) * 2 + z, true);
-        var group = swarm.hive.muster(from.getX(), from.getZ(), target, Species.SMALL, 8);
+        Hive.Group[] group = {null};
         int[] most = {0};
         h.succeedWhen(() -> {
-            most[0] = Math.max(most[0], group.out[0]);
+            // A group that finds no way at once gives up. Nests would send the next one.
+            if (!swarm.hive.groups().contains(group[0])) group[0] = swarm.hive.muster(from.getX(), from.getZ(), target, Species.SMALL, 8);
+            most[0] = Math.max(most[0], group[0].out[0]);
             h.assertTrue(node(h, new BlockPos(2, 2, 2)) == null, "the furnace still stands, " + most[0] + " came");
             h.assertTrue(most[0] == 8, "all of them came: " + most[0]);
-            swarm.hive.disband(group);
+            swarm.hive.disband(group[0]);
             h.killAllEntitiesOfClass(Skitter.class);
             h.getLevel().players().remove(player);
         });

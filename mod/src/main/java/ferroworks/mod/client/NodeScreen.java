@@ -80,7 +80,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     protected void init() {
         super.init();
-        menu.cardsShown = open && menu.proto.slots() > 0;
+        menu.cardsShown = (open || isBeacon()) && menu.proto.slots() > 0;
         // The list of upgrades must fit on the screen, too.
         if (menu.cardsShown) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - SIDE - 4));
         if (menu.proto.kind() == Kind.CRAFTER) {
@@ -98,7 +98,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         addRenderableWidget(Button.builder(Component.translatable("message.ferroworks.research.title"), b -> {
             onClose();
             minecraft.setScreen(new ResearchScreen());
-        }).bounds(leftPos + 98, topPos + 50, 70, 18).build());
+        }).bounds(leftPos + LAB_X, topPos + 50, LAB_W, 18).build());
     }
 
     @Override
@@ -106,6 +106,14 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         super.containerTick();
         // Research may have ended.
         if (list != null) list.update();
+    }
+
+    /** Where a lab shows what is being researched. */
+    private static final int LAB_X = 106, LAB_W = 86;
+
+    /** A beacon is all about its cards, so they are always shown. */
+    private boolean isBeacon() {
+        return menu.proto.kind() == Kind.BEACON;
     }
 
     // ---- Fluids ----
@@ -429,6 +437,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         g.pose().translate(x + 2, y + 2, 0);
         g.pose().scale(2, 2, 1);
         if (menu.proto.kind() == Kind.PUMPJACK) g.blit(FluidIcons.texture("crude_oil", "drop"), 0, 0, 0, 0, 16, 16, 16, 16);
+        else if (isBeacon()) g.renderItem(Content.MACHINES.get(menu.proto.name()).toStack(), 0, 0);
         else if (menu.what() != Items.AIR) g.renderItem(new ItemStack(menu.what()), 0, 0);
         g.pose().popPose();
     }
@@ -449,6 +458,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
                 lines.add(MachineRecipe.Fluid.title("crude_oil"));
                 lines.add(Component.translatable("message.ferroworks.yield", left));
             }
+            case BEACON -> {
+                lines.add(shares(menu.data.get(NodeMenu.BEACONS)));
+                lines.add(Component.translatable("message.ferroworks.reaches", menu.proto.reach()));
+            }
             default -> {
                 lines.add(Component.translatable("message.ferroworks.moves." + (what == Items.AIR ? "all" : "only")));
                 if (what != Items.AIR) lines.add(what.getDescription());
@@ -462,6 +475,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         y = Math.max(y, 40);
         if (rate > 0) g.drawString(font, rate(room), TELL_X, y, INK, false);
         g.drawString(font, uses(), TELL_X, y + (rate > 0 ? 10 : 0), FAINT, false);
+    }
+
+    private static Component shares(int machines) {
+        return machines == 1 ? Component.translatable("message.ferroworks.beacon.shares.one") : Component.translatable("message.ferroworks.beacon.shares", machines);
     }
 
     // ---- Chests ----
@@ -572,7 +589,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     private boolean tabAt(double mouseX, double mouseY) {
         double x = mouseX - leftPos - imageWidth, y = mouseY - topPos - 4;
-        return menu.proto.slots() > 0 && x >= 0 && y >= 0 && (menu.cardsShown ? x < SIDE && y < 13 : x < TAB && y < TAB);
+        return menu.proto.slots() > 0 && !isBeacon() && x >= 0 && y >= 0 && (menu.cardsShown ? x < SIDE && y < 13 : x < TAB && y < TAB);
     }
 
     /** The kinds of cards that are inside, in the order in which they are listed. */
@@ -585,7 +602,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private static final int CARD_ROW = 19, LIST_Y = 42;
 
     private int sideHeight() {
-        return LIST_Y + Math.max(1, kinds().size()) * CARD_ROW + 48;
+        return LIST_Y + Math.max(1, kinds().size()) * CARD_ROW + (!isBeacon() && menu.data.get(NodeMenu.BEACONS) > 0 ? 58 : 48);
     }
 
     /** What lies outside of the window, for other mods that draw there. */
@@ -645,10 +662,20 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (kinds.isEmpty()) g.drawString(font, Component.translatable("message.ferroworks.upgrades.none"), x + 6, y + LIST_Y + 4, 0x707070, false);
         int ey = y + LIST_Y + Math.max(1, kinds.size()) * CARD_ROW;
         g.fill(x + 6, ey, x + SIDE - 7, ey + 1, 0xFF8B8B8B);
+        if (isBeacon()) {
+            g.drawString(font, Component.translatable("message.ferroworks.upgrades.gives"), x + 6, ey + 4, FAINT, false);
+            ey += 12;
+        }
         effect(g, "speed", menu.data.get(NodeMenu.SPEED) - 1000, true, x, ey + 4);
         effect(g, "power", menu.data.get(NodeMenu.POWER) - 1000, false, x, ey + 14);
+        if (isBeacon()) return;
         effect(g, "pollution", menu.data.get(NodeMenu.POLLUTION) - 1000, false, x, ey + 24);
         effect(g, "extra", menu.data.get(NodeMenu.EXTRA), true, x, ey + 34);
+        int beacons = menu.data.get(NodeMenu.BEACONS);
+        if (beacons == 0) return;
+        String n = String.valueOf(beacons);
+        g.drawString(font, Component.translatable("message.ferroworks.beacon.felt"), x + 6, ey + 44, INK, false);
+        g.drawString(font, n, x + SIDE - 7 - font.width(n), ey + 44, INK, false);
     }
 
     private void effect(GuiGraphics g, String what, int thousandths, boolean moreIsGood, int x, int y) {
@@ -697,8 +724,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (work != null) bar(g, x + work.getX(), y + work.getY(), work.getWidth(), menu.data.get(NodeMenu.PROGRESS), 0xFF4CAF50);
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
         if (menu.proto.kind() == Kind.LAB) {
-            bar(g, x + 43, y + 42, 36, menu.data.get(NodeMenu.PROGRESS), 0xFF7FB8E8);
-            if (tech != null) bar(g, x + 98, y + 36, 70, (int) (ClientFactory.INSTANCE.research.progress().getOrDefault(tech.name(), 0L) * 1000 / ClientFactory.INSTANCE.research.total(tech)), 0xFF4CAF50);
+            bar(g, x + 7, y + 42, 90, menu.data.get(NodeMenu.PROGRESS), 0xFF7FB8E8);
+            if (tech != null) bar(g, x + LAB_X, y + 36, LAB_W, (int) (ClientFactory.INSTANCE.research.progress().getOrDefault(tech.name(), 0L) * 1000 / ClientFactory.INSTANCE.research.total(tech)), 0xFF4CAF50);
         }
         if (menu.layout.fuel() >= 0) {
             Slot s = menu.slots.get(menu.layout.fuel());
@@ -738,8 +765,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         Research.Tech tech = ClientFactory.INSTANCE.research.current();
         if (menu.proto.kind() == Kind.LAB && tech != null) {
             // The name may need two lines above its progress.
-            var lines = font.split(Technology.title(ClientFactory.INSTANCE.research, tech), 72);
-            for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), 98, 34 - 9 * (Math.min(2, lines.size()) - i), INK, false);
+            var lines = font.split(Technology.title(ClientFactory.INSTANCE.research, tech), LAB_W + 2);
+            for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), LAB_X, 34 - 9 * (Math.min(2, lines.size()) - i), INK, false);
         }
         if (isTank()) {
             Component pour = Component.translatable("message.ferroworks.pour");

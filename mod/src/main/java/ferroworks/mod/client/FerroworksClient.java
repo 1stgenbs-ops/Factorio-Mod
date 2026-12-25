@@ -123,7 +123,9 @@ public final class FerroworksClient {
         game.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> here.clear());
         game.addListener((RenderLevelStageEvent e) -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) FactoryRenderer.INSTANCE.render(e);
-            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) BlueprintPreview.render(e);
+            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+            BlueprintPreview.render(e);
+            BeaconReach.render(e);
         });
     }
 }

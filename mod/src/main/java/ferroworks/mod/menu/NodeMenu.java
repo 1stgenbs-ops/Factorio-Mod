@@ -1,5 +1,6 @@
 package ferroworks.mod.menu;
 
+import ferroworks.core.Card;
 import ferroworks.core.Catalog;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
@@ -16,6 +17,7 @@ import ferroworks.core.fluid.Reactor;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
 import ferroworks.core.fluid.Ways;
+import ferroworks.core.node.Beacon;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
 import ferroworks.core.node.Chest;
@@ -66,7 +68,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     public static final int WIDTH = 5, HEIGHT = 6, DEPTH = 7, UNITS = 8, FAULT = 9, FAULT_CELL = 10, MISSING = 11, FAULT_X = 12, FAULT_Y = 13, FAULT_Z = 14;
     /** The two halves of a number that is too large for one: units in a tank, kilowatts from a turbine, or kilojoules in a battery. */
     public static final int LARGE = 15;
-    /** How many cards fit in, and what those inside do in thousandths. */
+    /** How many cards fit in, and what those inside do in thousandths. For a beacon, what it does to each machine. */
     public static final int CARD_SLOTS = 17, SPEED = 18, POWER = 19, POLLUTION = 20, EXTRA = 21;
     /**
      * Only for reactors: degrees, height of the rods in thousandths, where the player wants them or -1, what is left of
@@ -86,8 +88,10 @@ public final class NodeMenu extends AbstractContainerMenu {
     public static final int RATE = ABOUT + 1, USES = RATE + 2, STRENGTH = USES + 2, LEFT = STRENGTH + 2;
     /** The registry number of an item, or 0: the ore under a drill, or the only thing that an inserter moves. */
     public static final int WHAT = LEFT + 2;
+    /** How many beacons work on this machine. For a beacon, how many machines are in reach. */
+    public static final int BEACONS = WHAT + 1;
     /** Two numbers for each gauge: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
-    public static final int FLUIDS = WHAT + 1;
+    public static final int FLUIDS = BEACONS + 1;
 
     /** Buttons that change the size of a big machine, pour a tank out and take cards out. Lower ones choose recipes. */
     private static final int SIZE_BUTTON = 1 << 20, EMPTY_BUTTON = SIZE_BUTTON + 100, CARD_BUTTON = SIZE_BUTTON + 200;
@@ -181,9 +185,9 @@ public final class NodeMenu extends AbstractContainerMenu {
                 || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.shape() != null || p.slots() > 0 || p.burner();
     }
 
-    /** Machines whose window tells about one item: the ore below, or what is moved. */
+    /** Machines whose window has a large picture and a few lines about it: the ore below, what is moved, or the beacon itself. */
     public static boolean tells(Proto p) {
-        return p.kind() == Kind.DRILL || p.kind() == Kind.PUMPJACK || p.kind() == Kind.INSERTER;
+        return p.kind() == Kind.BEACON || p.kind() == Kind.DRILL || p.kind() == Kind.PUMPJACK || p.kind() == Kind.INSERTER;
     }
 
     /** False for a recipe with more fluids than the machine has openings. */
@@ -229,7 +233,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
 
         boolean crafter = proto.kind() == Kind.CRAFTER, big = proto.shape() != null;
-        width = crafter ? 214 : 176;
+        width = crafter ? 214 : proto.kind() == Kind.LAB ? 200 : 176;
         tabs = crafter && recipes.size() > MANY;
         listY = HEAD + (tabs ? TABS : 0);
         int rows = (recipes.size() + COLUMNS - 1) / COLUMNS, strip = big ? STRIP : 0;
@@ -256,7 +260,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 addSlot(new NodeSlot(0, 8, 20));
                 addSlot(new NodeSlot(1, 8, 46));
             } else {
-                for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 44 + i * 18, 22));
+                for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, (proto.kind() == Kind.LAB ? 8 : 44) + i * 18, 22));
                 for (int i = 0; i < layout.out; i++) addSlot(new NodeSlot(layout.in + i, 124 + i * 18, 22));
             }
             if (layout.fuel >= 0) addSlot(tells(proto) ? new NodeSlot(layout.fuel, 151, 26) : new NodeSlot(layout.fuel, 44, layout.in == 0 ? 31 : 53));
@@ -285,8 +289,9 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case LARGE + 1, RATE + 1, USES + 1, STRENGTH + 1, LEFT + 1 -> (int) (Math.min(wide(i - 1), MOST) & 0x7FFF);
                 case WHAT -> what();
                 case CARD_SLOTS -> node instanceof Machine m ? m.cardSlots() : 0;
-                case SPEED -> node instanceof Machine m ? m.cardSpeed() : 0;
-                case POWER -> node instanceof Machine m ? m.cardPower() : 0;
+                case BEACONS -> node instanceof Beacon b ? b.machines().size() : node instanceof Machine m ? m.beacons() : 0;
+                case SPEED -> node instanceof Beacon b ? 1000 + b.gives(Card::speed) : node instanceof Machine m ? m.cardSpeed() : 0;
+                case POWER -> node instanceof Beacon b ? 1000 + b.gives(Card::power) : node instanceof Machine m ? m.cardPower() : 0;
                 case POLLUTION -> node instanceof Machine m ? m.cardPollution() : 0;
                 case EXTRA -> node instanceof Machine m ? m.cardExtra() : 0;
                 case CURRENT -> node instanceof Battery b && b.rate() > 0 ? (int) (b.moved * 1000 / b.rate()) : 0;
@@ -468,7 +473,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack s) {
-            return s.getItem() instanceof CardItem && s.isComponentsPatchEmpty() && room() > 0;
+            return s.getItem() instanceof CardItem c && proto.takes(c.card) && s.isComponentsPatchEmpty() && room() > 0;
         }
 
         @Override

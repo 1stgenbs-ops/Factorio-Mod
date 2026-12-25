@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/purple_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:assembler_3"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.assembler_3"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.assembler_3.about"
+    }
+  },
+  "criteria": {
+    "assembler_3": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:assembler_3"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "assembler_3"
+    ]
+  ]
+}

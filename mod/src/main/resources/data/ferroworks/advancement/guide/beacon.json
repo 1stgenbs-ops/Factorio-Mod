@@ -1,0 +1,32 @@
+{
+  "parent": "ferroworks:guide/purple_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:beacon"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.beacon"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.beacon.about"
+    }
+  },
+  "criteria": {
+    "beacon": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "ferroworks:beacon"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "beacon"
+    ]
+  ]
+}

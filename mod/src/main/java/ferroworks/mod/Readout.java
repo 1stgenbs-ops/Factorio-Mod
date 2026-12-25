@@ -17,6 +17,7 @@ import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
+import ferroworks.core.node.Beacon;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
@@ -143,6 +144,11 @@ public final class Readout {
                 state(lines, f, t);
                 if (t.rounds() > 0) lines.add(text("rounds", t.rounds()));
             }
+            case Beacon b -> {
+                state(lines, f, b);
+                int machines = b.machines().size();
+                if (machines > 0) lines.add(machines == 1 ? text("beacon.shares.one") : text("beacon.shares", machines));
+            }
             // Pipes and tanks have nothing to do.
             case FluidNode p when p.getClass() == FluidNode.class -> {}
             case Machine m -> state(lines, f, m);
@@ -165,6 +171,7 @@ public final class Readout {
             lines.add(met < 100 && m.demand > 0 ? text("draws_part", m.demand * 20 / 1000, met).withStyle(ChatFormatting.GOLD) : text("draws", m.demand * 20 / 1000));
         }
         if (n instanceof Machine m && m.cards.total() > 0) lines.add(text("card.in", m.cards.total(), m.cardSlots()));
+        if (n instanceof Machine m && m.beacons() > 0) lines.add(text("beacon.felt").append(": " + m.beacons()));
         if (n.boxes().length > 0) f.segments();
         for (Box b : n.boxes()) if (b.segment != null && b.segment.fluid != 0) lines.add(fluid(f, b.segment));
         if (block.damage > 0) {

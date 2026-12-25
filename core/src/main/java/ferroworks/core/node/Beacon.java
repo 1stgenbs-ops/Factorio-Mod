@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToIntFunction;
 
 /**
  * Lets all machines around it use its cards, on top of their own. One beacon passes on more than the cards are worth.
@@ -43,6 +44,11 @@ public final class Beacon extends Machine {
 
     public List<Machine> machines() {
         return machines;
+    }
+
+    /** What a machine gets from it as long as it is the only one, in thousandths. */
+    public int gives(ToIntFunction<Card> of) {
+        return (int) ((long) proto.speed() * cards.effect(of, 1, cardSlots()) / 1000);
     }
 
     /** Its cards do nothing to the beacon itself. */

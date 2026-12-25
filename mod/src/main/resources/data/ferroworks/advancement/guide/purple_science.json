@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/blue_science",
+  "display": {
+    "icon": {
+      "id": "ferroworks:purple_science"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.purple_science"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.purple_science.about"
+    }
+  },
+  "criteria": {
+    "purple_science": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:purple_science"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "purple_science"
+    ]
+  ]
+}

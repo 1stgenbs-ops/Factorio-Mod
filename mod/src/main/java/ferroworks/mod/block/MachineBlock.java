@@ -102,7 +102,7 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON -> b.add(ACTIVE);
             case BATTERY -> b.add(BUILDING.get().isControl() ? ACTIVE : CHARGE);
             case PIPE, HEAT_PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
@@ -121,7 +121,7 @@ public class MachineBlock extends Block {
     public boolean looksAnyWay() {
         return switch (proto.kind()) {
             case FURNACE, BATTERY -> !proto.isControl();
-            case CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER, SOLAR -> true;
+            case CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER, SOLAR, BEACON -> true;
             case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
             default -> false;
         };

@@ -400,10 +400,11 @@ def lab(a):
     textures = {"side": side, "front": (front(False), front(True)), "top": top, "glass": glass, "steel": a.noise(16, (120, 128, 138), 0.05, 231)}
     elements = [a.box((0, 0, 0), (16, 8, 16), {"north": "front", "up": "top", "*": "side"}),
                 a.box((2, 8, 2), (14, 15, 14), "glass", ("north", "south", "east", "west", "up")), a.box((7.3, 8, 7.3), (8.7, 14, 8.7), "steel"), a.box((5, 13, 7.3), (11, 13.8, 8.7), "steel")]
-    # A flask in each of the three colours of science, and what drips into it.
-    for key, c, x, z in (("red", (206, 58, 50), 3.4, 3.6), ("green", (70, 184, 84), 9.6, 3.6), ("blue", (62, 132, 226), 6.4, 9.6)):
+    # A flask in each colour of science, and what drips into it.
+    for key, c, x, z in (("red", (206, 58, 50), 2.9, 3.2), ("green", (70, 184, 84), 6.7, 3.2), ("blue", (62, 132, 226), 10.5, 3.2),
+                         ("purple", (156, 70, 200), 4.2, 9.8), ("yellow", (232, 190, 52), 9.2, 9.8)):
         textures[key] = (a.noise(16, shade(c, 0.55), 0.06, 232), a.noise(16, shade(c, 1.15), 0.06, 232))
-        elements += [a.box((x, 8, z), (x + 3, 10.5, z + 3), key), a.box((x + 1, 10.5, z + 1), (x + 2, 12.2, z + 2), "steel")]
+        elements += [a.box((x, 8, z), (x + 2.6, 10.5, z + 2.6), key), a.box((x + 0.8, 10.5, z + 0.8), (x + 1.8, 12.2, z + 1.8), "steel")]
     machine(a, "lab", textures, elements)
 
 

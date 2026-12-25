@@ -1,0 +1,12 @@
+{
+  "values": [
+    "ferroworks:iron_deposit",
+    "ferroworks:copper_deposit",
+    "ferroworks:coal_deposit",
+    "ferroworks:stone_deposit",
+    "ferroworks:tin_deposit",
+    "ferroworks:uranium_deposit",
+    "ferroworks:oil_seep",
+    "ferroworks:nest"
+  ]
+}

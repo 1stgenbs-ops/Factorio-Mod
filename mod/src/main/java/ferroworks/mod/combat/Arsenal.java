@@ -74,11 +74,11 @@ public final class Arsenal {
             GUNS.put(g, ITEMS.register(g.name().toLowerCase(Locale.ROOT), () -> new GunItem(new Item.Properties().stacksTo(1), g)));
         }
         TAB.addAll(GUNS.values());
-        ammo("shotgun_shells", new Ammo(Ammo.Type.SHELLS, 10, 5, 12, 0, 0));
-        ammo("piercing_shells", new Ammo(Ammo.Type.SHELLS, 10, 8, 16, 0, 0));
-        ammo("rocket", new Ammo(Ammo.Type.ROCKET, 1, 0, 1, 1.5, 200));
-        ammo("explosive_rocket", new Ammo(Ammo.Type.ROCKET, 1, 50, 1, 6, 100));
-        ammo("flame_fuel", new Ammo(Ammo.Type.FUEL, 100, 12, 1, 0, 0));
+        ammo("shotgun_shells", new Ammo(Ammo.Type.SHELLS, 10, 5, 12, 0, 0, 0));
+        ammo("piercing_shells", new Ammo(Ammo.Type.SHELLS, 10, 8, 16, 0, 0, 0));
+        ammo("rocket", new Ammo(Ammo.Type.ROCKET, 1, 0, 1, 1.5, 200, 3));
+        ammo("explosive_rocket", new Ammo(Ammo.Type.ROCKET, 1, 50, 1, 6, 100, 5));
+        ammo("flame_fuel", new Ammo(Ammo.Type.FUEL, 100, 12, 1, 0, 0, 0));
         TAB.addAll(AMMO.keySet());
         for (ThrownItem.Kind k : ThrownItem.Kind.values()) {
             THROWN.put(k, ITEMS.register(k.name().toLowerCase(Locale.ROOT), () -> new ThrownItem(new Item.Properties().stacksTo(16), k)));
@@ -95,7 +95,7 @@ public final class Arsenal {
     public static Ammo ammo(Item item) {
         for (Map.Entry<DeferredItem<Item>, Ammo> e : AMMO.entrySet()) if (e.getKey().get() == item) return e.getValue();
         for (Map.Entry<DeferredItem<Item>, Integer> e : Content.AMMO.entrySet()) {
-            if (e.getKey().get() == item) return new Ammo(Ammo.Type.MAGAZINE, ferroworks.core.node.Turret.ROUNDS, e.getValue(), 1, 0, 0);
+            if (e.getKey().get() == item) return new Ammo(Ammo.Type.MAGAZINE, ferroworks.core.node.Turret.ROUNDS, e.getValue(), 1, 0, 0, 0);
         }
         return null;
     }

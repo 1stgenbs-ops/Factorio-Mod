@@ -1,0 +1,27 @@
+{
+  "values": [
+    "#c:glass_blocks",
+    "#c:glass_panes",
+    "#minecraft:leaves",
+    "#minecraft:ice",
+    "minecraft:glowstone",
+    "minecraft:sea_lantern",
+    "minecraft:redstone_lamp",
+    "minecraft:lantern",
+    "minecraft:soul_lantern",
+    "minecraft:decorated_pot",
+    "minecraft:flower_pot",
+    "minecraft:melon",
+    "minecraft:pumpkin",
+    "minecraft:carved_pumpkin",
+    "minecraft:jack_o_lantern",
+    "minecraft:cobweb",
+    "minecraft:cactus",
+    "minecraft:bamboo",
+    "minecraft:scaffolding",
+    "minecraft:amethyst_cluster",
+    "minecraft:pointed_dripstone",
+    "minecraft:chorus_plant",
+    "minecraft:chorus_flower"
+  ]
+}

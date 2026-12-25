@@ -14,6 +14,7 @@ import ferroworks.mod.combat.Thrown;
 import ferroworks.mod.combat.ThrownItem;
 import ferroworks.mod.swarm.Skitter;
 import ferroworks.mod.swarm.WormMob;
+import ferroworks.mod.worldgen.WorldRules;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,7 +24,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -87,11 +90,14 @@ public final class CombatTests {
         });
     }
 
-    /** Explosions kill enemies but leave the factory alone. */
+    /** Explosions kill enemies and tear holes, but leave the factory and its ore alone. */
     @GameTest(template = "empty", batch = "combat_rocket", timeoutTicks = 200)
-    public static void rocketLeavesMachinesAlone(GameTestHelper h) {
+    public static void rocketLeavesACrater(GameTestHelper h) {
         floor(h, 10, 6);
         Node chest = FactoryTests.put(h, "iron_chest", 8, 2, 4, Direction.NORTH);
+        h.setBlock(8, 1, 3, Block.byItem(FactoryTests.ours("iron_deposit")));
+        h.setBlock(7, 2, 4, Blocks.CHEST);
+        h.setBlock(6, 2, 4, Blocks.OAK_PLANKS);
         Skitter s = h.spawn(Content.SKITTERS.get(Species.MEDIUM).get(), new BlockPos(8, 2, 2));
         s.setNoAi(true);
         Player p = shooter(h, 1, 2, 2, Gun.ROCKET_LAUNCHER, "explosive_rocket", 1);
@@ -99,8 +105,118 @@ public final class CombatTests {
         h.succeedWhen(() -> {
             h.assertFalse(s.isAlive(), "the enemy still lives");
             h.assertTrue(chest.damage == 0 && FactoryTests.node(h, new BlockPos(8, 2, 4)) == chest, "the chest is whole");
-            h.assertBlockPresent(Blocks.STONE, new BlockPos(8, 1, 2));
+            h.assertBlockPresent(Block.byItem(FactoryTests.ours("iron_deposit")), new BlockPos(8, 1, 3));
+            h.assertBlockPresent(Blocks.CHEST, new BlockPos(7, 2, 4));
+            h.assertBlockPresent(Blocks.AIR, new BlockPos(8, 1, 2));
+            h.assertBlockPresent(Blocks.AIR, new BlockPos(6, 2, 4));
         });
+    }
+
+    /** One world where weapons break machines, one where they break nothing. */
+    @GameTest(template = "empty", batch = "combat_rules", timeoutTicks = 100)
+    public static void rulesDecideWhatWeaponsBreak(GameTestHelper h) {
+        floor(h, 10, 6);
+        GameRules rules = h.getLevel().getGameRules();
+        var server = h.getLevel().getServer();
+        rules.getRule(WorldRules.WEAPONS).set(false, server);
+        h.setBlock(5, 2, 1, Blocks.GLASS);
+        Node chest = FactoryTests.put(h, "iron_chest", 5, 2, 4, Direction.NORTH);
+        Player p = shooter(h, 1, 2, 1, Gun.SUBMACHINE_GUN, "magazine", 5), q = shooter(h, 1, 2, 4, Gun.SUBMACHINE_GUN, "magazine", 5);
+        toss(h, ThrownItem.Kind.GRENADE, new BlockPos(8, 3, 2));
+        h.onEachTick(() -> {
+            pull(h, p, h.absoluteVec(new Vec3(5.5, 2.5, 1.5)));
+            pull(h, q, h.absoluteVec(new Vec3(5.5, 2.5, 4.5)));
+        });
+        h.runAtTickTime(20, () -> {
+            try {
+                h.assertBlockPresent(Blocks.GLASS, new BlockPos(5, 2, 1));
+                h.assertBlockPresent(Blocks.STONE, new BlockPos(8, 1, 2));
+                h.assertTrue(chest.damage == 0, "the chest was hit");
+            } finally {
+                rules.getRule(WorldRules.WEAPONS).set(true, server);
+            }
+            rules.getRule(WorldRules.WEAPONS_MACHINES).set(true, server);
+        });
+        h.runAtTickTime(50, () -> {
+            rules.getRule(WorldRules.WEAPONS_MACHINES).set(false, server);
+            h.assertBlockPresent(Blocks.AIR, new BlockPos(5, 2, 1));
+            h.assertTrue(chest.damage > 0 || FactoryTests.node(h, new BlockPos(5, 2, 4)) == null, "the chest is whole");
+            h.succeed();
+        });
+    }
+
+    /** Bullets go through two panes at once and need a while for wood. Machines behind it stay whole. */
+    @GameTest(template = "empty", batch = "combat_glass", timeoutTicks = 200)
+    public static void bulletsBreakGlassAndWood(GameTestHelper h) {
+        floor(h, 10, 6);
+        h.setBlock(3, 2, 2, Blocks.GLASS);
+        h.setBlock(4, 2, 2, Blocks.OAK_LEAVES);
+        h.setBlock(5, 2, 2, Blocks.OAK_PLANKS);
+        Node chest = FactoryTests.put(h, "iron_chest", 6, 2, 2, Direction.NORTH);
+        Player p = shooter(h, 1, 2, 2, Gun.SUBMACHINE_GUN, "magazine", 5);
+        Vec3 at = h.absoluteVec(new Vec3(5.5, 2.5, 2.5));
+        h.onEachTick(() -> {
+            if (h.getTick() == 5 || h.getTick() > 10) pull(h, p, at);
+        });
+        h.runAtTickTime(8, () -> {
+            h.assertBlockPresent(Blocks.AIR, new BlockPos(3, 2, 2));
+            h.assertBlockPresent(Blocks.AIR, new BlockPos(4, 2, 2));
+            h.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(5, 2, 2));
+        });
+        h.runAtTickTime(100, () -> {
+            h.assertBlockPresent(Blocks.AIR, new BlockPos(5, 2, 2));
+            h.assertTrue(chest.damage == 0, "the chest was hit");
+            h.succeed();
+        });
+    }
+
+    /** Wood burns, snow melts, and the capsule that slows also puts the fire out. */
+    @GameTest(template = "empty", batch = "combat_burn", timeoutTicks = 200)
+    public static void flamesBurnWood(GameTestHelper h) {
+        floor(h, 10, 6);
+        for (int z = 0; z < 6; z++) for (int y = 2; y < 4; y++) h.setBlock(6, y, z, z < 3 ? Blocks.OAK_PLANKS : Blocks.SNOW_BLOCK);
+        Node chest = FactoryTests.put(h, "iron_chest", 5, 2, 0, Direction.NORTH);
+        GameRules rules = h.getLevel().getGameRules();
+        var server = h.getLevel().getServer();
+        boolean spread = rules.getBoolean(GameRules.RULE_DOFIRETICK);
+        rules.getRule(GameRules.RULE_DOFIRETICK).set(true, server);
+        Player p = shooter(h, 1, 2, 2, Gun.FLAMETHROWER, "flame_fuel", 2);
+        int[] fires = {0};
+        h.onEachTick(() -> {
+            if (h.getTick() < 80) pull(h, p, h.absoluteVec(new Vec3(6, 2.5 + h.getTick() % 2, h.getTick() < 40 ? 1.5 : 4.5)));
+            fires[0] = Math.max(fires[0], count(h, Blocks.FIRE));
+        });
+        h.runAtTickTime(80, () -> {
+            h.assertTrue(fires[0] > 1, "no fire");
+            h.assertTrue(count(h, Blocks.OAK_PLANKS) < 6, "the wood is whole");
+            h.assertTrue(count(h, Blocks.SNOW_BLOCK) < 6, "the snow is whole");
+            h.assertTrue(chest.damage == 0, "the chest was hit");
+            h.setBlock(3, 2, 4, Blocks.FIRE);
+            toss(h, ThrownItem.Kind.SLOWDOWN_CAPSULE, new BlockPos(4, 3, 2));
+        });
+        h.runAtTickTime(90, () -> {
+            rules.getRule(GameRules.RULE_DOFIRETICK).set(spread, server);
+            h.assertTrue(count(h, Blocks.FIRE) == 0, "it still burns");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", batch = "combat_plants", timeoutTicks = 300)
+    public static void poisonKillsPlants(GameTestHelper h) {
+        for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) h.setBlock(x, 1, z, Blocks.GRASS_BLOCK);
+        for (int x = 1; x < 8; x++) for (int z = 4; z < 7; z++) h.setBlock(x, 2, z, Blocks.POPPY);
+        h.setBlock(5, 2, 2, Blocks.OAK_LOG);
+        toss(h, ThrownItem.Kind.POISON_CAPSULE, new BlockPos(4, 4, 3));
+        h.runAtTickTime(250, () -> {
+            h.assertTrue(count(h, Blocks.GRASS_BLOCK) < 40, count(h, Blocks.GRASS_BLOCK) + " blocks are still green");
+            h.assertTrue(count(h, Blocks.POPPY) < 10, count(h, Blocks.POPPY) + " of 21 flowers are alive");
+            h.assertBlockPresent(Blocks.OAK_LOG, new BlockPos(5, 2, 2));
+            h.succeed();
+        });
+    }
+
+    private static int count(GameTestHelper h, Block b) {
+        return (int) BlockPos.betweenClosedStream(h.getBounds().deflate(0.5)).filter(p -> h.getLevel().getBlockState(p).is(b)).count();
     }
 
     @GameTest(template = "empty", batch = "combat_flame", timeoutTicks = 100)

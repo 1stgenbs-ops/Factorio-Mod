@@ -1731,7 +1731,8 @@ def language():
         "OreFrequency": "Ore patches in new land, in percent", "OreSize": "Size of ore patches in new land, in percent",
         "OreRichness": "Ore in untouched deposits, in percent", "OilFrequency": "Oil fields in new land, in percent",
         "OilRichness": "Yield of oil fields, in percent", "NestFrequency": "Nests in new land, in percent",
-        "NestDistance": "Blocks around the start without nests", "Meltdown": "Nuclear reactors can melt down"}.items()}
+        "NestDistance": "Blocks around the start without nests", "Meltdown": "Nuclear reactors can melt down",
+        "WeaponDamage": "Weapons burn, break and blow up blocks", "WeaponsHitMachines": "Weapons also damage machines and chests"}.items()}
     t |= {f"options.{ID}.{k}": v for k, v in {
         "title": "Factory World", "percent": "%s%%", "blocks": "%s blocks",
         "preset": "Preset", "preset.custom": "Custom",
@@ -1748,6 +1749,8 @@ def language():
         "nest_frequency": "Nest Frequency", "nest_frequency.help": "How many nests there are outside of the safe area",
         "nest_distance": "Safe Area", "nest_distance.help": "No nests this close to the start",
         "meltdown": "Meltdowns", "meltdown.help": "Whether a nuclear reactor explodes when it gets hotter than 1200 °C. If not, it shuts itself down",
+        "weapons": "Weapons Break Blocks", "weapons.help": "Whether flamethrowers set fire to wood, explosions leave craters and bullets break glass",
+        "weapons_machines": "Weapons Hit Machines", "weapons_machines.help": "Whether your own weapons also damage machines and chests. If not, a factory is safe from stray rockets",
         "attacks": "Attacks", "attacks.help": "Whether nests send groups to factories that pollute their land"}.items()}
     t["key.ferroworks.research"] = "Research"
     t |= {"config.ferroworks.research_line": "Show research while playing", "config.ferroworks.research_line.tooltip": "Shows the technology in work in the upper left corner",

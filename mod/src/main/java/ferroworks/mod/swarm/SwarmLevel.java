@@ -107,13 +107,22 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     private static final int NEST_EXPERIENCE = 30;
     private static final ResourceKey<LootTable> NEST_LOOT = ResourceKey.create(Registries.LOOT_TABLE, Ferroworks.id("gameplay/nest"));
 
+    /** Damage to a block, for as long as clients show the cracks. */
+    private record Wear(BlockState of, int sum, long at) {
+        private static final int SHOWN = 400;
+
+        boolean old(long now) {
+            return now - at > SHOWN || now < at;
+        }
+    }
+
     public final Hive hive;
     private final ServerLevel level;
     private final FactoryLevel home;
     private final Factory factory;
     private final Map<Long, Ground> grounds = new HashMap<>();
     /** Damage to blocks that are not machines. Forgotten when the game stops. */
-    private final Map<Long, Integer> bitten = new HashMap<>();
+    private final Map<Long, Wear> worn = new HashMap<>();
     /** Set while nests are built to follow the records. */
     private boolean quiet;
     private long alarm = -ALARM, warning = -ALARM;
@@ -459,18 +468,31 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
             gone = home.hurt(n, damage);
             alarm(p);
         } else if (Ground.breakable(level, p, s)) {
-            int health = Ground.blockHealth(level, p, s), sum = bitten.merge(p.asLong(), damage, Integer::sum);
-            gone = sum >= health;
-            level.destroyBlockProgress(crack(p), p, gone ? -1 : sum * 10 / health);
-            if (gone) {
-                bitten.remove(p.asLong());
-                level.destroyBlock(p, true);
-            }
+            gone = wear(p, s, damage);
+            if (gone) level.destroyBlock(p, true);
         } else {
             gone = true;
         }
         if (!gone) level.playSound(null, p, s.getSoundType(level, p, null).getHitSound(), SoundSource.HOSTILE, 0.7F, 0.8F);
-        if (gone) for (Ground g : grounds.values()) g.changed(p.getX(), p.getZ());
+        if (gone) changed(p);
+    }
+
+    /** Damages a block that is not a machine, and shows it. Returns true when it has had enough. */
+    public boolean wear(BlockPos p, BlockState s, int damage) {
+        long now = level.getGameTime();
+        if (worn.size() > 500) worn.values().removeIf(w -> w.old(now));
+        Wear before = worn.get(p.asLong());
+        int health = Ground.blockHealth(level, p, s), sum = damage + (before == null || before.old(now) || !before.of.is(s.getBlock()) ? 0 : before.sum);
+        boolean gone = sum >= health;
+        level.destroyBlockProgress(crack(p), p, gone ? -1 : sum * 10 / health);
+        if (gone) worn.remove(p.asLong());
+        else worn.put(p.asLong(), new Wear(s, sum, now));
+        return gone;
+    }
+
+    /** Enemies find their way anew after a block is gone. */
+    public void changed(BlockPos p) {
+        for (Ground g : grounds.values()) g.changed(p.getX(), p.getZ());
     }
 
     /** The number under which clients keep the cracks of a block. No player or animal has a negative one. */
@@ -600,6 +622,12 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     }
 
     // ---- Weapons of players ----
+
+    /** Damages the machine in this block, if there is one. */
+    public void shootMachine(BlockPos p, int damage) {
+        Node n = factory.at(p.asLong());
+        if (n != null && home.hurt(n, damage)) changed(p);
+    }
 
     /** Hurts the nest in this block, if there is one, and makes everything that lives around it angry. */
     public void shootNest(BlockPos p, int damage, LivingEntity by) {

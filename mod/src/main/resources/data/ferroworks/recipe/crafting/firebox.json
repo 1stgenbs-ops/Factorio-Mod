@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:boiler",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:firebox",
+      "count": 1
+    }
+  ]
+}

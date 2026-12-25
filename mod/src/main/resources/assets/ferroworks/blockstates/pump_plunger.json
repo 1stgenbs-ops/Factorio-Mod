@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/pump_plunger"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/pump_plunger",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/pump_plunger",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/pump_plunger",
+      "y": 270
+    }
+  }
+}

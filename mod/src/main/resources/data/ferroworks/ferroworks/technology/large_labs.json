@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:large_lab",
+  "requires": [
+    "ferroworks:big_machines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:large_lab",
+    "ferroworks:research_lens"
+  ]
+}

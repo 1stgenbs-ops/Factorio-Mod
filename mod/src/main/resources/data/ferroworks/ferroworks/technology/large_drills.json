@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:large_electric_drill",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:electric_mining"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:large_electric_drill",
+    "ferroworks:drill_head"
+  ]
+}

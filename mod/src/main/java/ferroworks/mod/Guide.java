@@ -9,7 +9,7 @@ import java.util.Locale;
 
 /** The steps of the guide in the advancements that only the factory itself can see. Items and blocks tell the other ones. */
 public enum Guide {
-    POWER, RESEARCH, NEST, BIG_MACHINE, NUCLEAR_REACTOR, ROBOT_BUILDS;
+    POWER, RESEARCH, NEST, JOINED, BIG_MACHINE, NUCLEAR_REACTOR, ROBOT_BUILDS;
 
     private AdvancementHolder holder(ServerPlayer p) {
         return p.server.getAdvancements().get(Ferroworks.id("guide/" + name().toLowerCase(Locale.ROOT)));

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/centrifuge_rotor"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/centrifuge_rotor",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/centrifuge_rotor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/centrifuge_rotor",
+      "y": 270
+    }
+  }
+}

@@ -39,7 +39,7 @@ public enum Reason {
     MISSING_FLUID(Mood.WAITS, false), FULL_OF_FLUID(Mood.WAITS, false), NO_INPUT_FOR(Mood.STUCK, false), NO_OUTPUT_FOR(Mood.STUCK, false),
     NO_POLE(Mood.STUCK), NO_POWER(Mood.STUCK), LOW_POWER(Mood.STUCK), NO_FUEL(Mood.STUCK), NO_RECIPE(Mood.STUCK), NO_RESEARCH(Mood.STUCK),
     NO_CARDS(Mood.STUCK), NO_AMMO(Mood.STUCK), NO_WATER(Mood.STUCK), NO_STEAM(Mood.STUCK), NO_ORE(Mood.STUCK), NO_OIL(Mood.STUCK), NO_ACID(Mood.STUCK),
-    NO_SOURCE(Mood.STUCK), NO_TARGET(Mood.STUCK), NO_RESOURCES(Mood.STUCK), INCOMPLETE(Mood.STUCK), NOTHING_IN_REACH(Mood.STUCK), NO_INPUT_BLOCK(Mood.STUCK),
+    NO_SOURCE(Mood.STUCK), NO_TARGET(Mood.STUCK), NO_RESOURCES(Mood.STUCK), INCOMPLETE(Mood.STUCK), NOT_JOINED(Mood.STUCK), NOTHING_IN_REACH(Mood.STUCK), NO_INPUT_BLOCK(Mood.STUCK),
     NO_OUTPUT_BLOCK(Mood.STUCK), OVERHEATED(Mood.STUCK), TOO_COLD(Mood.STUCK);
 
     /** Whether a machine works, waits for something that may come by itself, or needs the player. */
@@ -100,6 +100,7 @@ public enum Reason {
 
     public static Found of(Factory f, Node n) {
         Status s = n.status;
+        if (s == Status.INCOMPLETE && Bodies.isApart(f, n)) return new Found(NOT_JOINED, 0);
         // Whoever has no electricity should hear of that before anything else is brought.
         if ((s == Status.NO_POWER || s == Status.NO_INPUT) && n instanceof Machine m && m.needsElectricity() && !(n instanceof Generator)) {
             if (m.net == null) return new Found(NO_POLE, 0);

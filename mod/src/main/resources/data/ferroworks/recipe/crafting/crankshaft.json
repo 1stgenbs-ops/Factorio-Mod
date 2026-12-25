@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:steam_engine",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:crankshaft",
+      "count": 1
+    }
+  ]
+}

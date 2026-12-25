@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "PGP"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "C": {
+      "item": "ferroworks:iron_chest"
+    }
+  },
+  "result": {
+    "id": "ferroworks:output_block",
+    "count": 1
+  }
+}

@@ -152,7 +152,8 @@ public abstract class Machine extends Node {
     // ---- Power ----
 
     public final boolean needsElectricity() {
-        return burner == null && perTick > 0;
+        // Heat exchangers get the heat that they pass on from pipes.
+        return burner == null && perTick > 0 && proto.kind() != Proto.Kind.EXCHANGER;
     }
 
     public final long intake() {

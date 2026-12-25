@@ -158,6 +158,9 @@ public final class Drill extends Machine implements Big {
 
     private void look(Outlet o) {
         o.belt = f.belts.at(o.pos);
+        // The output blocks of a big one are above the ground, so ore may fall down to a belt.
+        long below = Pos.add(o.pos, 0, -1, 0);
+        if (o.belt == null && o.port != null && o.dir.dy == 0 && f.at(o.pos) == null && f.outside.free(o.pos)) o.belt = f.belts.at(below);
         o.target = o.belt == null ? f.partner(o.pos, o.dir.opposite()) : null;
         o.retry = 0;
     }

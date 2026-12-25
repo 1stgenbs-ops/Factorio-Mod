@@ -161,6 +161,26 @@ class CubeTest {
     }
 
     @Test
+    void oreFallsOntoABeltOnTheGround() {
+        Body b = cube("drill_control");
+        Drill d = (Drill) b.control;
+        f.deposits.set(Pos.add(b.at(1, 0, 1), 0, -1, 0), ore, 100);
+        d.resurvey();
+        long out = b.at(2, 1, 1);
+        replace(out, "output");
+        long front = Pos.step(out, b.outward(out)), ground = Pos.add(front, 0, -1, 0);
+        run(d, 60);
+        assertEquals(Status.OUTPUT_FULL, d.status);
+        for (int i = 0; i < 9; i++) f.place("belt", Pos.step(ground, Dir.NORTH, i), Dir.NORTH);
+        run(d, 200);
+        assertEquals(20, f.belts.itemCount(), 2);
+        // Whatever stands right in front comes first.
+        Node chest = f.place("chest", front, Dir.NORTH);
+        run(d, 100);
+        assertEquals(10, FactoryTest.count((Chest) chest, ore), 1);
+    }
+
+    @Test
     void insertersCanTakeOreOutOfABigDrill() {
         Body b = cube("drill_control");
         Drill d = (Drill) b.control;
@@ -245,6 +265,7 @@ class CubeTest {
         Node water = tank(b, cold, "water", 5000), steam = tank(b, out, "", 0);
         run(k, 1);
         assertEquals(Status.TOO_COLD, k.status);
+        assertFalse(k.needsElectricity(), "heat is all it takes");
         Node pipe = f.place("heat_pipe", Pos.step(warm, b.outward(warm)), Dir.NORTH);
         f.segments();
         pipe.boxes()[0].segment.amount = pipe.boxes()[0].segment.capacity;

@@ -119,10 +119,11 @@ public class MachineBlock extends Block {
 
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
+        // Other big machines lie behind their control block.
+        if (proto.isControl()) return proto.shape() == Shape.JOINED;
         return switch (proto.kind()) {
-            case FURNACE, BATTERY -> !proto.isControl();
-            case CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER, SOLAR, BEACON, ROBOPORT -> true;
-            case CRAFTER -> !proto.isControl() && proto.ports().size() == 0;
+            case FURNACE, BATTERY, CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER, SOLAR, BEACON, ROBOPORT -> true;
+            case CRAFTER -> proto.ports().size() == 0;
             default -> false;
         };
     }
@@ -199,8 +200,8 @@ public class MachineBlock extends Block {
     public BlockState getStateForPlacement(BlockPlaceContext c) {
         Direction ahead = c.getHorizontalDirection();
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
-        boolean front = switch (proto.kind()) {
-            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, TURBINE, VAT, REACTOR, COOLER, BATTERY -> true;
+        boolean front = proto.isControl() || switch (proto.kind()) {
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, BATTERY -> true;
             default -> false;
         };
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);

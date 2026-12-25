@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:lab",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    },
+    {
+      "item": "minecraft:glass",
+      "count": 8
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:research_lens",
+      "count": 1
+    }
+  ]
+}

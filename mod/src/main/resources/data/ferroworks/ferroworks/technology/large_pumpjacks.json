@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:large_pumpjack",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:oil_gathering"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:large_pumpjack",
+    "ferroworks:pump_plunger"
+  ]
+}

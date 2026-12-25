@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    " G ",
+    " S "
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "S": {
+      "tag": "c:rods/iron"
+    }
+  },
+  "result": {
+    "id": "ferroworks:joining_wrench",
+    "count": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "parent": "ferroworks:guide/inserter",
+  "display": {
+    "icon": {
+      "id": "ferroworks:joining_wrench"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.joined"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.joined.about"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

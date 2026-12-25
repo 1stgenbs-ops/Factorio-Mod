@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 import bridges
 import combat
 import enemies as enemies_look
+import large_machines
 import late
 import robots
 import small_machines
@@ -55,7 +56,7 @@ MACHINES = {
     "reactor_casing": "Shielded Casing", "nuclear_reactor": "Nuclear Reactor Control", "fuel_channel": "Fuel Channel", "control_rod": "Control Rod",
     "heat_pipe": "Heat Pipe", "heat_exchanger": "Heat Exchanger", "concrete_casing": "Concrete Casing",
     "cooling_tower": "Cooling Tower Control", "cooling_fins": "Cooling Fins", "centrifuge": "Centrifuge",
-} | late.MACHINES | robots.MACHINES
+} | late.MACHINES | robots.MACHINES | large_machines.MACHINES
 FLOORS = {"concrete": "Concrete", "hazard_concrete": "Hazard Concrete", "refined_concrete": "Refined Concrete", "refined_hazard_concrete": "Refined Hazard Concrete"}
 GROUND = {"ash": "Ash", "ash_rock": "Ash Rock", "rust_soil": "Rust Soil", "rust_rock": "Iron-Stained Rock", "tar": "Tar"}
 # title and what is in it, besides an empty one
@@ -77,7 +78,7 @@ TECHNOLOGIES = {
     "lab_speed_1": ("Lab Speed 1", ["green_science"], 1, 1, 60, 20, [], 20),
     "power_distribution": ("Power Distribution", ["green_science", "steel_processing"], 1, 1, 60, 15, ["medium_pole", "big_pole"], 0),
     "logistics_2": ("Logistics 2", ["green_science"], 1, 1, 120, 20, ["fast_transport_belt", "fast_underground_belt", "fast_splitter"], 0),
-    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 60, 20, ["alloy_frame", "input_block", "output_block", "assembly_hall"], 0),
+    "assembly_halls": ("Assembly Halls", ["automation_2"], 1, 1, 60, 20, ["alloy_frame", "assembly_hall"], 0),
     "engines": ("Engines", ["green_science", "steel_processing"], 1, 1, 100, 15, ["engine_unit"], 0),
     "fluid_handling": ("Fluid Handling", ["automation_2", "engines"], 1, 1, 50, 15, ["underground_pipe", "storage_tank", "fluid_pump", "barrel"], 0),
     "oil_gathering": ("Oil Gathering", ["fluid_handling"], 1, 1, 60, 20, ["pumpjack"], 0),
@@ -120,7 +121,7 @@ TECHNOLOGIES = {
     "lab_speed_2": ("Lab Speed 2", ["lab_speed_1", "blue_science"], 1, 1, 250, 30, [], 30, 1),
     "faster_labs": ("Faster Labs", ["lab_speed_2"], 1, 1, 400, 30, [], 15, 1),
     "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
-} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES
+} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20, "richer_mines": 0}
 # What stands for a technology that only gives recipes.
@@ -136,7 +137,7 @@ ITEMS = {
     "battery": "Battery", "processing_unit": "Processing Unit", "electric_engine_unit": "Electric Engine Unit", "barrel": "Empty Barrel",
     "raw_uranium": "Raw Uranium", "uranium_235": "Uranium-235", "uranium_238": "Uranium-238", "fuel_cell": "Uranium Fuel Cell", "used_fuel_cell": "Used Fuel Cell",
     "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
-} | combat.ITEMS | robots.ITEMS | late.ITEMS
+} | combat.ITEMS | robots.ITEMS | late.ITEMS | large_machines.ITEMS
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
           "heavy_oil": ("Heavy Oil", (178, 74, 34)), "light_oil": ("Light Oil", (232, 180, 62)), "petroleum_gas": ("Petroleum Gas", (150, 84, 190)), "hot_steam": ("Superheated Steam", (246, 251, 255)),
@@ -445,9 +446,9 @@ def machines():
     into = ["....##....", "....##....", "....##....", "..######..", "...####...", "....##....", ".t......t.", ".t......t.", ".tttttttt."]
     away = ["....##....", "...####...", "..######..", "....##....", "....##....", "....##....", ".t......t.", ".t......t.", ".tttttttt."]
     for name, glow, rows, seed in (("input_block", (92, 176, 236), into, 62), ("output_block", (244, 150, 52), away, 63)):
-        img = panel(METAL["bronze"], seed)
+        img = panel((132, 140, 152), seed)
         d = ImageDraw.Draw(img)
-        d.rectangle((2, 2, 13, 13), (30, 32, 38), shade(METAL["bronze"], 0.6))
+        d.rectangle((2, 2, 13, 13), (30, 32, 38), shade((132, 140, 152), 0.55))
         for y, row in enumerate(rows):
             for x, c in enumerate(row):
                 if c != ".":
@@ -1638,6 +1639,7 @@ TROUBLES = {
     "no_target": ("Nothing in front of it", "Place a belt, chest or machine"),
     "no_resources": ("Nothing left here", "Move it somewhere else"),
     "incomplete": ("Not complete", "Click it with an empty blueprint"),
+    "not_joined": ("Not joined yet", "Right-click it with a joining wrench"),
     "no_input_block": ("Needs an input block", "Put one in its wall"),
     "no_output_block": ("Needs an output block", "Put one in its wall"),
     "no_input_for": ("No input block for %s", "Put another one in its wall"),
@@ -1685,7 +1687,7 @@ def language():
     t |= {f"message.{ID}.direction.{d}": d.replace("_", "-") for d in ("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west")}
     for k, (title, about, *_) in GUIDE.items():
         t |= {f"advancement.{ID}.{k}": title, f"advancement.{ID}.{k}.about": about}
-    t |= combat.language(ID) | late.language(ID) | robots.language(ID)
+    t |= combat.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
     t |= {f"message.{ID}.warning": "Skitters are coming from the %s",
           f"message.{ID}.attack": "Under attack: %s, %s blocks to the %s, at %s, %s, %s", f"message.{ID}.attack.here": "Under attack: %s, right here",
@@ -1754,13 +1756,13 @@ def language():
         "rods.help.fine": "Hold shift for small steps with the buttons", "rods.help.restart": "Works again as soon as it is colder than 800 °C",
         "temperature.boils": "Heat exchangers make steam from 500 °C on", "temperature.stops": "At 1000 °C the reactor shuts itself down",
         "help.reactor_casing": "Edges and walls of a nuclear reactor. No other casing keeps the radiation in",
-        "help.nuclear_reactor": "Makes heat from fuel cells. Give it water and it makes superheated steam, or touch it with heat pipes. Place it, choose a size, then click it with an empty blueprint",
+        "help.nuclear_reactor": "Makes heat from fuel cells. Give it water and it makes superheated steam, or touch it with heat pipes. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.fuel_channel": "A column of them holds the fuel. Each column makes more heat for each column beside it",
         "help.control_rod": "Goes under the roof above each column of fuel channels",
         "help.heat_pipe": "Carries heat from a reactor to heat exchangers. It glows when it is hotter than 500 °C",
         "help.heat_exchanger": "Makes superheated steam. Heat comes in at the front or the bottom, water at the other sides, and steam leaves at the top",
         "help.concrete_casing": "The wall of a cooling tower",
-        "help.cooling_tower": "Turns the used steam of turbines back into water. Place it, choose a size, then click it with an empty blueprint",
+        "help.cooling_tower": "Turns the used steam of turbines back into water. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.cooling_fins": "Fill the lower part of a cooling tower. Each one cools 60 steam per second",
         "help.centrifuge": "Sorts and enriches uranium. Use it in the air to find uranium"}.items()}
     t |= {f"block.{ID}.oil_seep": "Oil Seep", f"block.{ID}.oily_ground": "Oily Ground"}
@@ -1768,15 +1770,15 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks to the %s, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
-        "port.alone": "Belongs in the wall of a big machine or in a corner of an assembly hall",
+        "port.alone": "Belongs in a larger machine: in its wall, in a corner of an assembly hall or among joined furnaces",
         "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
         "splitter.alone": "Needs a second splitter block beside it", "splitter.only": "Only %s leaves here", "splitter.both": "%s. %s",
         "splitter.0": "Both sides take turns", "splitter.1": "Fills this side first", "splitter.2": "Empties this side first",
         "splitter.3": "Fills and empties this side first",
-        "help.input_block": "Goes in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes bring here what the machine needs. In a big machine, sneak and right-click with an empty hand to choose the fluid",
-        "help.output_block": "Goes in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes take from here what the machine makes",
-        "help.assembly_hall": "Click it with an empty blueprint to see and add what is missing. Inserters only reach it through input and output blocks",
+        "help.input_block": "Goes among joined furnaces, in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes bring here what the machine needs. In a big machine, sneak and right-click with an empty hand to choose the fluid",
+        "help.output_block": "Goes among joined furnaces, in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes take from here what the machine makes",
+        "help.assembly_hall": "Click it with an empty blueprint to see and add what is missing, then join it with a joining wrench. Inserters only reach it through input and output blocks",
         "help.coupler": "Joins the electric network to the cables of other mods. Right-click to turn it round",
         "coupler.takes": "Takes power in from cables", "coupler.gives": "Gives spare power of the steam engines away",
         "coupler.no_pole": "It has to stand in the area of an electric pole",
@@ -1785,14 +1787,14 @@ def language():
         "help.chemical_plant": "Oil and gas go in at the back, water at the bottom. Fluids come out at the top",
         "help.casing": "Edges and walls of big machines. Start with a control block, which shows where everything goes",
         "help.machine_glass": "Takes the place of casing in the walls of a big machine, but not on its edges",
-        "help.blast_furnace": "Smelts like many electric furnaces with a fifth less power. Place it, choose a size, then click it with an empty blueprint",
+        "help.blast_furnace": "Smelts like many electric furnaces with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.heating_coil": "8 of them make a ring in a blast furnace, as good as 8 electric furnaces",
-        "help.distillation_tower": "Refines oil like many refineries with a fifth less power. Place it, choose a size, then click it with an empty blueprint",
+        "help.distillation_tower": "Refines oil like many refineries with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.distillation_tray": "9 of them make a layer in a distillation tower, as good as one refinery",
-        "help.steam_turbine": "Makes power from steam like many steam engines. Place it, choose a size, then click it with an empty blueprint",
+        "help.steam_turbine": "Makes power from steam like many steam engines. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.turbine_shaft": "A line of them from the front to the back is the axis of a steam turbine",
         "help.turbine_blade": "A full ring of them around the shaft of a steam turbine is as good as 12 steam engines, or 24 in the wide one",
-        "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, then click it with an empty blueprint. Whoever breaks it pours the fluid away",
+        "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench. Whoever breaks it pours the fluid away",
         "help.bulk_inserter": "Carries up to 8 items at once",
         "gauge.in_block": "Goes in through input blocks", "gauge.out_block": "Comes out of output blocks",
         "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.boiler_in": "Goes in at the back and the sides", "gauge.boiler_out": "Comes out at the top", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
@@ -1832,12 +1834,12 @@ def language():
         "help.accumulator": "Stores 5 MJ of spare power and gives it back when the network runs short, for the night after solar panels",
         "help.fluid_pump": "Moves fluid one way, from the pipe behind it to the pipe in front, 1,200 units a second. Needs power",
         "help.assembler_2": "Takes one fluid at the back, for recipes that need it",
-        "help.chemical_reactor": "Does the work of 12 or more chemical plants with a fifth less power. Place it, choose a size, then click it with an empty blueprint",
+        "help.chemical_reactor": "Does the work of 12 or more chemical plants with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.stirrer": "Hangs in the middle of a chemical reactor. Each one is as good as 4 chemical plants",
-        "help.assembly_line": "Does the work of 12 Assemblers Mk 2 for each station, with a fifth less power. Place it, choose a length, then click it with an empty blueprint",
+        "help.assembly_line": "Does the work of 12 Assemblers Mk 2 for each station, with a fifth less power. Place it, choose a length, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.line_track": "Lies along the middle of an assembly line and carries what is being made",
         "help.robot_arm": "Two of them, on both sides of the track, make a station of an assembly line",
-        "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, then click it with an empty blueprint",
+        "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.battery_cell": "Fills a battery bank. Each one is as good as an accumulator, and only full layers count"}.items()}
     t |= {f"biome.{ID}.rust_flats": "Rust Flats", f"biome.{ID}.tar_basin": "Tar Basin"}
     t |= {f"recipe.{ID}.{r.replace('/', '.')}": r.split("/")[1].replace("_", " ").capitalize() for v in TECHNOLOGIES.values() for r in (v[9] if len(v) > 9 else [])}
@@ -1895,7 +1897,7 @@ BY_HAND = {}
 SECONDS = {"iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
            "burner_inserter": 0.5, "inserter": 0.5, "long_inserter": 0.5, "wooden_chest": 0.5, "iron_chest": 0.5, "stone_furnace": 0.5, "burner_drill": 2, "electric_drill": 2,
            "alloy_kiln": 2, "assembler": 0.5, "lab": 2, "red_science": 5, "alloy_frame": 1, "blueprint": 1, "assembly_hall": 5, "boiler": 0.5, "steam_engine": 0.5,
-           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS}
+           "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS, **large_machines.SECONDS}
 
 
 def by_hand(result, count, parts):
@@ -1925,7 +1927,6 @@ def recipes():
         ("fast_splitter", 2, 2, {"splitter": 2, "iron_gear": 10, "circuit": 10}), ("fast_inserter", 1, 0.5, {"circuit": 2, "iron_plate": 2, "inserter": 1}),
         ("steel_furnace", 1, 3, {"steel_plate": 6, "stone_brick": 10}), ("assembler_2", 1, 0.5, {"assembler": 1, "circuit": 3, "iron_gear": 5, "steel_plate": 2}),
         ("green_science", 1, 6, {"inserter": 1, "transport_belt": 1}),
-        ("input_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}), ("output_block", 1, 1, {"alloy_frame": 1, "iron_chest": 1, "circuit": 2}),
         ("power_coupler", 1, 1, {"circuit": 5, "copper_cable": 10, "iron_plate": 10}),
         ("medium_pole", 1, 0.5, {"iron_stick": 4, "steel_plate": 2, "copper_plate": 2}),
         ("piercing_magazine", 2, 6, {"magazine": 2, "steel_plate": 1, "copper_plate": 2}),
@@ -1937,7 +1938,7 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
-        *combat.MADE, *robots.MADE, *late.MADE,
+        *combat.MADE, *robots.MADE, *late.MADE, *large_machines.MADE,
         *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
         ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
         ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
@@ -1968,7 +1969,7 @@ def recipes():
         ("solar_panel", 1, 10, {"copper_plate": 40, "circuit": 15, "steel_plate": 5}),
         ("accumulator", 1, 10, {"iron_plate": 2, "battery": 5}), ("battery_cell", 1, 10, {"steel_plate": 2, "battery": 5}),
         ("battery_bank", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "copper_cable": 50}),
-        ("stirrer", 1, 8, {"chemical_plant": 2, "electric_engine_unit": 2, "steel_plate": 10, "pipe": 10}),
+        ("stirrer", 1, 8, {"chemical_plant": 2, "engine_unit": 2, "steel_plate": 10, "pipe": 10}),
         ("chemical_reactor", 1, 10, {"blueprint": 1, "advanced_circuit": 10, "steel_plate": 20, "pipe": 20}),
         ("robot_arm", 1, 8, {"assembler_2": 3, "electric_engine_unit": 4, "steel_plate": 10, "advanced_circuit": 5}),
         ("line_track", 1, 1, {"express_transport_belt": 1, "steel_plate": 4, "iron_gear": 4}),
@@ -2050,6 +2051,7 @@ def recipes():
     table_recipe("pollution_meter", 1, [" S ", "PCP", " P "], S="iron_stick", P=p, C=c)
     table_recipe("red_science", 1, ["G", "P"], G=g, P="copper_plate")
     table_recipe("small_pole", 2, ["WSW", " S ", " S "], W=w, S="minecraft:stick")
+    large_machines.by_hand(sys.modules[__name__])
     for out, n, one in (("iron_stick", 2, p), ("copper_cable", 2, "copper_plate")):
         by_hand(out, n, {one: 1})
         write(DATA / ID / f"recipe/table/{out}.json", {"type": "minecraft:crafting_shapeless", "category": "misc",
@@ -2094,12 +2096,12 @@ GUIDE = {
     "nest": ("Pest Control", "Destroy a Skitter nest. The pollution meter shows those you have seen", "nest", "gun_turret"),
     "green_science": ("Going Green", "Research Green Science and make the pack out of an inserter and a transport belt", "green_science", "assembler", "have", "green_science"),
     "steel": ("Harder Than Iron", "Research Steel Processing and smelt iron plates into steel", "steel_plate", "green_science", "have", "steel_plate"),
-    "big_machine": ("Think Big", "Research Assembly Halls, place the control block and click it with an empty blueprint", "assembly_hall", "steel"),
+    "big_machine": ("Think Big", "Research Assembly Halls, place the control block, click it with an empty blueprint and then with a joining wrench", "assembly_hall", "steel"),
     "pumpjack": ("Black Gold", "Research Oil Gathering and place a pumpjack on an oil seep. Use it in the air to find one", "pumpjack", "green_science", "place", "pumpjack"),
     "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
     "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),
     "nuclear_reactor": ("Handle With Care", "Complete a nuclear reactor", "nuclear_reactor", "blue_science"),
-} | late.GUIDE | robots.GUIDE
+} | late.GUIDE | robots.GUIDE | large_machines.GUIDE
 
 
 def guide():
@@ -2285,6 +2287,7 @@ if __name__ == "__main__":
     combat.write_all(sys.modules[__name__])
     robots.write_all(sys.modules[__name__])
     late.write_all(sys.modules[__name__])
+    large_machines.write_all(sys.modules[__name__])
     assembler_recipes()
     bridges.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

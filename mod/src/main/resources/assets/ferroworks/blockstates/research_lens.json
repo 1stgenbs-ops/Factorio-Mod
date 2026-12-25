@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/research_lens"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/research_lens",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/research_lens",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/research_lens",
+      "y": 270
+    }
+  }
+}

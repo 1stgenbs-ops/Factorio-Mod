@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:blueprint",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 20
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:large_heat_exchanger",
+      "count": 1
+    }
+  ]
+}

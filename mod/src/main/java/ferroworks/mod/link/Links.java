@@ -16,6 +16,8 @@ public final class Links {
     private Links() {}
 
     private static boolean hasFluids(Proto p) {
+        // Big machines have input and output blocks for that.
+        if (p.isControl()) return false;
         return switch (p.kind()) {
             case PIPE, TUNNEL, TANK, PUMP, PUMPJACK, BOILER, ENGINE, EXCHANGER, PORT, MOVER -> true;
             // For the acid that uranium needs.

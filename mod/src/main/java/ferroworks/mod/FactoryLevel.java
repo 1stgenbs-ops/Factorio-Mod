@@ -184,7 +184,7 @@ public final class FactoryLevel {
                 else if (finished.add(b) && started) {
                     BlockPos middle = BlockPos.containing(Bodies.box(b).getCenter());
                     level.playSound(null, middle, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2, 0.5F);
-                    Guide.BIG_MACHINE.reach(level, middle, NEAR);
+                    (b.shape == Shape.JOINED ? Guide.JOINED : Guide.BIG_MACHINE).reach(level, middle, NEAR);
                     if (b.shape == Shape.REACTOR) Guide.NUCLEAR_REACTOR.reach(level, middle, NEAR);
                 }
             }
@@ -595,7 +595,9 @@ public final class FactoryLevel {
                 int quarters = (int) Math.ceilDiv(b.charge() * 4, b.capacity());
                 if (s.getValue(MachineBlock.CHARGE) != quarters) level.setBlock(pos, s.setValue(MachineBlock.CHARGE, quarters), Block.UPDATE_CLIENTS);
             }
-            boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
+            // Furnaces that are joined burn while the whole machine works.
+            Node worker = n.master() instanceof Crafter c && c.proto.shape() == Shape.JOINED ? c : n;
+            boolean on = worker.status == Node.Status.WORKING || worker.status == Node.Status.LOW_POWER;
             if (fuel) on = ((Part) n).control() instanceof Reactor r && r.made() > 0;
             if (heat) {
                 factory.segments();
@@ -743,6 +745,23 @@ public final class FactoryLevel {
     }
 
     // ---- Players ----
+
+    /** Makes one machine of the blocks around here, if they fit, and says how that went. */
+    public Component join(BlockPos pos) {
+        return Bodies.join(factory, pos.asLong());
+    }
+
+    /** True for the control block of a larger machine whose blocks are all there but not joined. */
+    public boolean isApart(BlockPos pos) {
+        factory.nets();
+        Node n = factory.at(pos.asLong());
+        return n != null && n.proto.isControl() && Bodies.isApart(factory, n);
+    }
+
+    /** What is wrong with the larger machine of this control block, or null. */
+    public Component fault(BlockPos pos) {
+        return Bodies.fault(factory, factory.at(pos.asLong()));
+    }
 
     public InteractionResult use(Player player, BlockPos pos) {
         Node n = factory.masterAt(pos.asLong());

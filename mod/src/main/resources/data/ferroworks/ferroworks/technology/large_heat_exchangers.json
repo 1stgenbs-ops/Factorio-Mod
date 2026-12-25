@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:large_heat_exchanger",
+  "requires": [
+    "ferroworks:big_machines",
+    "ferroworks:nuclear_power"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 500,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:large_heat_exchanger",
+    "ferroworks:tube_bundle"
+  ]
+}

@@ -80,6 +80,47 @@ class JoinTest {
         assertEquals(Fault.APART, b.fault(), "another size is another machine");
     }
 
+    /** Robots build one block after the other, and nobody stands there with a tool. */
+    @Test
+    void aCopyWorksAsSoonAsAllBlocksAreThere() {
+        Body b = eight(f, 0, "furnace_control", "input", "output", "stone_furnace", "stone_furnace", "stone_furnace", "stone_furnace", null);
+        f.expect(b.control);
+        f.segments();
+        assertFalse(b.complete());
+        put("stone_furnace", Pos.of(1, 1, 1));
+        assertTrue(b.complete());
+    }
+
+    /** In a row of them, each control block could also join half of the next machine. */
+    @Test
+    void rowsAreJoinedInTheRightPairs() {
+        // Built one after the other, and joined from the middle outwards.
+        List<Body> row = new ArrayList<>();
+        for (int i = 0; i < 4; i++) row.add(furnaces(f, Pos.of(2 * i, 0, 0), "stone_furnace", 1, 0, 5));
+        for (int i : new int[] {2, 1, 3, 0}) assertTrue(f.join(row.get(i).control), "machine " + i);
+        for (int i = 0; i < 4; i++) assertEquals(Pos.of(2 * i, 0, 0), row.get(i).at(0, 0, 0));
+    }
+
+    /** What a blueprint knows about joined blocks is seen from the control block, so it can be turned. */
+    @Test
+    void aCopyKnowsWhichBlocksBelongTogether() {
+        for (Dir d : new Dir[] {Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST}) {
+            for (int i = 0; i < 8; i++) {
+                Factory g = new Factory(c);
+                Body b = ((Big) g.place("furnace_control", Pos.of(0, 0, 0), d)).body(), same = ((Big) g.place("furnace_control", Pos.of(9, 0, 0), d)).body();
+                b.show(new Size(2, 2, 2), i);
+                int[] r = b.reach();
+                same.setReach(g, r[0], r[1], r[2]);
+                g.segments();
+                assertEquals(i, same.corner());
+                // The block to the right of the control block, or to its left.
+                Dir side = r[0] > 0 ? d.right() : d.left();
+                assertTrue(b.covers(Pos.step(0, side)) && !b.covers(Pos.step(0, side.opposite())));
+                assertTrue(b.covers(Pos.step(0, r[2] > 0 ? d.opposite() : d)));
+            }
+        }
+    }
+
     @Test
     void theToolFindsTheControlBlockFromEveryPart() {
         Body b = BigTest.place(f, "vat", 0, Dir.NORTH, new Size(3, 3, 3));

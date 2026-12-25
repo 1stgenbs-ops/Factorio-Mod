@@ -207,6 +207,10 @@ public final class FactoryTests {
         h.assertTrue(p.getInventory().countItem(ours("assembler")) == 3 && p.getInventory().countItem(ours("alloy_frame")) == 2, "pays for 17 assemblers and 6 frames");
         h.assertTrue(p.getInventory().countItem(ours("input_block")) == 0 && p.getInventory().countItem(ours("output_block")) == 0, "and for one input and one output block");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
+        h.runAfterDelay(1, () -> {
+            h.assertTrue(hall.machines().isEmpty(), "waits for the wrench");
+            BigTests.join(h, p, h.absolutePos(new BlockPos(2, 2, 1)));
+        });
         h.runAfterDelay(2, () -> {
             h.assertTrue(hall.machines().size() == 18 && hall.speed() == 10800, "works as one, speed " + hall.speed());
             h.getLevel().destroyBlock(h.absolutePos(new BlockPos(2, 2, 1)), false);

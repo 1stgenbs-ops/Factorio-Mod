@@ -60,7 +60,7 @@ final class RecipeList {
                 case TURRET, WALL -> COMBAT;
                 case CASING -> m.proto().isShield() || m.proto().name().equals("concrete_casing") ? POWER : MACHINES;
                 case INNER -> switch (Shape.Cell.valueOf(m.proto().category())) {
-                    case SHAFT, BLADE, FUEL, ROD, FIN, CELL -> POWER;
+                    case SHAFT, BLADE, FUEL, ROD, FIN, CELL, FIREBOX, TUBES, CRANK -> POWER;
                     default -> MACHINES;
                 };
                 default -> MACHINES;

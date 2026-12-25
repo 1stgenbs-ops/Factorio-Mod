@@ -71,12 +71,13 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
      *
      * @param fluid what an input or output block of a big machine is set to
      * @param first what a splitter does first, as in {@link Belt#first}
-     * @param size  width, height and depth of a big machine, or zero
+     * @param size  width, height and depth of a big machine, or zero. For joined blocks it is where they are, see {@link Body#reach}
      * @param cards how many upgrade cards there are of each kind
      * @param asks  what a logistic chest asks for
      * @param rules what else robots do for a logistic chest: 1 to bring from buffer chests, 2 to carry away the rest
+     * @param apart true for the control block of a larger machine that nobody has joined yet
      */
-    public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards, List<Ask> asks, int rules) {
+    public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards, List<Ask> asks, int rules, boolean apart) {
         /** One item that a logistic chest asks for. */
         public record Ask(String item, int count) {
             static final Codec<Ask> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -85,7 +86,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                     .apply(ByteBufCodecs.list(LogisticChest.REQUESTS));
         }
 
-        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0);
+        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0, false);
+        /** For a control block whose machine the player still has to join. */
+        static final Settings APART = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0, true);
         public static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.optionalFieldOf("recipe", "").forGetter(Settings::recipe),
                 Codec.STRING.optionalFieldOf("filter", "").forGetter(Settings::filter),
@@ -95,7 +98,8 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 BlockPos.CODEC.optionalFieldOf("size", BlockPos.ZERO).forGetter(Settings::size),
                 Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cards", Map.of()).forGetter(Settings::cards),
                 Ask.CODEC.sizeLimitedListOf(LogisticChest.REQUESTS).optionalFieldOf("asks", List.of()).forGetter(Settings::asks),
-                Codec.INT.optionalFieldOf("rules", 0).forGetter(Settings::rules)).apply(i, Settings::new));
+                Codec.INT.optionalFieldOf("rules", 0).forGetter(Settings::rules),
+                Codec.BOOL.optionalFieldOf("apart", false).forGetter(Settings::apart)).apply(i, Settings::new));
         private static final StreamCodec<ByteBuf, Map<String, Integer>> CARDS = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT, 64);
         static final StreamCodec<RegistryFriendlyByteBuf, Settings> STREAM = StreamCodec.of((b, s) -> {
             b.writeUtf(s.recipe);
@@ -107,7 +111,8 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             CARDS.encode(b, s.cards);
             Ask.STREAM.encode(b, s.asks);
             b.writeByte(s.rules);
-        }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b), Ask.STREAM.decode(b), b.readByte()));
+            b.writeBoolean(s.apart);
+        }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b), Ask.STREAM.decode(b), b.readByte(), b.readBoolean()));
 
         public static Settings of(Factory f, Node n) {
             if (n == null) return NONE;
@@ -116,7 +121,10 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             String fluid = n instanceof Port p && p.fluid() != 0 ? f.catalog.fluids.name(p.fluid()) : "";
             int limit = n instanceof Chest c && c.limit != c.item.length ? c.limit : -1, first = n instanceof BeltNode b ? b.belt.first() : 0;
             BlockPos size = BlockPos.ZERO;
-            if (n instanceof Big b && b.body() != null) size = new BlockPos(b.body().size().width(), b.body().size().height(), b.body().size().depth());
+            if (n instanceof Big b && b.body() != null) {
+                int[] r = b.body().reach();
+                size = b.body().shape == Shape.JOINED ? new BlockPos(r[0], r[1], r[2]) : new BlockPos(b.body().size().width(), b.body().size().height(), b.body().size().depth());
+            }
             Map<String, Integer> cards = new HashMap<>();
             if (n instanceof Machine m) for (int i = 0; i < m.cards.kinds(); i++) cards.put(f.catalog.items.name(m.cards.item(i)), m.cards.count(i));
             List<Ask> asks = new ArrayList<>();
@@ -125,20 +133,24 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 for (int i = 0; i < LogisticChest.REQUESTS; i++) if (c.wants(i) != 0) asks.add(new Ask(f.catalog.items.name(c.wants(i)), c.amount(i)));
                 rules = (c.fromBuffers() ? 1 : 0) | (c.clears() ? 2 : 0);
             }
-            Settings s = new Settings(recipe, filter, fluid, limit, first, size, Map.copyOf(cards), List.copyOf(asks), rules);
+            boolean apart = n instanceof Big b && b.body() != null ? !b.body().joined() : n instanceof Crafter c && c.proto.isHall() && !c.joined();
+            Settings s = new Settings(recipe, filter, fluid, limit, first, size, Map.copyOf(cards), List.copyOf(asks), rules, apart);
             return s.equals(NONE) ? NONE : s;
         }
 
-        /** The same for another machine, which keeps its own size. */
+        /** The same for another machine, which keeps its own size and is not joined by this. */
         public Settings anySize() {
-            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards, asks, rules);
+            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards, asks, rules, true);
         }
 
         /** Sets up a machine, except for its cards. Items that have to leave it because the recipe changes go to {@code back}. */
         public void apply(Factory f, Node n, Consumer<ItemStack> back) {
             if (n instanceof Big b && b.body() != null && !size.equals(BlockPos.ZERO)) {
-                b.body().resize(f, new Shape.Size(size.getX(), size.getY(), size.getZ()));
+                if (b.body().shape == Shape.JOINED) b.body().setReach(f, size.getX(), size.getY(), size.getZ());
+                else b.body().resize(f, new Shape.Size(size.getX(), size.getY(), size.getZ()));
             }
+            // A copy of a machine that was joined works as soon as all of its blocks are there.
+            if (!apart && n != null && n.proto.isControl()) f.expect(n);
             if (n instanceof Port p) p.setFluid(f, fluid.isEmpty() ? 0 : f.catalog.fluids.id(fluid));
             switch (n) {
                 case Crafter c when !c.isFurnace() -> {
@@ -276,7 +288,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                         case FRAME -> corners.get(centre.offset(x, y, z));
                         case MACHINE -> machine("assembler");
                     };
-                    blocks.add(new Entry(new BlockPos(x + 1, y + 1, z + 1), s.setValue(MachineBlock.FACING, ahead), Settings.NONE));
+                    blocks.add(new Entry(new BlockPos(x + 1, y + 1, z + 1), s.setValue(MachineBlock.FACING, ahead), s.is(front.getBlock()) ? Settings.APART : Settings.NONE));
                 }
             }
         }
@@ -310,18 +322,21 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
 
     /** The same for a big machine of the size that the player has chosen. */
     private static Blueprint plan(BlockGetter level, Body body) {
+        if (body.shape == Shape.JOINED) return bank(level, body);
         Shape.Size size = body.size();
         AABB box = Bodies.box(body);
         BlockPos min = BlockPos.containing(box.getMinPosition());
         // Reactors need two of each, for the fluids and for the cells.
         int in = switch (body.shape) {
             case REACTOR, VESSEL -> 2;
-            case BANK -> 0;
+            // One for items or heat, and one for a fluid.
+            case MIXER, BOILER, EXCHANGER -> 2;
+            case BANK, MINE, WELL -> 0;
             default -> 1;
         };
         int out = switch (body.shape) {
             case REACTOR -> 2;
-            case TURBINE, BANK -> 0;
+            case TURBINE, BANK, STUDY, ENGINE -> 0;
             default -> 1;
         };
         for (int y = 0; y < size.height(); y++) {
@@ -347,13 +362,60 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                         boolean needed = port.equals("input_block") && in > 0 || port.equals("output_block") && out > 0;
                         wanted = machine(needed ? port : part(body.shape, size, cell, x, y, z));
                     }
-                    blocks.add(new Entry(pos.subtract(min), cell == Cell.CONTROL ? asBuilt(there) : wanted, Settings.NONE));
+                    blocks.add(new Entry(pos.subtract(min), cell == Cell.CONTROL ? asBuilt(there) : wanted, cell == Cell.CONTROL ? Settings.APART : Settings.NONE));
                 }
             }
         }
         // From the bottom up on every side, whichever way the machine looks.
         blocks.sort(Comparator.comparingInt(e -> e.offset.getY()));
         return new Blueprint(Optional.empty(), new BlockPos((int) box.getXsize(), (int) box.getYsize(), (int) box.getZsize()), blocks, 0);
+    }
+
+    /** Whether this block can be one of five that this control block joins. */
+    private static boolean joins(BlockState s, Proto control) {
+        return s.getBlock() instanceof MachineBlock m && !m.proto.isControl() && m.proto.kind() == control.kind() && m.proto.burner() == control.burner()
+                && m.proto.category().equals(control.category());
+    }
+
+    /**
+     * The same for five machines that are joined. New ones are like those that are there already. The input block goes
+     * beside the control block and the output block behind it.
+     */
+    private static Blueprint bank(BlockGetter level, Body body) {
+        BlockPos min = BlockPos.of(body.at(0, 0, 0)), control = BlockPos.of(body.control.pos);
+        Proto own = body.control.proto;
+        Direction ahead = level.getBlockState(control).getValue(MachineBlock.FACING);
+        Map<Block, Integer> kinds = new LinkedHashMap<>();
+        Map<BlockPos, BlockState> places = new LinkedHashMap<>();
+        for (int i = 0; i < 8; i++) {
+            BlockPos pos = min.offset(i & 1, i >> 2, i >> 1 & 1);
+            BlockState there = level.getBlockState(pos);
+            boolean machine = joins(there, own);
+            if (machine) kinds.merge(there.getBlock(), 1, Integer::sum);
+            boolean stays = machine || pos.equals(control) || there.getBlock() instanceof MachineBlock m && m.proto.kind() == Proto.Kind.PORT;
+            places.put(pos, stays ? there : null);
+        }
+        // The other place on the same axis.
+        BlockPos behind = other(min, control, ahead.getAxis()), beside = other(min, control, ahead.getClockWise().getAxis());
+        for (String port : List.of("input_block", "output_block")) {
+            if (places.values().stream().anyMatch(s -> s != null && s.is(Content.MACHINES.get(port)))) continue;
+            BlockPos best = port.equals("input_block") ? beside : behind;
+            if (places.get(best) != null) best = places.entrySet().stream().filter(e -> e.getValue() == null).map(Map.Entry::getKey).findFirst().orElse(null);
+            if (best != null) places.put(best, machine(port));
+        }
+        BlockState more = kinds.entrySet().stream().max(Map.Entry.comparingByValue()).map(e -> e.getKey().defaultBlockState())
+                .orElseGet(() -> machine(own.kind() == Proto.Kind.FURNACE ? "stone_furnace" : "alloy_kiln"));
+        List<Entry> blocks = new ArrayList<>(8);
+        places.forEach((pos, s) -> {
+            boolean front = pos.get(ahead.getAxis()) == control.get(ahead.getAxis());
+            BlockState wanted = pos.equals(control) ? asBuilt(s) : s != null ? s : more.setValue(MachineBlock.FACING, front ? ahead : ahead.getOpposite());
+            blocks.add(new Entry(pos.subtract(min), wanted, pos.equals(control) ? Settings.APART : Settings.NONE));
+        });
+        return new Blueprint(Optional.empty(), new BlockPos(2, 2, 2), blocks, 0);
+    }
+
+    private static BlockPos other(BlockPos min, BlockPos control, Direction.Axis axis) {
+        return control.relative(axis, control.get(axis) == min.get(axis) ? 1 : -1);
     }
 
     /** True when this block may stay in the cell. */
@@ -372,23 +434,33 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     private static String port(Shape shape, Shape.Size s, int x, int y, int z) {
         int middle = s.width() / 2;
         boolean front = z == 0 && y == 1, back = z == s.depth() - 1 && x == middle;
+        // Items pass through a cube from the left to the right, seen from the front, and fluids come from behind.
+        if (shape.core != null || shape == Shape.ENGINE) {
+            boolean piped = switch (shape) {
+                case MIXER, BOILER, EXCHANGER, ENGINE -> true;
+                default -> false;
+            };
+            if (y != 1 || front) return "";
+            if (back) return piped ? "input_block" : "";
+            return shape == Shape.ENGINE ? "" : x == 0 ? "output_block" : "input_block";
+        }
         boolean in = switch (shape) {
             case FURNACE -> front && x == middle - 1;
             case TOWER, VESSEL -> front && Math.abs(x - middle) == 1;
             case TURBINE, TANK -> front && x == middle;
             case REACTOR -> front && (x == middle - 1 || x == middle - 2);
             case COOLER, LINE -> front && x == middle - 1;
-            case BANK -> false;
+            default -> false;
         };
         boolean out = switch (shape) {
             case FURNACE -> front && x == middle + 1;
             // One for each of the fluids, which leave at different heights.
             case TOWER -> back && (y == 1 || y == s.height() / 2 || y == s.height() - 2);
-            case TURBINE, BANK -> false;
             case TANK, VESSEL, LINE -> back && y == 1;
             // Steam at the top of the back, and used cells beside the new ones.
             case REACTOR -> back && y == s.height() - 2 || front && x == middle + 1;
             case COOLER -> front && x == middle + 1;
+            default -> false;
         };
         return in ? "input_block" : out ? "output_block" : "";
     }
@@ -407,6 +479,14 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case TRACK -> "line_track";
             case ARM -> "robot_arm";
             case CELL -> "battery_cell";
+            case ROTOR -> "centrifuge_rotor";
+            case HEATER -> "heating_core";
+            case LENS -> "research_lens";
+            case BIT -> "drill_head";
+            case PLUNGER -> "pump_plunger";
+            case FIREBOX -> "firebox";
+            case TUBES -> "tube_bundle";
+            case CRANK -> "crankshaft";
             default -> {
                 // Across the front and back, or along the sides.
                 boolean front = z == 0 || z == s.depth() - 1;
@@ -418,14 +498,15 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                     case TOWER -> y % 4 != 0 && at >= margin && at < length - margin;
                     case TURBINE -> !front && Math.abs(y - s.height() / 2) <= s.height() / 2 - 2;
                     case TANK, VESSEL, BANK -> at >= margin && at < length - margin;
-                    case LINE -> !front;
+                    case LINE, ENGINE -> !front;
                     case REACTOR -> y > 1 && y < s.height() - 2;
                     case COOLER -> false;
+                    default -> z < s.depth() - 1;
                 };
-                // One can look into an assembly line from above.
-                window |= shape == Shape.LINE && y == s.height() - 1 && x == s.width() / 2;
+                // One can look into assembly lines and small machines from above.
+                window |= (shape == Shape.LINE || shape == Shape.ENGINE || shape.core != null) && y == s.height() - 1 && x == s.width() / 2;
                 yield cell == Cell.WALL && window ? "machine_glass" : switch (shape) {
-                    case FURNACE -> "firebrick_casing";
+                    case FURNACE, OVEN, BOILER -> "firebrick_casing";
                     case REACTOR -> "reactor_casing";
                     case COOLER -> "concrete_casing";
                     default -> "steel_casing";

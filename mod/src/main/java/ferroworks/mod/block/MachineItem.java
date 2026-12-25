@@ -43,7 +43,7 @@ public class MachineItem extends BlockItem {
         if (machine.proto.kind() == Proto.Kind.PUMP) {
             if (level.getFluidState(pos).is(FluidTags.WATER) || level.getFluidState(pos.below()).is(FluidTags.WATER)) return c;
             missing = "needs_water";
-        } else if (machine.proto.kind() == Proto.Kind.PUMPJACK) {
+        } else if (machine.proto.kind() == Proto.Kind.PUMPJACK && !machine.proto.isControl()) {
             if (level.getBlockState(pos.below()).is(Content.OIL_SEEP)) return c;
             missing = "needs_oil";
         } else {
@@ -80,7 +80,7 @@ public class MachineItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, lines, flag);
-        String help = switch (machine.proto.kind()) {
+        String help = machine.proto.isControl() ? machine.proto.name() : switch (machine.proto.kind()) {
             case PUMPJACK -> "pumpjack";
             case SOLAR, BATTERY, MOVER, BEACON, ROBOPORT -> machine.proto.name();
             case CHEST -> machine.proto.category().isEmpty() ? null : machine.proto.name();
@@ -89,9 +89,9 @@ public class MachineItem extends BlockItem {
             case SPLITTER -> "splitter";
             case PORT -> machine.proto.name();
             case CASING -> machine.proto.isShield() ? machine.proto.name() : "casing";
-            case GLASS, INNER, TURBINE, VAT, REACTOR, COOLER, HEAT_PIPE, EXCHANGER -> machine.proto.name();
+            case GLASS, INNER, HEAT_PIPE, EXCHANGER -> machine.proto.name();
             case INSERTER -> machine.proto.supply() > 1 ? machine.proto.name() : null;
-            case CRAFTER, FURNACE -> isCentrifuge() || machine.proto.isControl() || machine.proto.ports().size() > 0 ? machine.proto.name() : null;
+            case CRAFTER -> isCentrifuge() || machine.proto.ports().size() > 0 ? machine.proto.name() : null;
             default -> null;
         };
         if (help != null) lines.add(Component.translatable("message.ferroworks.help." + help).withStyle(ChatFormatting.GRAY));

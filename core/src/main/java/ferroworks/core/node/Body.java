@@ -68,6 +68,11 @@ public final class Body {
     /** Only for asking where things are. It is never complete, and nothing in it changes. */
     public Body(Node control, Shape.Size size, int corner) {
         this(control);
+        show(size, corner);
+    }
+
+    /** For clients, which are told how large it is and where the control block is among joined blocks. */
+    public void show(Shape.Size size, int corner) {
         this.size = size;
         settled = true;
         setCorner(corner);
@@ -95,6 +100,23 @@ public final class Body {
         cx = -(bits & 1);
         cy = -(bits >> 1 & 1);
         cz = -(bits >> 2 & 1);
+    }
+
+    /** Joined blocks as seen from the control block: 1 or -1 for how they go on to its right, upwards and behind it. 0 for other machines. */
+    public int[] reach() {
+        if (shape != Shape.JOINED || !settled) return new int[3];
+        int ex = 2 * cx + 1, ez = 2 * cz + 1;
+        return new int[] {ex * right.dx + ez * right.dz, 2 * cy + 1, -ex * control.dir.dx - ez * control.dir.dz};
+    }
+
+    /** The opposite, for a copy of joined blocks. */
+    public void setReach(Factory f, int across, int up, int back) {
+        if (shape != Shape.JOINED || complete || across == 0) return;
+        cx = (across * right.dx - back * control.dir.dx - 1) / 2;
+        cy = (up - 1) / 2;
+        cz = (across * right.dz - back * control.dir.dz - 1) / 2;
+        settled = true;
+        f.recheck(this);
     }
 
     private int x(long pos) {
@@ -296,12 +318,49 @@ public final class Body {
         return Math.min(machines, Shape.MEMBERS) + Math.min(in, 1) + Math.min(out, 1);
     }
 
+    /** Control blocks around this one that also look for blocks to join. */
+    private List<Long> rivals(Factory f) {
+        List<Long> found = new ArrayList<>();
+        for (int x = -3; x <= 3; x++) {
+            for (int y = -3; y <= 3; y++) {
+                for (int z = -3; z <= 3; z++) {
+                    if (f.at(Pos.add(control.pos, x, y, z)) instanceof Big b && b != control && b.body() != null && b.body().shape == shape && !b.body().complete) {
+                        found.add(b.body().control.pos);
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * How good it would be to build from this corner on. In a row of such machines several places may fit. Blocks that
+     * another control block could use count less then, and so do those that were placed long before or after this one.
+     * Where nothing stands yet, the best place is upwards and behind the control block.
+     */
+    private int appeal(Factory f, int corner, List<Long> rivals) {
+        int n = 10_000_000 * fitting(f, corner);
+        for (int i = 0; i < 8; i++) {
+            long pos = at(i & 1, i >> 1 & 1, i >> 2);
+            Node there = f.at(pos);
+            if (there == null && f.outside.free(pos)) n += 1_000_000;
+            if (there != null) n -= 10 * (int) Math.min(999, Math.abs(there.id - control.id));
+            for (long r : rivals) {
+                if (Math.abs(Pos.x(r) - Pos.x(pos)) > 1 || Math.abs(Pos.y(r) - Pos.y(pos)) > 1 || Math.abs(Pos.z(r) - Pos.z(pos)) > 1) continue;
+                n -= 100_000;
+                break;
+            }
+        }
+        return n + (cy == 0 ? 4 : 0) + (2 * cx + 1) * -control.dir.dx + (2 * cz + 1) * -control.dir.dz;
+    }
+
     /** Looks for five equal machines, an input block and an output block around the control block. */
     private void gather(Factory f, List<Crafter> machines, List<Port> ports) {
         if (!settled) {
-            int best = 0, most = -1;
+            List<Long> rivals = rivals(f);
+            int best = 0, most = Integer.MIN_VALUE;
             for (int i = 0; i < 8; i++) {
-                int fit = fitting(f, i);
+                int fit = appeal(f, i, rivals);
                 if (fit <= most) continue;
                 best = i;
                 most = fit;

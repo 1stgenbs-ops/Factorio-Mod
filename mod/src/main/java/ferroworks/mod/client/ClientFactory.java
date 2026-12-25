@@ -128,9 +128,9 @@ final class ClientFactory implements ClientHooks.Receiver {
     public void big(Packets.Big p) {
         for (Packets.Big.Info i : p.machines()) {
             if (!(factory().at(i.control()) instanceof Big b) || b.body() == null) continue;
-            b.body().resize(factory(), i.size());
+            b.body().show(i.size(), i.corner());
             BigLook was = big.get(i.control()), now = was;
-            if (was == null || !was.info.size().equals(i.size())) now = new BigLook(new Body(b.body().control, i.size()), i);
+            if (was == null || !was.info.size().equals(i.size()) || was.info.corner() != i.corner()) now = new BigLook(new Body(b.body().control, i.size(), i.corner()), i);
             boolean changes = was != now || was.info.complete() != i.complete();
             if (was != null && !was.info.complete() && i.complete()) now.since = ticks;
             now.info = i;
@@ -210,7 +210,7 @@ final class ClientFactory implements ClientHooks.Receiver {
             f.add(n);
             byChunk.computeIfAbsent(chunk(n), k -> new LinkedHashSet<>()).add(n);
             if (n instanceof Turret t) turrets.add(t);
-            if (n instanceof Pumpjack j) pumpjacks.add(j);
+            if (n instanceof Pumpjack j && !j.proto.isControl()) pumpjacks.add(j);
             if (n instanceof Roboport r) roboports.add(r);
             if (n instanceof Inserter arm) {
                 arm.show(i.held(), i.phase());

@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:centrifuge",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:centrifuge_rotor",
+      "count": 1
+    }
+  ]
+}

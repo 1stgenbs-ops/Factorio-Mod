@@ -11,6 +11,7 @@ import ferroworks.core.node.Inserter;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Worm;
 import ferroworks.mod.block.DepositBlock;
+import ferroworks.mod.block.JoiningItem;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.block.OilSeepBlock;
@@ -119,6 +120,8 @@ public final class Content {
             b -> b.persistent(Blueprint.CODEC).networkSynchronized(Blueprint.STREAM).cacheEncoding());
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
 
+    /** Makes one machine out of the blocks around a control block. */
+    public static final DeferredItem<JoiningItem> JOINING_WRENCH = ITEMS.register("joining_wrench", () -> new JoiningItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<RepairItem> REPAIR_KIT = ITEMS.register("repair_kit", () -> new RepairItem(new Item.Properties().durability(30)));
 
     /** All science packs, in the order of the slots in a lab. New ones go at the end. */
@@ -187,6 +190,7 @@ public final class Content {
         TAB.add(BLUEPRINT);
         TAB.add(ITEMS.register("pollution_meter", () -> new MeterItem(new Item.Properties().stacksTo(1))));
         TAB.add(REPAIR_KIT);
+        TAB.add(JOINING_WRENCH);
         TAB.addAll(PACKS);
         AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
@@ -235,12 +239,33 @@ public final class Content {
         // One of them serves the fastest belt, 45 items a second.
         machine(Proto.port("input_block", false).health(350));
         machine(Proto.port("output_block", true).health(350));
+        // Two blocks wide on every side. Their speed and power come from the five machines that are joined.
+        machine(Proto.furnace("furnace_bank", 0, 0, true, 0).shape(Shape.JOINED).health(300));
+        machine(Proto.crafter("kiln_bank", 0, 0, true, "alloying", 0).shape(Shape.JOINED).health(300));
         machine(Proto.control("assembly_hall", "crafting").health(400).slots(2));
         machine(Proto.casing("steel_casing", false).health(400));
         machine(Proto.casing("firebrick_casing", false).health(400));
         machine(Proto.casing("machine_glass", true).health(300));
         // Numbers of the big machines are for each electric furnace, refinery or turbine that they replace, with a fifth
-        // less power.
+        // less power. First the cubes with one core, which are worth four small machines.
+        machine(Proto.furnace("large_electric_furnace", 2000, 144_000, false, 1_000).slots(2).shape(Shape.OVEN).health(400));
+        machine(Proto.inner("heating_core", Shape.Cell.HEATER).health(300));
+        machine(Proto.drill("large_electric_drill", 500, 2, 72_000, false, 10_000).slots(3).shape(Shape.MINE).health(400));
+        machine(Proto.inner("drill_head", Shape.Cell.BIT).health(300));
+        machine(Proto.lab("large_lab", 1000, 48_000).slots(2).shape(Shape.STUDY).health(400));
+        machine(Proto.inner("research_lens", Shape.Cell.LENS).health(300));
+        machine(Proto.pumpjack("large_pumpjack", 1000, 72_000, 10_000).slots(2).shape(Shape.WELL).health(400));
+        machine(Proto.inner("pump_plunger", Shape.Cell.PLUNGER).health(300));
+        machine(Proto.crafter("large_chemical_plant", 1000, 168_000, false, "chemistry", 4_000).slots(3).shape(Shape.MIXER).health(400));
+        machine(Proto.crafter("large_centrifuge", 1000, 280_000, false, "centrifuging", 4_000).slots(2).shape(Shape.CENTRIFUGE).health(400));
+        machine(Proto.inner("centrifuge_rotor", Shape.Cell.ROTOR).health(300));
+        // Whatever makes power gives as much as the small machines that it replaces.
+        machine(Proto.fluid("large_boiler", Kind.BOILER, 1_800_000, true, 30_000).shape(Shape.BOILER).health(400));
+        machine(Proto.inner("firebox", Shape.Cell.FIREBOX).health(300));
+        machine(Proto.fluid("large_steam_engine", Kind.ENGINE, 900_000, false, 0).shape(Shape.ENGINE).health(500));
+        machine(Proto.inner("crankshaft", Shape.Cell.CRANK).health(300));
+        machine(Proto.fluid("large_heat_exchanger", Kind.EXCHANGER, 10_000_000, false, 0).shape(Shape.EXCHANGER).health(400));
+        machine(Proto.inner("tube_bundle", Shape.Cell.TUBES).health(300));
         machine(Proto.furnace("blast_furnace", 2000, 144_000, false, 1_000).slots(2).shape(Shape.FURNACE).health(500));
         machine(Proto.inner("heating_coil", Shape.Cell.COIL).health(300));
         machine(Proto.crafter("distillation_tower", 1000, 336_000, false, "oil_processing", 6_000).slots(3).shape(Shape.TOWER).health(500));

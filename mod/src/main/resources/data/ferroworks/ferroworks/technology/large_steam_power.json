@@ -1,0 +1,19 @@
+{
+  "icon": "ferroworks:large_steam_engine",
+  "requires": [
+    "ferroworks:big_machines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:large_steam_engine",
+    "ferroworks:crankshaft",
+    "ferroworks:large_boiler",
+    "ferroworks:firebox",
+    "ferroworks:firebrick_casing"
+  ]
+}

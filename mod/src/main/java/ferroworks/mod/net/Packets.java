@@ -58,7 +58,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("8");
+        PayloadRegistrar r = event.registrar("9");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -156,8 +156,9 @@ public final class Packets {
          *                while it is too hot
          * @param level   how full a tank is, or how far up the rods of a reactor are, up to {@link #STEPS}
          * @param fault   where the first thing is that keeps it from being complete
+         * @param corner  where the control block is among joined blocks, see {@link Body#corner}
          */
-        public record Info(long control, Shape.Size size, boolean complete, boolean on, int load, int fluid, int level, long fault) {}
+        public record Info(long control, Shape.Size size, int corner, boolean complete, boolean on, int load, int fluid, int level, long fault) {}
 
         public static final int STEPS = 200;
         public static final Type<Big> TYPE = new Type<>(Ferroworks.id("big"));
@@ -168,7 +169,7 @@ public final class Packets {
                 b.writeByte(i.size.width());
                 b.writeByte(i.size.height());
                 b.writeByte(i.size.depth());
-                b.writeByte((i.complete ? 1 : 0) | (i.on ? 2 : 0));
+                b.writeByte((i.complete ? 1 : 0) | (i.on ? 2 : 0) | i.corner << 2);
                 b.writeVarInt(i.load);
                 b.writeVarInt(i.fluid);
                 b.writeVarInt(i.level);
@@ -180,7 +181,7 @@ public final class Packets {
                 long control = b.readLong();
                 Shape.Size size = new Shape.Size(b.readByte(), b.readByte(), b.readByte());
                 int flags = b.readByte();
-                machines.add(new Info(control, size, (flags & 1) != 0, (flags & 2) != 0, b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readLong()));
+                machines.add(new Info(control, size, flags >> 2 & 7, (flags & 1) != 0, (flags & 2) != 0, b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readLong()));
             }
             return new Big(machines);
         });
@@ -190,7 +191,7 @@ public final class Packets {
             boolean on = n.status == Node.Status.WORKING || n.status == Node.Status.LOW_POWER;
             int load = 0, fluid = 0, level = 0;
             if (n instanceof Turbine t && t.most() > 0) load = share(t.output, t.most());
-            else if (on && n instanceof Machine m) load = m.net == null ? 0 : share(m.net.satisfaction, Machine.FULL);
+            else if (on && n instanceof Machine m) load = !m.needsElectricity() ? STEPS : m.net == null ? 0 : share(m.net.satisfaction, Machine.FULL);
             if (n instanceof Cooler c && c.most() > 0) load = share(c.cooled(), c.most());
             if (n instanceof Reactor r && b.complete()) {
                 load = share(r.made(), r.most());
@@ -208,11 +209,11 @@ public final class Packets {
             if (n instanceof Crafter c && c.recipe() != null) {
                 Recipe r = c.recipe();
                 // The colour in a vessel is that of what comes out, or else of what goes in.
-                if (b.shape == Shape.VESSEL) fluid = Content.FLUIDS.indexOf(r.fluidOut().length + r.fluidIn().length == 0 ? "water"
+                if (b.shape == Shape.VESSEL || b.shape == Shape.MIXER) fluid = Content.FLUIDS.indexOf(r.fluidOut().length + r.fluidIn().length == 0 ? "water"
                         : f.catalog.fluids.name((r.fluidOut().length > 0 ? r.fluidOut() : r.fluidIn())[0].item())) + 1;
                 if (b.shape == Shape.LINE) fluid = itemOut(f.catalog, r.out()[0].item());
             }
-            return new Info(n.pos, b.size(), b.complete(), on, load, fluid, level, b.complete() ? 0 : b.faultAt());
+            return new Info(n.pos, b.size(), b.corner(), b.complete(), on, load, fluid, level, b.complete() ? 0 : b.faultAt());
         }
 
         /** Rounded up, so that a little is more than nothing. */

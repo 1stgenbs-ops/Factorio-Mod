@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/crankshaft"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/crankshaft",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/crankshaft",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/crankshaft",
+      "y": 270
+    }
+  }
+}

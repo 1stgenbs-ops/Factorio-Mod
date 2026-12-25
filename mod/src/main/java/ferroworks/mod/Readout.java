@@ -111,7 +111,7 @@ public final class Readout {
                 if (p.box().only() > 0) lines.add(text(p.gives() ? "port.gives_only" : "port.takes_only", fluidName(f, p.box().only())));
             }
             case Part p -> lines.add(text(p.cell == null ? "part.wall" : "part.inner").withStyle(ChatFormatting.GRAY));
-            case Big b when b.body() != null && !b.body().complete() -> lines.add(Bodies.fault(b.body()).copy().withStyle(ChatFormatting.GOLD));
+            case Machine m when m.proto.isControl() && Bodies.fault(f, m) != null -> lines.add(Bodies.fault(f, m).copy().withStyle(ChatFormatting.GOLD));
             case Turbine t -> {
                 state(lines, f, t);
                 lines.add(text("makes", t.output * 20 / 1000, t.most() * 20 / 1000));
@@ -181,7 +181,7 @@ public final class Readout {
             case Machine m -> state(lines, f, m);
             default -> {}
         }
-        if (n instanceof Big b && b.body() != null && b.body().complete()) lines.add(Bodies.worth(b.body().shape, b.body().units(), n.proto.supply()));
+        if (n instanceof Big b && b.body() != null && b.body().complete()) lines.add(Bodies.worth(n.proto, b.body().units()));
         if (n instanceof Filtered i && i.filter() != 0) lines.add(text(n instanceof BeltNode ? "splitter.only" : "only", item(f, i.filter())));
         if (n instanceof Crafter c && c.recipe() != null) lines.add(text("makes_item", c.recipe().out().length > 0 ? item(f, c.recipe().out()[0].item())
                 : MachineRecipe.Fluid.title(f.catalog.fluids.name(c.recipe().fluidOut()[0].item()))));

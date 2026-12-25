@@ -415,6 +415,17 @@ public final class Factory {
         return !c.machines().isEmpty();
     }
 
+    /** Says that the blocks around this control block belong together as soon as all of them are there, as in a copy. */
+    public void expect(Node control) {
+        if (control instanceof Big b && b.body() != null) {
+            b.body().join(true);
+            recheck(b.body());
+        } else if (control instanceof Crafter c && c.proto.isHall()) {
+            c.join(true);
+            hallsDirty = true;
+        }
+    }
+
     public List<Lab> labs() {
         return Collections.unmodifiableList(labs);
     }
@@ -563,6 +574,8 @@ public final class Factory {
         }
         // Input and output blocks may look up or down.
         for (int y = -1; y <= 1; y += 2) if (cells.get(Pos.add(n.pos, 0, y, 0)) instanceof Port p) relink.add(p);
+        // Ore falls from the output blocks of a big drill onto belts below them.
+        for (Dir d : Dir.ALL) if (d.dy == 0 && cells.get(Pos.add(n.pos, d.dx, 1, d.dz)) instanceof Port p) relink.add(p);
     }
 
     private void flush() {

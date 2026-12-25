@@ -246,6 +246,7 @@ public final class LinkTests {
         BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(h.getLevel(), pos));
         h.assertTrue(p.getInventory().countItem(ours("alloy_frame")) == 2, "the blueprint leaves the two blocks where they are");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
+        BigTests.join(h, p, pos);
         hall.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
         // A hopper feeds the input block from the side, and one below the output block empties it.
         h.setBlock(5, 2, 1, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, h.getTestRotation().rotate(Direction.WEST)));

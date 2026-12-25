@@ -1,6 +1,7 @@
 package ferroworks.mod.block;
 
 import ferroworks.core.Proto;
+import ferroworks.core.Shape;
 import ferroworks.core.node.Inserter;
 import ferroworks.mod.Content;
 import net.minecraft.ChatFormatting;
@@ -26,8 +27,9 @@ final class Facts {
 
     static List<Component> of(Proto p) {
         List<Component> to = new ArrayList<>();
-        // The size of a big machine decides what it can do.
-        if (p.isControl()) return to;
+        // The size of most big machines decides what they can do, and the machines that are joined what a bank can do.
+        if (p.isControl() && (p.shape() == null || !p.shape().isFixed() || p.shape() == Shape.JOINED)) return to;
+        int n = p.shape() == null ? 1 : p.shape().units(p.shape().first, new boolean[0], 0);
         switch (p.kind()) {
             // Eight items fit on each block of a belt.
             case BELT, SPLITTER -> add(to, "items", number(p.speed() / 256.0 * 20 * 8));
@@ -40,16 +42,16 @@ final class Facts {
                 if (p.reach() > 1) add(to, "reach", p.reach());
             }
             case CHEST -> add(to, "slots", p.supply());
-            case CRAFTER, FURNACE -> add(to, "speed", number(p.speed() / 1000.0));
+            case CRAFTER, FURNACE -> add(to, "speed", number(n * p.speed() / 1000.0));
             case DRILL -> {
-                add(to, "ore", number(p.speed() * 60 / 1000.0));
+                add(to, "ore", number(n * p.speed() * 60 / 1000.0));
                 add(to, "area", 1 + 2 * p.reach(), 1 + 2 * p.reach());
             }
             case POLE -> {
                 add(to, "wire", number(p.reach() / 4.0));
                 add(to, "supplies", p.supply(), p.supply());
             }
-            case ENGINE -> add(to, "makes", power(p.watts()));
+            case ENGINE -> add(to, "makes", power((long) n * p.watts()));
             case TURRET -> add(to, "reach", p.reach());
             case BEACON -> add(to, "beacon", p.reach());
             case ROBOPORT -> {
@@ -64,9 +66,9 @@ final class Facts {
             case INSERTER, CRAFTER, FURNACE, DRILL, LAB, PUMPJACK, BOILER, BEACON, ROBOPORT -> true;
             default -> false;
         };
-        if (uses && p.watts() > 0) add(to, p.burner() ? "burns" : "uses", power(p.watts()));
-        if (p.slots() > 0) add(to, "cards", p.slots());
-        if (p.pollution() > 0) add(to, "pollution", number(p.pollution() / 1000.0));
+        if (uses && p.watts() > 0) add(to, p.burner() ? "burns" : "uses", power((long) n * p.watts()));
+        if (p.slots() > 0) add(to, "cards", n * p.slots());
+        if (p.pollution() > 0) add(to, "pollution", number(n * p.pollution() / 1000.0));
         if (improves(p)) to.add(Component.translatable("message.ferroworks.fact.replaces").withStyle(ChatFormatting.DARK_GRAY));
         return to;
     }

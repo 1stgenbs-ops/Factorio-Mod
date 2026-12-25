@@ -9,8 +9,10 @@ import ferroworks.core.Proto;
 import ferroworks.core.Recipe;
 import ferroworks.core.Shape;
 import ferroworks.core.Stack;
+import ferroworks.core.fluid.Boiler;
 import ferroworks.core.fluid.Box;
 import ferroworks.core.fluid.Cooler;
+import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Reactor;
@@ -170,15 +172,14 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
 
         static Gauges of(Proto p) {
-            if (p.kind() == Kind.BOILER) return new Gauges(1, 1);
+            if (p.kind() == Kind.BOILER || p.kind() == Kind.EXCHANGER) return new Gauges(1, 1);
             if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
             return switch (p.shape()) {
-                case FURNACE, BANK -> new Gauges(0, 0);
-                case LINE -> new Gauges(1, 0);
-                case VESSEL -> new Gauges(2, 1);
+                case LINE, TANK, ENGINE -> new Gauges(1, 0);
+                case VESSEL, MIXER -> new Gauges(2, 1);
                 case TOWER -> new Gauges(2, 3);
-                case TANK -> new Gauges(1, 0);
                 case TURBINE, REACTOR, COOLER -> new Gauges(1, 1);
+                default -> new Gauges(0, 0);
             };
         }
     }
@@ -381,7 +382,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case POLLUTION -> node instanceof Machine m ? m.cardPollution() : 0;
                 case EXTRA -> node instanceof Machine m ? m.cardExtra() : 0;
                 case CURRENT -> node instanceof Battery b && b.rate() > 0 ? (int) (b.moved * 1000 / b.rate()) : 0;
-                case DEGREES -> node instanceof Reactor r ? r.degrees() : 0;
+                case DEGREES -> node instanceof Reactor r ? r.degrees() : node instanceof Exchanger e ? e.degrees() : 0;
                 case RODS -> node instanceof Reactor r ? r.rods() : 0;
                 case MODE -> node instanceof Reactor r ? r.mode() : 0;
                 case BURNING -> node instanceof Reactor r ? r.burning() : 0;
@@ -455,6 +456,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             Catalog names = factory.catalog;
             if (node instanceof Turbine t) {
                 fluid = gives ? names.fluids.id("used_steam") : t.steam();
+            } else if (node instanceof Boiler || node instanceof Exchanger) {
+                fluid = names.fluids.id(!gives ? "water" : node instanceof Boiler ? "steam" : "hot_steam");
             } else if (node instanceof Cooler) {
                 fluid = names.fluids.id(gives ? "water" : "used_steam");
             } else if (node instanceof Reactor) {
@@ -527,7 +530,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     /** Says what keeps a big machine from working. */
     public Component faultText() {
         BlockPos at = pos.offset(data.get(FAULT_X), data.get(FAULT_Y), data.get(FAULT_Z));
-        return Bodies.fault(proto.shape(), fault(), Shape.Cell.values()[data.get(FAULT_CELL)], at.asLong(), data.get(MISSING));
+        return Bodies.fault(proto, pos.asLong(), fault(), Shape.Cell.values()[data.get(FAULT_CELL)], at.asLong(), data.get(MISSING));
     }
 
     // ---- Upgrade cards ----

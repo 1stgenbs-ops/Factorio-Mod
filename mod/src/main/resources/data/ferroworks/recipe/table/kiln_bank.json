@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "GFG",
+    "PCP"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "F": {
+      "item": "ferroworks:alloy_kiln"
+    }
+  },
+  "result": {
+    "id": "ferroworks:kiln_bank",
+    "count": 1
+  }
+}

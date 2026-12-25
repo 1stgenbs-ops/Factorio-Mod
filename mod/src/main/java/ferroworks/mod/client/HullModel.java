@@ -35,13 +35,14 @@ import java.util.function.Function;
 
 /**
  * Casing and glass of a complete machine flow together into one hull. Each side of a block is drawn in quarters, and
- * each quarter shows an edge only where the hull or its material ends. Rotors and stirrers are not drawn here, because they turn.
+ * each quarter shows an edge only where the hull or its material ends. Rotors, stirrers and other parts that move are not drawn here.
  */
 final class HullModel extends BakedModelWrapper<BakedModel> {
     /** For each side and quarter one of the pictures: 0 with both edges, 1 and 2 with one, 3 with a corner only, 4 with none. */
     private static final ModelProperty<byte[]> LOOK = new ModelProperty<>();
     private static final int PICTURES = 5, PLAIN = 4;
-    private static final Set<String> TURNS = Set.of("turbine_shaft", "turbine_blade", "stirrer");
+    private static final Set<String> TURNS = Set.of("turbine_shaft", "turbine_blade", "stirrer", "centrifuge_rotor", "drill_head", "research_lens", "pump_plunger",
+            "crankshaft");
 
     /** By side, picture and quarter. The last quarter is the whole side. Null for parts of a rotor. */
     private final BakedQuad[][][] quads;

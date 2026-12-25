@@ -79,6 +79,9 @@ public class BlueprintItem extends AreaItem {
             paste(level, player, b, target(level, pos, side));
         } else if (b.corner().isEmpty() && Blueprint.needsPlan(level, pos)) {
             paste(level, player, Blueprint.plan(level, pos), Blueprint.planTarget(level, pos));
+        } else if (b.corner().isEmpty() && FactoryLevel.get(level).isApart(pos)) {
+            // What comes next needs another tool.
+            player.displayClientMessage(FactoryLevel.get(level).fault(pos).copy().withStyle(ChatFormatting.GREEN), true);
         } else if (b.corner().isEmpty()) {
             set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0));
             say(player, "corner");

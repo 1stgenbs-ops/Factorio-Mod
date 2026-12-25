@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "item": "ferroworks:electric_furnace",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    },
+    {
+      "tag": "c:wires/copper",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:heating_core",
+      "count": 1
+    }
+  ]
+}

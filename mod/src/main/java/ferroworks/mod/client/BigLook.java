@@ -8,12 +8,15 @@ import ferroworks.mod.net.Packets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -66,7 +69,11 @@ final class BigLook {
         power += (wanted - power) * (wanted > power ? 0.04F : 0.02F);
         if (power < 0.002F && wanted == 0) power = 0;
         level += (goal(info.level()) - level) * 0.15F;
-        angle += power * (body.shape == Shape.LINE ? ROUNDS / 3 : ROUNDS);
+        angle += power * switch (body.shape) {
+            case LINE, STUDY, WELL -> ROUNDS / 3;
+            case CENTRIFUGE -> ROUNDS * 2;
+            default -> ROUNDS;
+        };
         if (angle > 1) {
             angle--;
             lastAngle--;
@@ -141,7 +148,61 @@ final class BigLook {
                 }
                 if (now % 16 == 0) play(level, eye, box, now % 32 == 0 ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT, power * 0.35F, 1.3F);
             }
-            case TANK, BANK -> {}
+            case CENTRIFUGE -> hum(now, level, eye, box, "centrifuge", 30, 0.7F);
+            case OVEN -> {
+                if (r.nextFloat() < power * 0.15F) puff(level, ParticleTypes.SMOKE, x, box.maxY, z, 0.8, 0.05);
+                hum(now, level, eye, box, "electric_furnace", 40, 0.7F);
+            }
+            case MIXER -> {
+                if (r.nextFloat() < power * 0.1F) puff(level, ParticleTypes.CLOUD, x, box.maxY, z, 0.6, 0.06);
+                hum(now, level, eye, box, "chemical_plant", 30, 0.7F);
+            }
+            case STUDY -> {
+                if (r.nextFloat() < power * 0.12F) puff(level, ParticleTypes.END_ROD, x, box.maxY, z, 0.8, 0.03);
+                hum(now, level, eye, box, "lab", 50, 0.8F);
+            }
+            case MINE -> {
+                dust(level, box);
+                hum(now, level, eye, box, "drill", 20, 0.7F);
+            }
+            case WELL -> hum(now, level, eye, box, "pumpjack", 43, 0.75F);
+            case BOILER -> {
+                if (r.nextFloat() < power * 0.4F) puff(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, box.maxY, z, 0.6, 0.06);
+                hum(now, level, eye, box, "boiler", 40, 0.7F);
+            }
+            case EXCHANGER -> {
+                if (r.nextFloat() < power * 0.25F) puff(level, ParticleTypes.CLOUD, x, box.maxY, z, 0.8, 0.08);
+                hum(now, level, eye, box, "boiler", 50, 0.9F);
+            }
+            case ENGINE -> {
+                // One puff for each stroke, and it moves along the roof.
+                if (now % 8 == 0) {
+                    BlockPos roof = BlockPos.of(body.at(1, 2, 1 + (int) (now / 8 % 3)));
+                    puff(level, ParticleTypes.CLOUD, roof.getX() + 0.5, box.maxY, roof.getZ() + 0.5, 0.2, 0.05 + 0.08 * power);
+                }
+                hum(now, level, eye, box, "steam_engine", 22, 0.65F);
+            }
+            // Joined machines smoke and crackle on their own.
+            case TANK, BANK, JOINED -> {}
+        }
+    }
+
+    /** The sound of the small machine, deeper and louder. */
+    private void hum(long now, ClientLevel level, Vec3 eye, AABB box, String machine, int every, float pitch) {
+        if ((now + body.control.id) % every == 0) play(level, eye, box, Content.MACHINE_SOUNDS.get(machine).get(), 0.5F + power * 1.5F, pitch * (0.9F + 0.1F * power));
+    }
+
+    /** What a large drill throws out at its foot. */
+    private void dust(ClientLevel level, AABB box) {
+        RandomSource r = level.random;
+        if (r.nextFloat() > power * 0.7F) return;
+        BlockState ground = level.getBlockState(BlockPos.of(body.at(1, 0, 1)).below());
+        if (ground.isAir()) return;
+        ParticleOptions what = new BlockParticleOption(ParticleTypes.BLOCK, ground);
+        for (int i = 0; i < 4; i++) {
+            Direction side = Direction.Plane.HORIZONTAL.getRandomDirection(r);
+            double along = (r.nextDouble() - 0.5) * 3, dx = side.getStepX(), dz = side.getStepZ();
+            level.addParticle(what, box.getCenter().x + dx * 1.55 + dz * along, box.minY + 0.1, box.getCenter().z + dz * 1.55 + dx * along, dx * 0.12, 0.12, dz * 0.12);
         }
     }
 

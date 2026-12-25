@@ -1,0 +1,7 @@
+{
+  "type": "ferroworks:ruin",
+  "ruin": "nether_extraction_bunker",
+  "biomes": "#ferroworks:has_structure/nether_ruins",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

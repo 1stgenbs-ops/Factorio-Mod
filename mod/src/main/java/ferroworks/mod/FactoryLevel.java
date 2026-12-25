@@ -50,6 +50,7 @@ import ferroworks.mod.net.Packets;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.swarm.SwarmLevel;
 import ferroworks.mod.worldgen.DepositMap;
+import ferroworks.mod.worldgen.Outposts;
 import ferroworks.mod.worldgen.WorldRules;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -599,6 +600,7 @@ public final class FactoryLevel {
         if (!level.hasChunkAt(p)) return null;
         if (level.getBlockState(p).is(Content.OIL_SEEP)) return new Stack(factory.catalog.oil, DepositMap.of(level).oil.yield(p));
         if (!(level.getBlockState(p).getBlock() instanceof DepositBlock d)) return null;
+        if (Outposts.kindOf(d) >= 0) return new Stack(Content.id(factory.catalog, d.gives.get()), Outposts.amount(level, p, d));
         return new Stack(Content.id(factory.catalog, d.gives.get()), DepositMap.of(level).amount(p));
     }
 
@@ -609,7 +611,8 @@ public final class FactoryLevel {
     private void replaceEmptied(LongList cells) {
         for (long c : cells) {
             BlockPos p = BlockPos.of(c);
-            if (level.getBlockState(p).getBlock() instanceof DepositBlock) level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+            Block b = level.getBlockState(p).getBlock();
+            if (b instanceof DepositBlock) level.setBlockAndUpdate(p, Outposts.kindOf(b) >= 0 ? Outposts.spent(b) : Blocks.STONE.defaultBlockState());
             factory.deposits.forget(c);
         }
     }
@@ -730,8 +733,8 @@ public final class FactoryLevel {
             // Furnaces that are joined burn while the whole machine works.
             Node worker = n.master() instanceof Crafter c && c.proto.shape() == Shape.JOINED ? c : n;
             boolean on = worker.status == Node.Status.WORKING || worker.status == Node.Status.LOW_POWER;
-            // A laser turret glows while its capacitor holds a shot, a flamethrower turret while it has oil.
-            if (n instanceof LaserTurret laser) on = laser.charge() >= LaserTurret.SHOT;
+            // A laser turret glows while its capacitor can start the beam, a flamethrower turret while it has oil.
+            if (n instanceof LaserTurret laser) on = laser.firing() || laser.charge() >= LaserTurret.START;
             if (n instanceof FlameTurret flame) on = flame.status != Node.Status.NO_FUEL;
             if (n instanceof ferroworks.core.rail.RailSignal rs) on = rs.green;
             if (n instanceof Combinator c) {

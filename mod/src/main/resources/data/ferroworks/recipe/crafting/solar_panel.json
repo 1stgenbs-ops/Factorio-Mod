@@ -5,7 +5,7 @@
   "ingredients": [
     {
       "tag": "c:plates/copper",
-      "count": 40
+      "count": 5
     },
     {
       "item": "ferroworks:circuit",

@@ -124,7 +124,7 @@ public final class LateTests {
         Crafter a = (Crafter) put(h, "assembler_3", 1, 1, 2, Direction.NORTH), c = (Crafter) put(h, "assembler_3", 4, 1, 2, Direction.NORTH);
         a.setRecipe(f.catalog.recipes.get("ferroworks:crafting/purple_science"), (i, n) -> {});
         a.addCards(f, id(h, ours("speed_card_3")), 4);
-        give(h, a, ours("train_rail"), 30);
+        give(h, a, ours("rail"), 30);
         give(h, a, ours("electric_furnace"), 1);
         give(h, a, ours("productivity_card"), 1);
         c.setRecipe(f.catalog.recipes.get("ferroworks:crafting/electric_engine_unit"), (i, n) -> {});

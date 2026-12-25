@@ -22,6 +22,18 @@
     {
       "item": "ferroworks:pipe",
       "count": 10
+    },
+    {
+      "tag": "c:ingots/netherite",
+      "count": 10
+    },
+    {
+      "item": "minecraft:nether_star",
+      "count": 1
+    },
+    {
+      "item": "minecraft:dragon_breath",
+      "count": 4
     }
   ],
   "results": [

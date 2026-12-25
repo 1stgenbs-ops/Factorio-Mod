@@ -94,6 +94,7 @@ Explosions hurt enemies, nests and careless players. Damage, recipes and technol
 - Poison capsule: kills grass, leaves, flowers and crops. Slowdown capsule: puts out fires within 7 blocks.
 
 Machines, chests and everything else that holds something, also from other mods, stay whole, and so do ore deposits and oil seeps.
+Turrets never damage blocks, so a flamethrower turret cannot burn down the factory it protects.
 `/gamerule ferroworksWeaponsHitMachines true` lets weapons damage machines and chests as well, and `/gamerule ferroworksWeaponDamage false` turns all
 damage to blocks off. Both are buttons for new worlds too. The tags `ferroworks:shots_shatter`, `shots_wear`, `flames_melt`,
 `poison_kills`, `weapons_spare` and `weapons_ruin` say which blocks are meant. Mods that protect land are asked before anything breaks.

@@ -12,6 +12,7 @@ import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.swarm.Cell;
+import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
@@ -364,6 +365,8 @@ public final class FactoryTests {
         h.assertTrue(hive.nestsIn(Cell.at(at.getX(), at.getZ())).stream().anyMatch(n -> n.x == at.getX() && n.z == at.getZ()), "the nest is known");
         for (int x = 0; x < 9; x++) for (int z = 0; z < 6; z++) h.setBlock(x, 1, z, Blocks.STONE);
         Skitter s = h.spawn(Content.SKITTERS.get(Species.SMALL).get(), new BlockPos(5, 2, 2));
+        // The turret may begin with the nest, and until that is gone the enemy would walk out of sight.
+        s.setNoAi(true);
         Node turret = put(h, "gun_turret", 1, 2, 2, Direction.EAST);
         give(h, turret, ours("magazine"), 10);
         h.succeedWhen(() -> {
@@ -388,13 +391,15 @@ public final class FactoryTests {
         var swarm = FactoryLevel.get(h.getLevel()).swarm;
         long target = Cell.at(furnace.getX(), furnace.getZ());
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.getLevel().setChunkForced(Cell.x(target) * 2 + x, Cell.z(target) * 2 + z, true);
-        var group = swarm.hive.muster(from.getX(), from.getZ(), target, Species.SMALL, 8);
+        Hive.Group[] group = {null};
         int[] most = {0};
         h.succeedWhen(() -> {
-            most[0] = Math.max(most[0], group.out[0]);
+            // A group that finds no way at once gives up. Nests would send the next one.
+            if (!swarm.hive.groups().contains(group[0])) group[0] = swarm.hive.muster(from.getX(), from.getZ(), target, Species.SMALL, 8);
+            most[0] = Math.max(most[0], group[0].out[0]);
             h.assertTrue(node(h, new BlockPos(2, 2, 2)) == null, "the furnace still stands, " + most[0] + " came");
             h.assertTrue(most[0] == 8, "all of them came: " + most[0]);
-            swarm.hive.disband(group);
+            swarm.hive.disband(group[0]);
             h.killAllEntitiesOfClass(Skitter.class);
             h.getLevel().players().remove(player);
         });

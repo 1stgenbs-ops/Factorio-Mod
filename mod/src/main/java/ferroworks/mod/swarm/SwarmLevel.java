@@ -77,8 +77,10 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -697,6 +699,18 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
     public void shootMachine(BlockPos p, int damage) {
         Node n = factory.at(p.asLong());
         if (n != null && home.hurt(n, damage)) changed(p);
+    }
+
+    /** One explosion that reaches all of these blocks. A machine that takes up many of them is hurt only once. */
+    public void blastMachines(Collection<BlockPos> blocks, int damage) {
+        Map<Node, BlockPos> hit = new LinkedHashMap<>();
+        for (BlockPos p : blocks) {
+            Node n = factory.whole(factory.at(p.asLong()));
+            if (n != null) hit.putIfAbsent(n, p);
+        }
+        hit.forEach((n, p) -> {
+            if (factory.at(n.pos) == n && home.hurt(n, damage)) changed(p);
+        });
     }
 
     /** Hurts the nest in this block, if there is one, and makes everything that lives around it angry. */

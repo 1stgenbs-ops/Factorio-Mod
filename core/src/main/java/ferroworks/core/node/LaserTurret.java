@@ -9,21 +9,33 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /**
- * Shoots a laser at one enemy at a time. It needs no magazines, but power from the electric network: a little while it
- * waits, and much more to fill its capacitor again after each shot.
+ * Burns one enemy at a time with a continuous laser beam. It needs no magazines, but power from the electric network: a
+ * little while it waits, and more to keep its capacitor filled. While it has an enemy and enough charge it beams on every
+ * tick, using a twelfth of the old shot each tick and dealing a twelfth of the old damage, so that power and damage stay
+ * the same over time.
  */
 public final class LaserTurret extends Turret {
-    /** Joules in one shot. */
+    /** Joules of one of the old shots: twelve ticks of the beam. */
     public static final long SHOT = 800_000;
-    /** Joules that the capacitor holds: two shots. */
+    /** Joules that the capacitor holds: two old shots, a buffer that keeps the beam steady through small dips. */
     public static final long CAPACITY = 2 * SHOT;
-    /** Points of damage of one shot, before research. */
+    /** Ticks of the beam that one old shot paid for. */
+    public static final int SHOT_TICKS = 12;
+    /** Joules of one tick of the beam, about 1.33 MW. */
+    public static final long BEAM_TICK_JOULES = SHOT / SHOT_TICKS + 1;
+    /** Points of damage of one old shot, before research, spread over {@link #SHOT_TICKS} ticks of the beam. */
     public static final int DAMAGE = 50;
+    /** Charge that the capacitor needs before the beam starts: a quarter of an old shot, so that it does not flicker. */
+    public static final long START = SHOT / 4;
 
     /** Joules in the capacitor. */
     private long charge;
-    /** Shots fired, for the renderer and the tests. */
+    /** Ticks of the beam so far, for the renderer and the tests. */
     private int shots;
+    /** True while the beam burns, this tick. */
+    private boolean firing;
+    /** Damage in twelfths that is not dealt yet, so that the beam deals the same damage as the old shots. */
+    private int owed;
 
     public LaserTurret(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(f, id, proto, pos, dir);
@@ -42,6 +54,11 @@ public final class LaserTurret extends Turret {
         return shots;
     }
 
+    /** True while the beam burns. */
+    public boolean firing() {
+        return firing;
+    }
+
     @Override
     public int rounds() {
         return shots;
@@ -54,25 +71,32 @@ public final class LaserTurret extends Turret {
 
     @Override
     public void tick(Factory f) {
-        if (wait > 0) wait--;
-        // It always asks for its standby power, and for more while the capacitor is not full.
-        long want = drainPerTick() + (charge < CAPACITY ? perTick() : 0);
+        long turn = f.time() + id;
+        if (foe != 0 && turn % 10 == 0 && !f.foes.valid(foe, pos, proto.reach())) foe = 0;
+        if (foe == 0 && turn % 5 == 0) foe = f.foes.find(pos, proto.reach());
+        // A beam that burned last tick keeps going while the capacitor holds one tick; a new beam waits for START.
+        boolean ready = charge >= (firing ? BEAM_TICK_JOULES : START);
+        // While it beams, the power of the beam already keeps the capacitor where it is, so it does not ask for more.
+        long want = drainPerTick() + (foe != 0 ? BEAM_TICK_JOULES : charge < CAPACITY ? perTick() : 0);
         demand = want;
         int s = net == null ? 0 : net.satisfaction;
         long got = want * s / FULL;
         charge = Math.min(CAPACITY, charge + got);
-        boolean powered = charge >= SHOT;
-
-        long turn = f.time() + id;
-        if (foe != 0 && turn % 10 == 0 && !f.foes.valid(foe, pos, proto.reach())) foe = 0;
-        if (foe == 0 && turn % 5 == 0) foe = f.foes.find(pos, proto.reach());
-        if (!powered) status = s == 0 ? Status.NO_POWER : Status.LOW_POWER;
+        firing = false;
+        if (!ready) status = s == 0 ? Status.NO_POWER : Status.LOW_POWER;
         else status = foe == 0 ? Status.IDLE : Status.WORKING;
-        if (foe == 0 || wait > 0 || !powered) return;
-        charge -= SHOT;
+        if (foe == 0 || !ready || charge < BEAM_TICK_JOULES) {
+            owed = 0;
+            return;
+        }
+        charge -= BEAM_TICK_JOULES;
+        firing = true;
         shots++;
-        wait = proto.speed();
-        f.foes.hit(foe, DAMAGE * (100 + f.research.damageBonus()) / 100, this);
+        // The damage of this tick, with the rest kept for the next ticks.
+        owed += DAMAGE * (100 + f.research.damageBonus()) / 100;
+        int damage = owed / SHOT_TICKS;
+        owed -= damage * SHOT_TICKS;
+        f.foes.hit(foe, damage, this);
     }
 
     private long perTick() {

@@ -13,11 +13,10 @@ import java.util.function.Supplier;
 
 /** Stands still and spits acid at players and buildings. */
 final class Spit extends Goal {
-    /** Ticks between two looks for a building. */
-    private static final int SEARCH = 20;
-
     private final Mob mob;
     private final int range, damage, pause;
+    /** Ticks between two looks for a building. */
+    private final int search;
     private final double speed;
     /** Whether it may walk up to its target. */
     private final BooleanSupplier hunts;
@@ -25,13 +24,14 @@ final class Spit extends Goal {
     private BlockPos building;
     private long ready;
 
-    Spit(Mob mob, int range, int damage, int pause, double speed, BooleanSupplier hunts, Supplier<BlockPos> buildings) {
+    Spit(Mob mob, int range, int damage, int pause, double speed, BooleanSupplier hunts, int search, Supplier<BlockPos> buildings) {
         this.mob = mob;
         this.range = range;
         this.damage = damage;
         this.pause = pause;
         this.speed = speed;
         this.hunts = hunts;
+        this.search = search;
         this.buildings = buildings;
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
@@ -48,8 +48,7 @@ final class Spit extends Goal {
     @Override
     public boolean canUse() {
         if (living() != null) return true;
-        // Two in three calls are skipped by the game itself.
-        if (mob.getRandom().nextInt(reducedTickDelay(SEARCH)) != 0) return false;
+        if (mob.getRandom().nextInt(reducedTickDelay(search)) != 0) return false;
         building = buildings.get();
         return building != null;
     }
@@ -57,7 +56,7 @@ final class Spit extends Goal {
     @Override
     public boolean canContinueToUse() {
         if (living() != null) return true;
-        if (building != null && mob.tickCount % SEARCH == 0) building = buildings.get();
+        if (building != null && mob.tickCount % search == 0) building = buildings.get();
         return building != null;
     }
 

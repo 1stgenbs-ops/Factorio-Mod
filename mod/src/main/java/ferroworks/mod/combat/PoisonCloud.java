@@ -1,6 +1,7 @@
 package ferroworks.mod.combat;
 
 import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.UUID;
 
@@ -19,6 +21,7 @@ import java.util.UUID;
 public final class PoisonCloud extends Entity {
     private static final int LIFE = 400, EVERY = 10, DAMAGE = 8;
     private static final double RADIUS = 6, HEIGHT = 3;
+    private static final DustParticleOptions HAZE = new DustParticleOptions(new Vector3f(0.47F, 0.68F, 0.27F), 3);
 
     private UUID owner;
     private int age;
@@ -39,9 +42,9 @@ public final class PoisonCloud extends Entity {
     @Override
     public void tick() {
         if (level().isClientSide) {
-            for (int i = 0; i < 7; i++) {
+            for (int i = 0; i < 16; i++) {
                 double angle = random.nextDouble() * Math.PI * 2, far = Math.sqrt(random.nextDouble()) * RADIUS;
-                level().addAlwaysVisibleParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0.42F, 0.72F, 0.2F),
+                level().addAlwaysVisibleParticle(i < 4 ? HAZE : ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0.42F, 0.72F, 0.2F),
                         getX() + Math.cos(angle) * far, getY() + random.nextDouble() * HEIGHT * 0.7, getZ() + Math.sin(angle) * far, 0, 0, 0);
             }
             return;

@@ -5,7 +5,7 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 
 - `core/` is the factory simulation in plain Java, without Minecraft classes. It keeps running while chunks are unloaded.
 - `mod/` connects it with Minecraft: blocks, screens, drawing, ore generation and blueprints.
-- `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`.
+- `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its part for combat is in `tools/combat.py`.
 
 Every item places exactly one block. Larger machines, such as the assembly hall, are built out of single blocks.
 
@@ -34,6 +34,29 @@ Gun turrets (with magazines), walls and repair kits defend the factory. The poll
   `/gamerule ferroworksAttacks false` (no attacks).
 - Operators can use `/ferroworks attack <count>` and `/ferroworks evolution <percent>` to test their defences.
 - Blocks in the tag `ferroworks:enemies_break` can be broken by enemies that find no other way.
+
+**Spitters and worms:** once enemies have evolved past a quarter, about a third of them are spitters, which keep their distance
+and spit acid at turrets, machines and players. Acid splashes, eats into what it hits and slows whoever gets some. Up to two
+worms grow around a nest. They stay where they are, but reach further than a gun turret, and get stronger with the distance from
+the start and with evolution. Nests in worlds from before this version get their worms too, when a player comes near.
+Nests placed by hand have none.
+
+**Weapons:** hold right-click to shoot. Ammunition comes from the other hand first, then from the inventory, and the number
+beside the hotbar shows what is left. Walking is as fast as always while shooting.
+
+| | Ammunition | Reaches | Shots per second |
+|---|---|---|---|
+| Pistol | magazines | 24 blocks | 4 |
+| Submachine gun | magazines | 28 blocks | 10 |
+| Shotgun | shotgun shells | 16 blocks | 1 |
+| Combat shotgun, 20% more damage | shotgun shells | 18 blocks | 2 |
+| Rocket launcher | rockets | 60 blocks | 1 |
+| Flamethrower | flamethrower fuel | 12 blocks | 10 |
+
+Magazines come plain, piercing and with uranium, and all three also fit into gun turrets. Grenades and cluster grenades explode where they land,
+a poison capsule leaves a cloud that armour does not help against, and a slowdown capsule makes everything around it slower.
+Explosions hurt enemies, nests and careless players, but never break blocks. Damage, recipes and technologies follow Factorio, the
+ranges are shorter.
 
 **Assembly hall:** 3 x 3 x 3 blocks with a control block in the middle of the front, 17 assemblers inside and corners of alloy
 frames. Two of the corners are an input block and an output block. They move nothing themselves: inserters, hoppers and pipes

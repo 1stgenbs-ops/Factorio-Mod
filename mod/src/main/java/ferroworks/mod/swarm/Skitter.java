@@ -51,7 +51,7 @@ public final class Skitter extends Monster {
         // Not with the other goals, because those are made before the species is known.
         if (level.isClientSide) return;
         if (species.spits()) {
-            spit = new Spit(this, species.range, species.damage, species.attackTicks, 0.8, () -> group == 0,
+            spit = new Spit(this, species.range, species.damage, species.attackTicks, 0.8, () -> group == 0, 6,
                     () -> group == 0 ? null : swarm.prey(getEyePosition(), species.range, true));
             goalSelector.addGoal(1, spit);
         } else {

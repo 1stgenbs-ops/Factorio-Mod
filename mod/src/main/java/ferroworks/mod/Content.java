@@ -124,9 +124,6 @@ public final class Content {
     public static final Map<DeferredItem<CardItem>, Card> CARDS = new LinkedHashMap<>();
 
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
-    public static final Map<Worm, Supplier<EntityType<WormMob>>> WORMS = new EnumMap<>(Worm.class);
-    public static final Supplier<EntityType<Acid>> ACID = ENTITIES.register("acid", () -> EntityType.Builder.<Acid>of(Acid::new, MobCategory.MISC)
-            .sized(0.3F, 0.3F).clientTrackingRange(8).updateInterval(20).build("acid"));
     /** Fluids in the order of their numbers on machine screens. New ones go at the end. */
     public static final List<String> FLUIDS = List.of("water", "steam", "crude_oil", "heavy_oil", "light_oil", "petroleum_gas",
             "hot_steam", "used_steam", "sulfuric_acid");
@@ -173,9 +170,7 @@ public final class Content {
         TAB.addAll(PACKS);
         AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
-        AMMO.put(ITEMS.registerSimpleItem("uranium_magazine"), 24);
         TAB.addAll(AMMO.keySet());
-        TAB.addAll(Arsenal.TAB);
         card("speed_card", new Card(20, 50, 0, 0));
         card("efficiency_card", new Card(0, -30, 0, 0));
         card("productivity_card", new Card(-5, 40, 5, 4));
@@ -256,14 +251,6 @@ public final class Content {
         skitter(Species.MEDIUM, 0.9F, 0.7F, 0xA8453A);
         skitter(Species.BIG, 0.98F, 1, 0x4A6FA5);
         skitter(Species.GIANT, 1.4F, 1.5F, 0x4F8A4B);
-        skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0xB98A4E);
-        skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0xA8453A);
-        skitter(Species.BIG_SPITTER, 0.98F, 1.5F, 0x4A6FA5);
-        skitter(Species.GIANT_SPITTER, 1.4F, 2.2F, 0x4F8A4B);
-        worm(Worm.SMALL, 0.9F, 1.7F, 0xB98A4E);
-        worm(Worm.MEDIUM, 1.1F, 2.2F, 0xA8453A);
-        worm(Worm.BIG, 1.4F, 2.9F, 0x4A6FA5);
-        worm(Worm.GIANT, 1.8F, 3.8F, 0x4F8A4B);
         deposit("iron_deposit", () -> Items.RAW_IRON, MapColor.COLOR_LIGHT_BLUE);
         deposit("copper_deposit", () -> Items.RAW_COPPER, MapColor.COLOR_ORANGE);
         deposit("coal_deposit", () -> Items.COAL, MapColor.COLOR_BLACK);
@@ -283,6 +270,35 @@ public final class Content {
         floor("refined_concrete", 1.277F);
         floor("refined_hazard_concrete", 1.277F);
         for (DeferredBlock<?> b : List.of(ASH, ASH_ROCK)) TAB.add(ITEMS.registerSimpleBlockItem(b));
+    }
+
+    // ---- Combat ----
+
+    public static final Map<Worm, Supplier<EntityType<WormMob>>> WORMS = new EnumMap<>(Worm.class);
+    public static final Supplier<EntityType<Acid>> ACID = ENTITIES.register("acid", () -> EntityType.Builder.<Acid>of(Acid::new, MobCategory.MISC)
+            .sized(0.3F, 0.3F).clientTrackingRange(8).updateInterval(20).build("acid"));
+
+    static {
+        DeferredItem<Item> uranium = ITEMS.registerSimpleItem("uranium_magazine");
+        AMMO.put(uranium, 24);
+        TAB.add(uranium);
+        TAB.addAll(Arsenal.TAB);
+        skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0xB98A4E);
+        skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0xA8453A);
+        skitter(Species.BIG_SPITTER, 0.98F, 1.5F, 0x4A6FA5);
+        skitter(Species.GIANT_SPITTER, 1.4F, 2.2F, 0x4F8A4B);
+        worm(Worm.SMALL, 0.9F, 1.7F, 0xB98A4E);
+        worm(Worm.MEDIUM, 1.1F, 2.2F, 0xA8453A);
+        worm(Worm.BIG, 1.4F, 2.9F, 0x4A6FA5);
+        worm(Worm.GIANT, 1.8F, 3.8F, 0x4F8A4B);
+    }
+
+    private static void worm(Worm w, float width, float height, int color) {
+        String name = w.name().toLowerCase(Locale.ROOT) + "_worm";
+        Supplier<EntityType<WormMob>> type = ENTITIES.register(name, () -> EntityType.Builder.<WormMob>of((t, l) -> new WormMob(t, l, w), MobCategory.MISC)
+                .sized(width, height).eyeHeight(height * 0.85F).clientTrackingRange(8).build(name));
+        WORMS.put(w, type);
+        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0xE0B0A0, new Item.Properties())));
     }
 
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
@@ -340,14 +356,6 @@ public final class Content {
     public static String name(Species s) {
         String name = s.name().toLowerCase(Locale.ROOT);
         return s.spits() ? name : name + "_skitter";
-    }
-
-    private static void worm(Worm w, float width, float height, int color) {
-        String name = w.name().toLowerCase(Locale.ROOT) + "_worm";
-        Supplier<EntityType<WormMob>> type = ENTITIES.register(name, () -> EntityType.Builder.<WormMob>of((t, l) -> new WormMob(t, l, w), MobCategory.MISC)
-                .sized(width, height).eyeHeight(height * 0.85F).clientTrackingRange(8).build(name));
-        WORMS.put(w, type);
-        TAB.add(ITEMS.register(name + "_spawn_egg", () -> new DeferredSpawnEggItem(type, color, 0xE0B0A0, new Item.Properties())));
     }
 
     private static void floor(String name, float speed) {

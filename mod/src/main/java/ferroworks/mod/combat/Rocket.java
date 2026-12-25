@@ -56,7 +56,8 @@ public final class Rocket extends ThrowableItemProjectile {
         }
         Vec3 v = getDeltaMovement();
         updateRotation();
-        if (level().isClientSide) {
+        // Not in the face of whoever shot it.
+        if (level().isClientSide && flown > 2) {
             for (int i = 0; i < 3; i++) {
                 Vec3 at = position().add(v.scale(i / 3.0));
                 level().addParticle(i == 0 ? ParticleTypes.FLAME : ParticleTypes.SMOKE, at.x, at.y + 0.1, at.z, v.x * -0.05, v.y * -0.05, v.z * -0.05);

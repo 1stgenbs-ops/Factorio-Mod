@@ -66,6 +66,8 @@ public final class Arsenal {
 
     /** The streak of a bullet. Its speed is the way it flies in total. */
     public static final Supplier<SimpleParticleType> TRACER = PARTICLES.register("tracer", () -> new SimpleParticleType(true));
+    /** The flash in front of a gun. */
+    public static final Supplier<SimpleParticleType> FLASH = PARTICLES.register("flash", () -> new SimpleParticleType(true));
 
     static {
         for (Gun g : Gun.values()) {

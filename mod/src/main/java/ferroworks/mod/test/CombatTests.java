@@ -162,7 +162,7 @@ public final class CombatTests {
         for (Node n : java.util.List.copyOf(FactoryTests.factory(h).nodes())) h.getLevel().removeBlock(BlockPos.of(n.pos), false);
         floor(h, 15, 15);
         Node turret = FactoryTests.put(h, "gun_turret", 13, 2, 7, Direction.WEST);
-        BlockPos from = h.absolutePos(new BlockPos(3, 2, 7)), to = h.absolutePos(new BlockPos(13, 2, 7));
+        BlockPos from = h.absolutePos(new BlockPos(1, 2, 7)), to = h.absolutePos(new BlockPos(13, 2, 7));
         var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
         h.getLevel().players().add(player);
         player.moveTo(to.getX(), to.getY() + 40, to.getZ());

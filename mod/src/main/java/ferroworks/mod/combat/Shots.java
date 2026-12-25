@@ -53,14 +53,20 @@ public final class Shots {
         // Bullets leave from the eye, so that they hit what the cross is on, but seem to come out of the gun.
         boolean right = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT == (p.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND);
         Vec3 side = Vec3.directionFromRotation(0, p.getYRot() + (right ? 90 : -90));
-        Vec3 muzzle = eye.add(look.scale(0.9)).add(side.scale(0.32)).add(0, -0.22, 0);
+        // The longer a gun is, the closer its end is to the middle of the view.
+        double aside = switch (gun) {
+            case PISTOL -> 0.52;
+            case SUBMACHINE_GUN -> 0.38;
+            default -> 0.32;
+        };
+        Vec3 muzzle = eye.add(look.scale(0.9)).add(side.scale(aside)).add(0, -0.22, 0);
         int damage = ammo.damage() * gun.power / 100;
         switch (gun.ammo) {
             case MAGAZINE, SHELLS -> {
                 for (int i = 0; i < ammo.pellets(); i++) shoot(level, p, eye, muzzle, stray(look, gun.spread, p.getRandom()), gun.range, damage);
                 boolean shells = gun.ammo == Ammo.Type.SHELLS;
                 sound(level, p, shells ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.FIREWORK_ROCKET_BLAST, shells ? 0.45F : 0.7F, shells ? 1.9F : 1.5F);
-                show(level, ParticleTypes.SMOKE, muzzle, look.scale(0.05));
+                show(level, Arsenal.FLASH.get(), muzzle, Vec3.ZERO);
             }
             case ROCKET -> {
                 Rocket.launch(level, p, item, muzzle, eye.add(look.scale(gun.range)), gun.range);
@@ -131,7 +137,9 @@ public final class Shots {
         }
         for (int i = 0; i < 5; i++) {
             Vec3 speed = stray(dir, 5, p.getRandom()).scale(Math.min(far, range) * (0.055 + p.getRandom().nextDouble() * 0.02));
-            show(level, i == 4 ? ParticleTypes.SMOKE : ParticleTypes.FLAME, muzzle.add(speed.scale(p.getRandom().nextDouble())), speed);
+            // The smoke starts further away, or it would cover the view.
+            if (i == 4) show(level, ParticleTypes.SMOKE, muzzle.add(speed.scale(6)), speed);
+            else show(level, ParticleTypes.FLAME, muzzle.add(speed.scale(0.8 + p.getRandom().nextDouble())), speed);
         }
     }
 

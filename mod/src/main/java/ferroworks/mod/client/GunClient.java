@@ -29,12 +29,16 @@ import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 /** How guns and enemies look, and the ammunition beside the hotbar. */
 final class GunClient {
     private GunClient() {}
 
     static void register(IEventBus bus, IEventBus game) {
         bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(Arsenal.TRACER.get(), TracerParticle::provider));
+        bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(Arsenal.FLASH.get(), FlashParticle::provider));
         bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> {
             e.registerLayerDefinition(SkitterRenderer.SPITTER, SkitterRenderer.SpitterModel::create);
             e.registerLayerDefinition(WormRenderer.LAYER, WormRenderer.Model::create);
@@ -59,17 +63,24 @@ final class GunClient {
     }
 
     private static final class Holding implements IClientItemExtensions {
+        /** Per arm: the gun that was shot last, until it is back up. */
+        private final Map<HumanoidArm, Item> shot = new EnumMap<>(HumanoidArm.class);
+
         @Override
         public HumanoidModel.ArmPose getArmPose(LivingEntity by, InteractionHand hand, ItemStack stack) {
             return HumanoidModel.ArmPose.CROSSBOW_HOLD;
         }
 
-        /** Kicks the gun back after each shot. The game places it as always afterwards. */
+        /** Kicks the gun back after each shot and holds it up meanwhile. The game places it as always afterwards. */
         @Override
         public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer p, HumanoidArm arm, ItemStack stack, float partial, float equip, float swing) {
             if (!(stack.getItem() instanceof GunItem g)) return false;
             float left = GunItem.loaded(stack).ready() - p.level().getGameTime() - partial, kick = Math.min(6, g.gun.pause);
             float back = Mth.clamp((left - g.gun.pause + kick) / kick, 0, 1) * Math.min(1, g.gun.pause / 8F + 0.2F);
+            // The game lowers whatever is used, as if it was put away. That would hide the gun at every click.
+            if (p.isUsingItem() && (p.getUsedItemHand() == InteractionHand.MAIN_HAND) == (arm == p.getMainArm())) shot.put(arm, g);
+            else if (equip < 0.01 || shot.get(arm) != g) shot.remove(arm);
+            if (shot.containsKey(arm)) pose.translate(0, equip * 0.6, 0);
             pose.translate(0, back * 0.02, back * 0.12);
             pose.mulPose(Axis.XP.rotationDegrees(back * 5));
             return false;

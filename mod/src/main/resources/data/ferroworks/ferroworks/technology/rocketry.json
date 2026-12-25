@@ -2,7 +2,7 @@
   "icon": "ferroworks:rocket_launcher",
   "requires": [
     "ferroworks:explosives",
-    "ferroworks:flamethrowers"
+    "ferroworks:flamethrower"
   ],
   "science": {
     "ferroworks:red_science": 1,

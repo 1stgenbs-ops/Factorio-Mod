@@ -33,7 +33,7 @@ public final class WormMob extends Monster {
         this.kind = kind;
         xpReward = 10 + kind.ordinal() * 10;
         if (level.isClientSide) return;
-        goalSelector.addGoal(1, new Spit(this, kind.range, kind.damage, PAUSE, SPEED, () -> false,
+        goalSelector.addGoal(1, new Spit(this, kind.range, kind.damage, PAUSE, SPEED, () -> false, 20,
                 () -> level() instanceof ServerLevel l ? FactoryLevel.get(l).swarm.prey(getEyePosition(), kind.range, false) : null));
         goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, kind.range));
         goalSelector.addGoal(3, new RandomLookAroundGoal(this));

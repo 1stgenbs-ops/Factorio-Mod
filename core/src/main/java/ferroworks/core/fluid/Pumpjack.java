@@ -4,6 +4,7 @@ import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto;
+import ferroworks.core.Shape;
 import ferroworks.core.Stack;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
@@ -14,7 +15,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /**
- * Pumps crude oil out of the seep below it, or below the middle of a big one. A seep gets weaker with use but never runs
+ * Pumps crude oil out of the seep below it, or below the middle of a big one. A giant one has its well at the front. A seep gets weaker with use but never runs
  * dry.
  */
 public final class Pumpjack extends FluidNode implements Big {
@@ -68,7 +69,7 @@ public final class Pumpjack extends FluidNode implements Big {
 
     /** The block above the place where the seep has to be. */
     private long middle() {
-        return body == null ? pos : Pos.step(pos, dir, -(body.size().depth() / 2));
+        return body == null || body.shape == Shape.GIANT ? pos : Pos.step(pos, dir, -(body.size().depth() / 2));
     }
 
     /** Yield of the seep below in {@link #PER_PERCENT}, or 0 without one. */

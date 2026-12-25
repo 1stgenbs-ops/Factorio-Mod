@@ -81,6 +81,13 @@ final class BigRenderer {
         }
     }
 
+    /** For parts that are turned, in blocks from the lower left corner of the front like everything else here. */
+    Boxes boxes() {
+        Boxes b = new Boxes(r);
+        b.at.set(rx, 0, rz, 0, 0, 1, 0, 0, dx, 0, dz, 0, x0, y0, z0, 1);
+        return b;
+    }
+
     // ---- Points of the machine ----
 
     /** A corner of a face, by its distance from the left, the bottom and the front. */
@@ -153,6 +160,7 @@ final class BigRenderer {
             case BOILER -> fire(look.power(r.rest));
             case EXCHANGER -> tubes(look.power(r.rest));
             case ENGINE -> crankshaft(look.angle(r.rest));
+            case GIANT -> GiantPumpjack.draw(this, look.angle(r.rest));
             case JOINED -> {}
         }
         if (BigLook.PAINT.containsKey(body.shape)) outside(look.power(r.rest), look.angle(r.rest));

@@ -72,6 +72,8 @@ final class TestCatalog {
         c.add(Proto.lab("lab_control", 1000, 48_000).slots(2).shape(Shape.STUDY));
         c.add(Proto.drill("drill_control", 500, 2, 72_000, false, 10_000).slots(3).shape(Shape.MINE));
         c.add(Proto.pumpjack("pumpjack_control", 1000, 72_000, 10_000).slots(2).shape(Shape.WELL));
+        c.add(Proto.pumpjack("giant_control", 1000, 72_000, 10_000).slots(2).shape(Shape.GIANT));
+        c.add(Proto.outlet("outlet"));
         c.add(Proto.fluid("boiler_control", Proto.Kind.BOILER, 1_800_000, true, 30_000).shape(Shape.BOILER));
         c.add(Proto.fluid("exchanger_control", Proto.Kind.EXCHANGER, 10_000_000, false, 0).shape(Shape.EXCHANGER));
         c.add(Proto.fluid("engine_control", Proto.Kind.ENGINE, 900_000, false, 0).shape(Shape.ENGINE));

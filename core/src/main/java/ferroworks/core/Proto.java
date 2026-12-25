@@ -5,7 +5,8 @@ import ferroworks.core.robot.LogisticChest;
 import java.util.List;
 
 /**
- * The fixed numbers of one machine type. Every machine is exactly one block. Which fields matter depends on the kind.
+ * The fixed numbers of one machine type. A machine is one block, except for those that consist of many, see
+ * {@link Shape}. Which fields matter depends on the kind.
  *
  * @param watts     power use, or power output for generators
  * @param drain     power use while idle
@@ -189,6 +190,18 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** Something that belongs inside of a big machine. */
     public static Proto inner(String name, Shape.Cell cell) {
         return new Proto(name, Kind.INNER, 0, 0, false, 0, 0, 0, cell.name(), 0);
+    }
+
+    private static final String BROUGHT = "brought";
+
+    /** An output block that comes together with its machine, see {@link Shape#isWhole}. */
+    public static Proto outlet(String name) {
+        return new Proto(name, Kind.PORT, 0, 0, false, 0, 0, 1, BROUGHT, 0);
+    }
+
+    /** True for a block that comes together with a control block. There is no item for it. */
+    public boolean isBrought() {
+        return category.equals(BROUGHT) || kind == Kind.INNER && (category.equals(Shape.Cell.SKID.name()) || category.equals(Shape.Cell.MAST.name()));
     }
 
     /** @param watts that one of the turbines it replaces can make */

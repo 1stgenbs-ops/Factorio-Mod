@@ -4,6 +4,7 @@ import ferroworks.core.Factory;
 import ferroworks.core.Proto.Kind;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Giants;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.robot.AreaItem;
 import ferroworks.mod.robot.BookItem;
@@ -129,7 +130,8 @@ public class BlueprintItem extends AreaItem {
                     e.settings().apply(f, f.at(pos.asLong()), player.getInventory()::placeItemBackInInventory);
                     FactoryLevel.get(level).show(f.at(pos.asLong()));
                 }
-            } else if (!there.canBeReplaced() || !wanted.canSurvive(level, pos) || !level.isUnobstructed(wanted, pos, CollisionContext.empty())) {
+            } else if (!there.canBeReplaced() || !wanted.canSurvive(level, pos) || !level.isUnobstructed(wanted, pos, CollisionContext.empty())
+                    || !Giants.fits(level, wanted, pos, player)) {
                 blocked++;
             } else {
                 ItemStack cost = Blueprint.cost(wanted);

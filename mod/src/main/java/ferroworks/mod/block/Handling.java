@@ -56,8 +56,9 @@ public final class Handling {
     public static void act(ServerPlayer p, BlockPos pos, Deed deed) {
         ServerLevel level = p.serverLevel();
         if (!may(level, p, pos)) return;
-        Node n = FactoryLevel.get(level).factory.at(pos.asLong());
-        if (n == null || !(level.getBlockState(pos).getBlock() instanceof MachineBlock block)) return;
+        Factory f = FactoryLevel.get(level).factory;
+        Node n = f.whole(f.at(pos.asLong()));
+        if (n == null || !(level.getBlockState(BlockPos.of(n.pos)).getBlock() instanceof MachineBlock block)) return;
         switch (deed) {
             case TURN, TURN_BACK -> turn(level, p, n, block, deed == Deed.TURN_BACK);
             case COPY -> copy(level, p, n);
@@ -69,7 +70,7 @@ public final class Handling {
 
     /** A complete larger machine would fall apart if its control block turned away. */
     private static boolean isFixed(Node n) {
-        return n instanceof Big b && b.body() != null && b.body().complete() || n instanceof Crafter c && c.proto.isHall() && !c.machines().isEmpty();
+        return n instanceof Big b && b.body() != null && (b.body().complete() || b.body().shape.isWhole()) || n instanceof Crafter c && c.proto.isHall() && !c.machines().isEmpty();
     }
 
     private static void turn(ServerLevel level, Player p, Node n, MachineBlock block, boolean back) {

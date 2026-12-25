@@ -256,6 +256,11 @@ public final class Content {
         machine(Proto.inner("research_lens", Shape.Cell.LENS).health(300));
         machine(Proto.pumpjack("large_pumpjack", 1000, 72_000, 10_000).slots(2).shape(Shape.WELL).health(400));
         machine(Proto.inner("pump_plunger", Shape.Cell.PLUNGER).health(300));
+        // A single item that puts down all of its blocks at once.
+        machine(Proto.pumpjack("giant_pumpjack", 1000, 72_000, 10_000).slots(3).shape(Shape.GIANT).health(1200));
+        brought(Proto.outlet("giant_outlet"));
+        brought(Proto.inner("giant_skid", Shape.Cell.SKID));
+        brought(Proto.inner("giant_mast", Shape.Cell.MAST));
         machine(Proto.crafter("large_chemical_plant", 1000, 168_000, false, "chemistry", 4_000).slots(3).shape(Shape.MIXER).health(400));
         machine(Proto.crafter("large_centrifuge", 1000, 280_000, false, "centrifuging", 4_000).slots(2).shape(Shape.CENTRIFUGE).health(400));
         machine(Proto.inner("centrifuge_rotor", Shape.Cell.ROTOR).health(300));
@@ -441,9 +446,19 @@ public final class Content {
         };
     }
 
-    private static void machine(Proto p) {
+    private static DeferredBlock<MachineBlock> block(Proto p) {
         DeferredBlock<MachineBlock> b = BLOCKS.register(p.name(), () -> new MachineBlock(p, machineProperties().lightLevel(s -> light(p, s))));
         MACHINES.put(p.name(), b);
+        return b;
+    }
+
+    /** A block that comes with a machine that is a single item. There is no item for it. */
+    private static void brought(Proto p) {
+        block(p);
+    }
+
+    private static void machine(Proto p) {
+        DeferredBlock<MachineBlock> b = block(p);
         TAB.add(ITEMS.register(p.name(), () -> new MachineItem(b.get(), new Item.Properties())));
     }
 

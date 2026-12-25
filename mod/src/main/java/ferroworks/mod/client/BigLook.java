@@ -79,6 +79,8 @@ final class BigLook {
         level += (goal(info.level()) - level) * 0.15F;
         angle += power * switch (body.shape) {
             case LINE, STUDY, WELL -> ROUNDS / 3;
+            // Heavy things move slowly.
+            case GIANT -> ROUNDS / 5;
             case CENTRIFUGE -> ROUNDS * 2;
             default -> ROUNDS;
         };
@@ -181,6 +183,8 @@ final class BigLook {
                 hum(now, level, eye, box, "drill", 20, 0.7F);
             }
             case WELL -> hum(now, level, eye, box, "pumpjack", 43, 0.75F);
+            // Once for every stroke at full speed.
+            case GIANT -> hum(now, level, eye, box, "pumpjack", 71, 0.5F, 1.3F);
             case BOILER -> {
                 if (r.nextFloat() < power * 0.4F) {
                     BlockPos stack = BlockPos.of(body.at(0, 3, 2));

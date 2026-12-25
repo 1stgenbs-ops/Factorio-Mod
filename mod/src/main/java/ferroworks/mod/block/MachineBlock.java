@@ -5,7 +5,9 @@ import ferroworks.core.Factory;
 import ferroworks.core.Proto;
 import ferroworks.core.Shape;
 import ferroworks.core.Proto.Kind;
+import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
+import ferroworks.mod.Giants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -31,6 +33,8 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -50,7 +54,7 @@ public class MachineBlock extends Block {
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, 4);
     public static final EnumProperty<BeltShape> SHAPE = EnumProperty.create("shape", BeltShape.class);
 
-    private static final VoxelShape BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
+    private static final VoxelShape FOOT = box(0, 0, 0, 16, 4, 16), MAST = box(2, 0, 2, 14, 16, 14), BELT = box(0, 0, 0, 16, 3, 16), LOW = box(0, 0, 0, 16, 8, 16),
             INSERTER = box(2, 0, 2, 14, 5, 14), PIPE = box(4, 4, 4, 12, 12, 12), TUNNEL = box(3, 0, 3, 13, 12, 13), POLE = box(6, 0, 6, 10, 16, 10),
             CHEST = box(1, 0, 1, 15, 14, 15), TURRET = box(2, 0, 2, 14, 14, 14), INNER = box(1, 1, 1, 15, 15, 15), WALL = box(0, 0, 0, 16, 24, 16),
             // The arm can be clicked, too.
@@ -130,6 +134,7 @@ public class MachineBlock extends Block {
 
     /** True for a block that does the work of the other one and more, which a blueprint should leave alone. */
     public boolean replaces(MachineBlock other) {
+        if (proto.isBrought() || other.proto.isBrought()) return false;
         if (proto.kind() == Kind.PORT) return other.proto.kind() == Kind.FRAME;
         return proto.kind() == Kind.CRAFTER && other.proto.kind() == Kind.CRAFTER && !proto.isControl() && other.looksAnyWay()
                 && proto.category().equals(other.proto.category()) && proto.speed() > other.proto.speed();
@@ -147,6 +152,7 @@ public class MachineBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState s, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (proto.isBrought() || Giants.is(proto)) return isFoot() ? FOOT : MAST;
         return switch (proto.kind()) {
             case BELT -> BELT;
             case SPLITTER, UNDERGROUND, PUMP, SOLAR -> LOW;
@@ -159,6 +165,17 @@ public class MachineBlock extends Block {
             case INNER -> INNER;
             default -> Shapes.block();
         };
+    }
+
+    /** Whether it is a block on the ground of a machine that is a single item. */
+    private boolean isFoot() {
+        return proto.kind() == Kind.INNER && proto.category().equals(Shape.Cell.SKID.name());
+    }
+
+    /** The middle mouse button gives the machine to which a block belongs. */
+    @Override
+    public ItemStack getCloneItemStack(BlockState s, HitResult hit, LevelReader level, BlockPos pos, Player player) {
+        return proto.isBrought() ? new ItemStack(Content.MACHINES.get("giant_pumpjack").get()) : super.getCloneItemStack(s, hit, level, pos, player);
     }
 
     /** Like fences, walls are too high to jump over. Arms of inserters stop nobody. */
@@ -245,7 +262,7 @@ public class MachineBlock extends Block {
     }
 
     public static boolean takesFilter(Proto p) {
-        return p.kind() == Kind.INSERTER || p.kind() == Kind.PORT || p.kind() == Kind.SPLITTER;
+        return p.kind() == Kind.INSERTER || p.kind() == Kind.PORT && !p.isBrought() || p.kind() == Kind.SPLITTER;
     }
 
     @Override

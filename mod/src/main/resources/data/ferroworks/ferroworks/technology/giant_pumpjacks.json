@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:giant_pumpjack",
+  "requires": [
+    "ferroworks:large_pumpjacks",
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 200,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:giant_pumpjack"
+  ]
+}

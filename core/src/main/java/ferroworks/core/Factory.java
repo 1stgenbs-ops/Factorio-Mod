@@ -415,6 +415,19 @@ public final class Factory {
         return !c.machines().isEmpty();
     }
 
+    /** The control block for each block that came together with it, and every other machine itself. */
+    public Node whole(Node n) {
+        if (n == null || !n.proto.isBrought()) return n;
+        Body b = wholeAt(n.pos);
+        return b == null ? n : b.control;
+    }
+
+    /** The machine that is a single item and has a block in this place, or null. */
+    public Body wholeAt(long pos) {
+        for (Body b : bodies) if (b.control.pos == pos ? b.shape.isWhole() : b.brought(pos)) return b;
+        return null;
+    }
+
     /** Says that the blocks around this control block belong together as soon as all of them are there, as in a copy. */
     public void expect(Node control) {
         if (control instanceof Big b && b.body() != null) {

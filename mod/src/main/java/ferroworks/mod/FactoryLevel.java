@@ -325,7 +325,68 @@ public final class FactoryLevel {
             level.destroyBlock(pos, true);
             return;
         }
+        Node n = factory.at(pos.asLong());
+        if (n.proto.isBrought() && factory.whole(n) == n) {
+            // Nothing works on its own that belongs to a larger machine.
+            level.removeBlock(pos, false);
+            return;
+        }
+        Body b = wholeBody(n);
+        if (b != null) {
+            if (Giants.obstacle(level, block.proto, pos, n.dir, null) != null) {
+                level.destroyBlock(pos, true);
+                return;
+            }
+            bring(b);
+        }
         robots.placed(pos);
+    }
+
+    // ---- Machines that are a single item ----
+
+    /** The body of a machine that is a single item, for its control block only. */
+    private static Body wholeBody(Node n) {
+        return n instanceof Big b && b.body() != null && b.body().shape.isWhole() ? b.body() : null;
+    }
+
+    /** Puts down the blocks that come with this control block, as far as they are missing and there is room. */
+    private void bring(Body b) {
+        boolean was = quiet;
+        quiet = true;
+        try {
+            for (long p : b.brought()) {
+                BlockPos pos = BlockPos.of(p);
+                if (!level.isLoaded(pos)) continue;
+                BlockState wanted = Giants.state(b.cell(p), b.control.dir), there = level.getBlockState(pos);
+                MachineBlock block = (MachineBlock) wanted.getBlock();
+                if (there != wanted) {
+                    if (!there.canBeReplaced()) continue;
+                    level.setBlock(pos, wanted, Block.UPDATE_ALL);
+                }
+                if (factory.at(p) == null) create(block, wanted, pos);
+            }
+        } finally {
+            quiet = was;
+        }
+        factory.expect(b.control);
+    }
+
+    /** Takes away the blocks that came with a control block. They leave nothing behind. */
+    private void clear(Body b) {
+        boolean was = quiet;
+        quiet = true;
+        try {
+            for (long p : b.brought()) {
+                Node n = factory.at(p);
+                if (n == null || !n.proto.isBrought()) continue;
+                discard(n);
+                BlockPos pos = BlockPos.of(p);
+                // Those in chunks that are not loaded go as soon as they are.
+                if (level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof MachineBlock m && m.proto.isBrought()) level.removeBlock(pos, false);
+            }
+        } finally {
+            quiet = was;
+        }
     }
 
     private boolean create(MachineBlock block, BlockState s, BlockPos pos) {
@@ -351,12 +412,24 @@ public final class FactoryLevel {
     /** The machine block at this place is gone. */
     public void removed(BlockPos pos) {
         Node n = factory.at(pos.asLong());
-        if (!quiet && n != null) discard(n);
-        if (!quiet) robots.removed(pos);
+        if (quiet) return;
+        Node control = factory.whole(n);
+        Body b = wholeBody(control);
+        if (b != null) {
+            // One block takes the whole machine with it. The item comes from the block that was broken.
+            clear(b);
+            if (control != n) level.removeBlock(BlockPos.of(control.pos), false);
+            else discard(n);
+        } else if (n != null) {
+            discard(n);
+        }
+        robots.removed(pos);
     }
 
     /** Takes a machine away, block and all, together with what is in it. */
-    public void take(Node n, Node.ItemSink sink) {
+    public void take(Node any, Node.ItemSink sink) {
+        Node n = factory.whole(any);
+        if (wholeBody(n) != null) clear(wholeBody(n));
         BlockPos at = BlockPos.of(n.pos);
         look(n);
         factory.remove(n, sink);
@@ -392,6 +465,16 @@ public final class FactoryLevel {
         Node n = factory.at(pos.asLong());
         if (quiet || n == null) return;
         Dir dir = MachineBlock.dir(s);
+        if (n.dir != dir && (n.proto.isBrought() || wholeBody(n) != null)) {
+            // It is too large to turn on the spot.
+            quiet = true;
+            try {
+                level.setBlock(pos, s.setValue(MachineBlock.FACING, MachineBlock.direction(n.dir)), Block.UPDATE_ALL);
+            } finally {
+                quiet = false;
+            }
+            return;
+        }
         boolean exit = s.hasProperty(MachineBlock.EXIT) && s.getValue(MachineBlock.EXIT);
         if (n.dir != dir || n instanceof BeltNode b && b.isExit() != exit) swap(n, n.proto, dir, exit, (item, count) -> pop(pos, item, count));
     }
@@ -428,7 +511,8 @@ public final class FactoryLevel {
     }
 
     /** Damage by enemies. Returns true when the machine is destroyed. Only what was inside is left of it. */
-    public boolean hurt(Node n, int damage) {
+    public boolean hurt(Node any, int damage) {
+        Node n = factory.whole(any);
         BlockPos pos = BlockPos.of(n.pos);
         // Robots will want to know what it was.
         BlockState was = level.getBlockState(pos);
@@ -444,7 +528,7 @@ public final class FactoryLevel {
 
     /** Returns false when there was nothing to repair. */
     public boolean repair(BlockPos pos, int points) {
-        Node n = factory.at(pos.asLong());
+        Node n = factory.whole(factory.at(pos.asLong()));
         if (n == null || n.damage == 0) return false;
         n.damage = Math.max(0, n.damage - points);
         showDamage(n, n.damage == 0);
@@ -530,9 +614,18 @@ public final class FactoryLevel {
                 BlockPos pos = BlockPos.of(n.pos);
                 BlockState s = level.getBlockState(pos);
                 if (s.getBlock() instanceof MachineBlock m && shows(m, s, pos)) continue;
-                discard(n);
+                if (wholeBody(n) != null) clear(wholeBody(n));
+                // It may have gone together with its control block.
+                if (factory.at(n.pos) == n) discard(n);
                 lost++;
             }
+            for (Node n : List.copyOf(byChunk.getOrDefault(chunk.getPos().toLong(), Set.of()))) {
+                if (!n.proto.isBrought() || factory.whole(n) != n) continue;
+                discard(n);
+                level.removeBlock(BlockPos.of(n.pos), false);
+                cleared++;
+            }
+            for (Body b : List.copyOf(factory.bodies())) if (b.shape.isWhole() && reaches(b, chunk.getPos())) bring(b);
         } finally {
             quiet = false;
         }
@@ -540,6 +633,11 @@ public final class FactoryLevel {
             Ferroworks.LOG.info("Chunk {}: {} machines added, {} loose blocks cleared and {} machines without a block removed",
                     chunk.getPos(), made, cleared, lost);
         }
+    }
+
+    private static boolean reaches(Body b, ChunkPos chunk) {
+        for (long p : b.brought()) if (Pos.x(p) >> 4 == chunk.x && Pos.z(p) >> 4 == chunk.z) return true;
+        return false;
     }
 
     private boolean shows(MachineBlock m, BlockState s, BlockPos pos) {
@@ -760,12 +858,13 @@ public final class FactoryLevel {
 
     /** What is wrong with the larger machine of this control block, or null. */
     public Component fault(BlockPos pos) {
-        return Bodies.fault(factory, factory.at(pos.asLong()));
+        return Bodies.fault(factory, factory.whole(factory.at(pos.asLong())));
     }
 
     public InteractionResult use(Player player, BlockPos pos) {
-        Node n = factory.masterAt(pos.asLong());
+        Node n = factory.whole(factory.at(pos.asLong()));
         if (n == null) return InteractionResult.PASS;
+        n = n.master();
         if (n instanceof Port p && player.isSecondaryUseActive()) turn(p);
         // Machines in the hand are for building, so the other hand holds those that make a filter.
         if (MachineBlock.takesFilter(n.proto) && player.getOffhandItem().getItem() instanceof MachineItem) {

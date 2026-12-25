@@ -59,7 +59,7 @@ def language(id):
         "help.assembler_3": "Takes one fluid at the back, for recipes that need it. Has room for four upgrade cards",
         "help.beacon": "Shares its cards with all machines up to 3 blocks away, at one and a half times their strength. Several beacons add up, but each one adds less",
         "help.train_rail": "Goes into purple science packs. Trains come later",
-        "beacon.shares": "Shares with %s machines", "beacon.shares.one": "Shares with one machine", "beacon.felt": "Beacons in reach",
+        "beacon.shares": "Serves %s machines", "beacon.shares.one": "Serves one machine", "beacon.felt": "Beacons in reach",
         "beacon.no_extra": "Beacons cannot share productivity cards", "fact.beacon": "Shares its cards up to %s blocks away",
         "upgrades.gives": "Each machine gets"}.items()}
     return t | {f"message.{id}.card.short.{k}_card_{i}": f"{_TITLES[k]} {i}" for k in KINDS for i in (2, 3)}

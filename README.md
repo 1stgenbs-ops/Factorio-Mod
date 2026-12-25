@@ -6,17 +6,20 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 - `core/` is the factory simulation in plain Java, without Minecraft classes. It keeps running while chunks are unloaded.
 - `mod/` connects it with Minecraft: blocks, screens, drawing, ore generation and blueprints.
 - `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its parts for weapons, enemies and small machines are in `tools/combat.py`,
-  `tools/enemies.py` and `tools/small_machines.py`.
+  `tools/enemies.py` and `tools/small_machines.py`, those of version 0.9.0 in `tools/late.py`.
+- `bridges/` is a second, optional mod file with closer ties to other mods. Its data comes from `tools/bridges.py`.
 
 Every item places exactly one block. Larger machines, such as the assembly hall, are built out of single blocks.
 
-**Research:** labs turn red, green and blue science packs into technologies, which unlock recipes. G opens the tree. It has a search,
+**Research:** labs turn five kinds of science packs into technologies, which unlock recipes. G opens the tree. It has a search,
 shows how long a technology takes with the labs you have, and can queue a technology together with everything it needs first.
 Faster Labs and Stronger Turrets can be researched again and again, and each level costs half as much more than the one before.
 What is being researched also shows in a corner while playing. A checkbox in the tree turns that off.
+After red, green and blue come purple packs, made of rails, an electric furnace and a productivity card, and yellow ones, made of light
+structures, processing units and flying robot frames. Rails have no other use before there are trains.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all`.
 
-**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor in 18 steps.
+**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 22 steps.
 
 **Machine windows:** each window says what is wrong when a machine stands still, how much it makes per minute and how much power it uses.
 Assemblers sort their recipes into tabs and have a search. Everything costs the same in an assembler as by hand. Furnaces also take
@@ -136,16 +139,22 @@ fuel cells need, and later makes more of it (Uranium Enrichment) or gets some ba
   nothing absorbs pollution.
 - Tar Basin: black pools and dead trees under low fog. Large oil fields lie close together. Whoever walks on tar is slow.
 
-**Upgrades:** machines that craft, smelt or drill have an Upgrades tab for 2 or 3 cards. A big machine takes as many
+**Upgrades:** machines that craft, smelt or drill have an Upgrades tab for 2 to 4 cards. A big machine takes as many
 cards as all the small machines it replaces. Sneak and right-click a machine with cards to put them in.
 
 | | Speed | Power | Pollution | Extra items |
 |---|---|---|---|---|
-| Speed card | +20% | +50% | | |
-| Efficiency card | | -30% | | |
-| Productivity card | -5% | +40% | +5% | +4% |
+| Speed card, level 1 / 2 / 3 | +20 / 30 / 50% | +50 / 60 / 70% | | |
+| Efficiency card | | -30 / 40 / 50% | | |
+| Productivity card | -5 / 10 / 15% | +40 / 60 / 80% | +5 / 7 / 10% | +4 / 6 / 10% |
 
-Extra items come only from plates, parts, oil products and science packs.
+Extra items come only from plates, parts, oil products and science packs. Four cards of one level make one of the next.
+
+**Beacon:** shares two speed or efficiency cards with every machine up to 3 blocks away on all sides, also above and below, at one and
+a half times their strength. More beacons add up, but each one counts for less: two give 2.1 times as much as a card, three 2.6 times.
+A beacon draws 480 kW while it has cards and machines. Whoever looks at one or holds one sees its reach and the machines in it.
+
+**Assembler Mk 3:** two and a half times as fast as the first assembler, with room for four cards and one fluid at the back.
 
 **Splitters:** two splitter blocks side by side share items evenly. Right-click one half with an item, and only that item leaves
 there while everything else leaves on the other half. Right-click it with an empty hand to fill or empty that half first. To
@@ -159,7 +168,18 @@ filter a machine or belt, hold it in the other hand and keep the main hand empty
 - Power: cables connect to machines directly. The power coupler joins a whole electric network to cables. Right-click it to
   choose whether it gives or takes. 1 FE is 100 J.
 - JEI shows all recipes, and its + button sets up the machine. Jade shows what a machine is doing.
+- Furnaces make plates out of the iron, copper and tin dust of other mods.
 - Tested with Mekanism 10.7.20, Applied Energistics 2 19.2.20, Create 6.0.10 and TerraBlender 4.1.0.8.
+
+**Ferroworks Bridges** is a second file for those who want more than that. Each part works only when its mod is installed.
+
+- Applied Energistics 2: a pattern provider beside a machine, or beside an input block of a larger one, orders from it. The machine
+  makes whatever the patterns say, changes its recipe for that while it is empty, and gives everything back, fluids too. The recipe
+  has to be researched. A pattern lists what one craft needs and makes, with its fluids or without. Then they come through pipes.
+- Mekanism: pressurized tubes and chemical tanks join our pipes for steam and sulfuric acid. One unit of our steam is worth 75 of
+  theirs, because it holds as much energy. An oxidizer makes 2,000 mB of fissile fuel out of a uranium-235 and 200 mB of nuclear waste out of a
+  used fuel cell, and a crystallizer makes a uranium-235 out of 5,000 mB of fissile fuel.
+- Without the bridge, the steam of Mekanism does not fit into our pipes. One for one it would be free energy.
 
 **World settings:** the World tab of the screen for a new world has a button for ore, oil and nests, with presets. The same
 settings are game rules (`/gamerule ferroworksOreRichness 200`), which later on count for land that nobody has seen yet.
@@ -172,5 +192,6 @@ Needs Java 21.
     ./gradlew :core:test     # tests
     ./gradlew :core:bench    # timings against the design targets
     ./gradlew :mod:runGameTestServer    # tests on a real server, with -PwithTechMods next to other mods
+    ./gradlew :bridges:runGameTestServer    # tests of the bridges next to their mods, with -Palone without them
     ./gradlew :mod:runClient            # play, with -PwithMods together with JEI and Jade, with -PwithBiomes with TerraBlender
-    ./gradlew :mod:jar                  # the mod file, in mod/build/libs
+    ./gradlew :mod:jar :bridges:jar     # the mod files, in mod/build/libs and bridges/build/libs

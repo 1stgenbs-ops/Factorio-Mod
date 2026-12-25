@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/fuel_channel"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/fuel_channel",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/fuel_channel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/fuel_channel",
+      "y": 270
+    }
+  }
+}

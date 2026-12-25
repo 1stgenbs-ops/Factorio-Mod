@@ -1,0 +1,147 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "pipe": "ferroworks:block/heat_pipe_hot",
+    "collar": "ferroworks:block/heat_pipe_collar",
+    "particle": "ferroworks:block/heat_pipe_hot"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        5,
+        0
+      ],
+      "to": [
+        11,
+        11,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#pipe",
+          "uv": [
+            11,
+            5,
+            16,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#pipe",
+          "uv": [
+            0,
+            5,
+            5,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ]
+        },
+        "down": {
+          "texture": "#pipe",
+          "uv": [
+            5,
+            11,
+            11,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        4.5,
+        0
+      ],
+      "to": [
+        11.5,
+        11.5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            15,
+            4.5,
+            16,
+            11.5
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            0,
+            4.5,
+            1,
+            11.5
+          ]
+        },
+        "up": {
+          "texture": "#collar",
+          "uv": [
+            4.5,
+            0,
+            11.5,
+            1
+          ]
+        },
+        "down": {
+          "texture": "#collar",
+          "uv": [
+            4.5,
+            15,
+            11.5,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

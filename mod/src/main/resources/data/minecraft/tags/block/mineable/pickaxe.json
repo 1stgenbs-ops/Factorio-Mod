@@ -50,10 +50,26 @@
     "ferroworks:turbine_shaft",
     "ferroworks:turbine_blade",
     "ferroworks:big_tank",
+    "ferroworks:reactor_casing",
+    "ferroworks:nuclear_reactor",
+    "ferroworks:fuel_channel",
+    "ferroworks:control_rod",
+    "ferroworks:heat_pipe",
+    "ferroworks:heat_exchanger",
+    "ferroworks:concrete_casing",
+    "ferroworks:cooling_tower",
+    "ferroworks:cooling_fins",
+    "ferroworks:centrifuge",
     "ferroworks:iron_deposit",
     "ferroworks:copper_deposit",
     "ferroworks:coal_deposit",
     "ferroworks:stone_deposit",
-    "ferroworks:tin_deposit"
+    "ferroworks:tin_deposit",
+    "ferroworks:uranium_deposit",
+    "ferroworks:concrete",
+    "ferroworks:hazard_concrete",
+    "ferroworks:refined_concrete",
+    "ferroworks:refined_hazard_concrete",
+    "ferroworks:ash_rock"
   ]
 }

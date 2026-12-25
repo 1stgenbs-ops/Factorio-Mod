@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 4,
+  "ingredients": [
+    {
+      "item": "ferroworks:concrete",
+      "count": 50
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 50
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:centrifuge",
+      "count": 1
+    }
+  ]
+}

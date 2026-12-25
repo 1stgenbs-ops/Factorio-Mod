@@ -1,0 +1,26 @@
+{
+  "type": "ferroworks:machine",
+  "category": "centrifuging",
+  "seconds": 60,
+  "ingredients": [
+    {
+      "item": "ferroworks:uranium_235",
+      "count": 40
+    },
+    {
+      "item": "ferroworks:uranium_238",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:uranium_235",
+      "count": 41
+    },
+    {
+      "item": "ferroworks:uranium_238",
+      "count": 2
+    }
+  ],
+  "part": true
+}

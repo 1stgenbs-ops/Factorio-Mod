@@ -1,0 +1,21 @@
+{
+  "icon": "ferroworks:centrifuge",
+  "requires": [
+    "ferroworks:blue_science",
+    "ferroworks:concrete"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 200,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:centrifuge",
+    "ferroworks:fuel_cell"
+  ],
+  "recipes": [
+    "ferroworks:centrifuging/uranium_processing"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/control_rod"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/control_rod",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/control_rod",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/control_rod",
+      "y": 270
+    }
+  }
+}

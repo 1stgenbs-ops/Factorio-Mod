@@ -61,6 +61,12 @@ public final class Port extends Node implements Filtered {
         boxes[0].open(fluid, new Box.Port(pos, ((Big) control).body().outward(pos), 1));
     }
 
+    /** Lets one of two fluids through, whichever comes first. The segments must be loose. */
+    public void either(int first, int second) {
+        open(0);
+        boxes[0].either(first, second);
+    }
+
     /** Lets no fluid through. What is inside is lost. The segments must be loose. */
     public void close() {
         boxes[0].open(Box.CLOSED);

@@ -1,0 +1,138 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "active": "false"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_hot"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm_hot"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm_hot",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm_hot",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm_hot",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm_hot",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "ferroworks:block/heat_pipe_arm_hot",
+        "x": 90
+      }
+    }
+  ]
+}

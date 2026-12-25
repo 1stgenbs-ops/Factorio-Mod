@@ -74,7 +74,7 @@ final class FluidLink implements IFluidHandler {
     public boolean isFluidValid(int tank, FluidStack s) {
         String name = FluidNames.of(s);
         Box b = tank == 0 ? box() : null;
-        return name != null && b != null && (b.only() == 0 || b.only() == f.catalog.fluids.id(name));
+        return name != null && b != null && b.allows(f.catalog.fluids.id(name));
     }
 
     @Override

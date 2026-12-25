@@ -26,6 +26,8 @@ public final class Box {
     /** In thousandths of a unit. */
     public final long capacity;
     private int only;
+    /** Two fluids of which either may enter, or 0. */
+    private int first, second;
 
     public Segment segment;
     /** What this box held when its segment was last taken apart. */
@@ -61,9 +63,15 @@ public final class Box {
         return only;
     }
 
+    /** Whether this fluid may enter. */
+    public boolean allows(int fluid) {
+        return (only == 0 || only == fluid) && (first == 0 || fluid == first || fluid == second);
+    }
+
     /** Sets the box up for another fluid. What does not belong in it is lost. The segments must be loose. */
     public void use(int fluid) {
         only = fluid;
+        first = second = 0;
         if (fluid == 0 || this.fluid == fluid) return;
         this.fluid = 0;
         amount = 0;
@@ -73,6 +81,19 @@ public final class Box {
     public void open(int fluid, Port... ports) {
         use(fluid);
         this.ports = ports;
+    }
+
+    /** Lets one of two fluids in, whichever comes first. The segments must be loose. */
+    public void either(int first, int second) {
+        this.first = first;
+        this.second = second;
+        if (fluid == first || fluid == second) return;
+        fluid = 0;
+        amount = 0;
+    }
+
+    boolean choosy() {
+        return first != 0;
     }
 
     /** What it held when the segments were last taken apart, or 0. */
@@ -91,7 +112,7 @@ public final class Box {
         for (Box b : boxes) {
             int fluid = f.catalog.fluids.id(in.readUTF());
             long amount = Math.min(in.readLong(), b.capacity);
-            boolean fits = b.only == 0 || b.only == fluid;
+            boolean fits = b.allows(fluid);
             b.fluid = fits ? fluid : 0;
             b.amount = fits ? amount : 0;
         }

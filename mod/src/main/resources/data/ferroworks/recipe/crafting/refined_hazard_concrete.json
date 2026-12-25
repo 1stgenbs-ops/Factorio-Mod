@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "ferroworks:refined_concrete",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:refined_hazard_concrete",
+      "count": 10
+    }
+  ]
+}

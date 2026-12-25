@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:cooling_tower",
+  "requires": [
+    "ferroworks:nuclear_power"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:cooling_tower",
+    "ferroworks:concrete_casing",
+    "ferroworks:cooling_fins"
+  ]
+}

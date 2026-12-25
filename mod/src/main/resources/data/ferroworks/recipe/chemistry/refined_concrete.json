@@ -1,0 +1,27 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 15,
+  "ingredients": [
+    {
+      "item": "ferroworks:concrete",
+      "count": 20
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "amount": 100
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:refined_concrete",
+      "count": 10
+    }
+  ]
+}

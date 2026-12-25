@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 3,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:heat_exchanger",
+      "count": 1
+    }
+  ]
+}

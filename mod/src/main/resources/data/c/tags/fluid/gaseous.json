@@ -1,6 +1,8 @@
 {
   "values": [
     "ferroworks:steam",
+    "ferroworks:hot_steam",
+    "ferroworks:used_steam",
     "ferroworks:petroleum_gas"
   ]
 }

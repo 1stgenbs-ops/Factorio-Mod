@@ -7,6 +7,8 @@
     "#minecraft:snow",
     "minecraft:gravel",
     "minecraft:sandstone",
-    "minecraft:red_sandstone"
+    "minecraft:red_sandstone",
+    "ferroworks:ash",
+    "ferroworks:ash_rock"
   ]
 }

@@ -9,6 +9,8 @@ public final class Segment {
     public int fluid;
     /** The only fluid the boxes allow, or 0. */
     int only;
+    /** A box that takes one of two fluids, or null. */
+    Box choosy;
     /** In thousandths of a unit. */
     public long amount, capacity;
     /** Promised to generators during the current tick. */
@@ -16,7 +18,11 @@ public final class Segment {
 
     /** How much of this fluid fits in. */
     public long room(int id) {
-        return (fluid == 0 || fluid == id) && (only == 0 || only == id) ? capacity - amount : 0;
+        return (fluid == 0 || fluid == id) && allows(id) ? capacity - amount : 0;
+    }
+
+    boolean allows(int id) {
+        return (only == 0 || only == id) && (choosy == null || choosy.allows(id));
     }
 
     /** Adds up to {@code n} and returns how much fitted. */

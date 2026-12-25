@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ferroworks:block/cooling_fins"
+    },
+    "facing=east": {
+      "model": "ferroworks:block/cooling_fins",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ferroworks:block/cooling_fins",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ferroworks:block/cooling_fins",
+      "y": 270
+    }
+  }
+}

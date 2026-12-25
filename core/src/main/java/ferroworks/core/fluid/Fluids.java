@@ -56,7 +56,7 @@ public final class Fluids {
         // An empty pipe takes any fluid, but never heat.
         if ((s.only == heat) != (b.only() == heat)) return false;
         int a = s.fluid != 0 ? s.fluid : s.only, c = b.fluid != 0 ? b.fluid : b.only();
-        return a == 0 || c == 0 || a == c;
+        return (a == 0 || c == 0 || a == c) && (a == 0 || b.allows(a)) && (c == 0 || s.allows(c));
     }
 
     private static void join(Segment s, Box b) {
@@ -66,6 +66,7 @@ public final class Fluids {
         s.amount += b.amount;
         if (b.amount > 0) s.fluid = b.fluid;
         if (b.only() != 0) s.only = b.only();
+        if (b.choosy()) s.choosy = b;
     }
 
     /** The box whose port meets this port, or null. */

@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:concrete",
+      "count": 8
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:reactor_casing",
+      "count": 2
+    }
+  ]
+}

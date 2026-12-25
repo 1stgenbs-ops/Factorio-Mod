@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:heat_pipe",
+      "count": 1
+    }
+  ]
+}

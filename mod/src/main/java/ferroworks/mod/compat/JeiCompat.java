@@ -56,7 +56,7 @@ public final class JeiCompat implements IModPlugin {
     private static final Map<String, RecipeType<RecipeHolder<MachineRecipe>>> TYPES = new LinkedHashMap<>();
 
     static {
-        for (String c : List.of("crafting", "smelting", "alloying", "oil_processing", "chemistry")) {
+        for (String c : List.of("crafting", "smelting", "alloying", "oil_processing", "chemistry", "centrifuging")) {
             TYPES.put(c, RecipeType.createRecipeHolderType(Ferroworks.id(c)));
         }
     }
@@ -170,7 +170,9 @@ public final class JeiCompat implements IModPlugin {
             }
             x = OUT;
             for (MachineRecipe.Part p : r.results()) {
-                item(b.addSlot(RecipeIngredientRole.OUTPUT, x + 1, 1), p);
+                IRecipeSlotBuilder slot = b.addSlot(RecipeIngredientRole.OUTPUT, x + 1, 1);
+                item(slot, p);
+                if (!p.percent().isEmpty()) slot.addRichTooltipCallback((s, lines) -> lines.add(Component.literal(p.percent())));
                 x += CELL;
             }
             for (MachineRecipe.Fluid p : r.fluidResults()) {

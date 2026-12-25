@@ -74,8 +74,10 @@ public final class Turbine extends Machine implements Big, Generator {
 
     @Override
     public void reshaped() {
-        // Any fluid may come in, because pipes are often built before there is steam in them.
-        for (Port p : body.ports()) p.open(p.gives() ? spent : 0);
+        for (Port p : body.ports()) {
+            if (p.gives()) p.open(spent);
+            else p.either(steam, hot);
+        }
         ways = Ways.of(body.ports(), false, 0);
         exhaust = Ways.of(body.ports(), true, spent);
         held = new long[ways.length];

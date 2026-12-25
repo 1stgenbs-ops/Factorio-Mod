@@ -1,0 +1,29 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:blueprint",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 50
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:concrete",
+      "count": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:nuclear_reactor",
+      "count": 1
+    }
+  ]
+}

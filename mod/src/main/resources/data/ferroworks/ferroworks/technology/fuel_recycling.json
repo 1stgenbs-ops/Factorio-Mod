@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:used_fuel_cell",
+  "requires": [
+    "ferroworks:nuclear_power"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 500,
+  "seconds": 30,
+  "unlocks": [],
+  "recipes": [
+    "ferroworks:centrifuging/fuel_recycling"
+  ]
+}

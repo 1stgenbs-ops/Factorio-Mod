@@ -60,12 +60,12 @@ public final class BigTests {
 
     private BigTests() {}
 
-    private static Body body(Node n) {
+    static Body body(Node n) {
         return ((Big) n).body();
     }
 
     /** Builds everything that is missing around a control block, for free. */
-    private static Player build(GameTestHelper h, Node control) {
+    static Player build(GameTestHelper h, Node control) {
         ServerLevel level = h.getLevel();
         BlockPos pos = BlockPos.of(control.pos);
         Player p = h.makeMockPlayer(GameType.CREATIVE);
@@ -77,21 +77,21 @@ public final class BigTests {
         return p;
     }
 
-    private static Port port(GameTestHelper h, Node control, boolean gives, int which) {
+    static Port port(GameTestHelper h, Node control, boolean gives, int which) {
         int i = 0;
         for (Port p : body(control).ports()) if (p.gives() == gives && i++ == which) return p;
         throw new IllegalStateException("no such port");
     }
 
     /** What a pipe of another mod would see at this block of a wall. */
-    private static IFluidHandler pipe(GameTestHelper h, Node control, Port p) {
+    static IFluidHandler pipe(GameTestHelper h, Node control, Port p) {
         IFluidHandler to = h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, BlockPos.of(p.pos),
                 Direction.fromDelta(body(control).outward(p.pos).dx, body(control).outward(p.pos).dy, body(control).outward(p.pos).dz));
         h.assertTrue(to != null, "a pipe can be connected");
         return to;
     }
 
-    private static int fill(IFluidHandler to, String fluid, int amount) {
+    static int fill(IFluidHandler to, String fluid, int amount) {
         return to.fill(new FluidStack(FluidNames.own(fluid), amount), IFluidHandler.FluidAction.EXECUTE);
     }
 

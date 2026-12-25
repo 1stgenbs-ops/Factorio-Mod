@@ -77,6 +77,23 @@ class NuclearTest {
     }
 
     @Test
+    void turbinesTakeBothKindsOfSteamAndNothingElse() {
+        Body t = BigTest.build(f, "turbine", Pos.of(0, 0, 0), Dir.NORTH, new Size(7, 7, 5));
+        port(t, 0, 1, 2, "input");
+        Node pipe = outside(t, 0, 1, 2, "pipe");
+        assertEquals(0, pipe.boxes()[0].segment.fill(c.fluids.id("water"), 1000), "not even through a pipe");
+        assertEquals(1000, pipe.boxes()[0].segment.fill(c.fluids.id("hot_steam"), 1000));
+        f.remove(pipe, (i, n) -> {});
+        Node tank = outside(t, 0, 1, 2, "tank");
+        fill(tank, "water");
+        f.remove(f.at(tank.pos), (i, n) -> {});
+        tank = f.place("tank", Pos.step(tank.pos, Dir.WEST), Dir.NORTH);
+        fill(tank, "water");
+        Node between = outside(t, 0, 1, 2, "pipe");
+        assertTrue(between.boxes()[0].segment != tank.boxes()[0].segment || between.boxes()[0].segment != t.ports().get(0).box().segment, "water stays out");
+    }
+
+    @Test
     void sizesFit() {
         assertEquals(new Size(9, 12, 9), Shape.REACTOR.fit(new Size(9, 13, 7)));
         assertEquals(SMALL, Shape.REACTOR.fit(new Size(1, 1, 1)));

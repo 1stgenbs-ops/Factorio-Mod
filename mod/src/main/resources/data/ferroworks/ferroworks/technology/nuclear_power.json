@@ -1,0 +1,22 @@
+{
+  "icon": "ferroworks:nuclear_reactor",
+  "requires": [
+    "ferroworks:uranium_processing",
+    "ferroworks:steam_turbines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 800,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:nuclear_reactor",
+    "ferroworks:reactor_casing",
+    "ferroworks:fuel_channel",
+    "ferroworks:control_rod",
+    "ferroworks:heat_pipe",
+    "ferroworks:heat_exchanger"
+  ]
+}

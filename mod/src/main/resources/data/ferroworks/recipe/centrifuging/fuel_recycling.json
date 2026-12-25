@@ -1,0 +1,18 @@
+{
+  "type": "ferroworks:machine",
+  "category": "centrifuging",
+  "seconds": 60,
+  "ingredients": [
+    {
+      "item": "ferroworks:used_fuel_cell",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:uranium_238",
+      "count": 3
+    }
+  ],
+  "part": true
+}

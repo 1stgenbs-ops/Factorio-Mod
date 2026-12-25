@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "ferroworks:refined_concrete"
+    }
+  ],
+  "result": {
+    "id": "ferroworks:refined_hazard_concrete",
+    "count": 1
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 50
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:control_rod",
+      "count": 1
+    }
+  ]
+}

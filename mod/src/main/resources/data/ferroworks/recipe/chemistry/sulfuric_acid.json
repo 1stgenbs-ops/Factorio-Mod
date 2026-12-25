@@ -1,0 +1,28 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:dusts/sulfur",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "amount": 100
+    }
+  ],
+  "fluid_results": [
+    {
+      "fluid": "sulfuric_acid",
+      "amount": 50
+    }
+  ],
+  "part": true
+}

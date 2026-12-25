@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 4
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:cooling_fins",
+      "count": 4
+    }
+  ]
+}

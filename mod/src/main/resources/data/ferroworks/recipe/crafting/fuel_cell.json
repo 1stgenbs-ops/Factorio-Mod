@@ -1,0 +1,26 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:uranium_235",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:uranium_238",
+      "count": 19
+    },
+    {
+      "tag": "c:plates/iron",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:fuel_cell",
+      "count": 10
+    }
+  ],
+  "part": true
+}

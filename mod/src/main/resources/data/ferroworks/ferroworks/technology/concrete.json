@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:concrete",
+  "requires": [
+    "ferroworks:oil_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 250,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:concrete",
+    "ferroworks:hazard_concrete",
+    "ferroworks:refined_concrete",
+    "ferroworks:refined_hazard_concrete"
+  ]
+}

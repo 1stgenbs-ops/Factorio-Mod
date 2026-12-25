@@ -1,0 +1,27 @@
+{
+  "type": "ferroworks:machine",
+  "category": "chemistry",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:stone_brick",
+      "count": 5
+    },
+    {
+      "tag": "c:raw_materials/iron",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "amount": 100
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:concrete",
+      "count": 10
+    }
+  ]
+}

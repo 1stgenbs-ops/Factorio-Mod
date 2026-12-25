@@ -1872,6 +1872,21 @@ def language():
         "help.robot_arm": "Two of them, on both sides of the track, make a station of an assembly line",
         "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
         "help.battery_cell": "Fills a battery bank. Each one is as good as an accumulator, and only full layers count"}.items()}
+    t |= {f"jei.{ID}.info.{k}": v for k, v in {
+        "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Mining one by hand gives one item and leaves the block where it is. "
+                   "A drill on a deposit keeps taking ore out of it, hundreds of items from each block. Uranium cannot be mined by hand: it needs a drill and sulfuric acid.",
+        "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
+                 "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
+                 "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",
+        "wrench": "Larger machines are built out of single blocks. Right-click any of their blocks with a joining wrench to join them, "
+                  "or to hear what is missing and where. A machine that loses a block stands still until the block is back. "
+                  "Copies made with a blueprint need no wrench."}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "energy": "Power grid: %s%% of demand met", "energy.none": "Not connected to a power grid",
+        "ports.title": "Sides", "ports.none": "Not used", "ports.help": "Seen from the front. Pipes connect to the side shown",
+        "face.front": "Front", "face.back": "Back", "face.left": "Left", "face.right": "Right", "face.top": "Top", "face.bottom": "Bottom",
+        "research.zoom": "Zoom %s%%", "research.zoom.help": "Mouse wheel zooms, drag moves, Shift and the wheel move up and down",
+        "research.zoom.reset": "Reset zoom"}.items()}
     t |= {f"biome.{ID}.rust_flats": "Rust Flats", f"biome.{ID}.tar_basin": "Tar Basin"}
     t |= {f"recipe.{ID}.{r.replace('/', '.')}": r.split("/")[1].replace("_", " ").capitalize() for v in TECHNOLOGIES.values() for r in (v[9] if len(v) > 9 else [])}
     t |= {f"status.{ID}.{k}": v for k, v in STATES.items()}
@@ -1892,7 +1907,7 @@ TAGS = {"iron_plate": "plates/iron", "copper_plate": "plates/copper", "tin_plate
         "raw_tin": "raw_materials/tin", "plastic": "plates/plastic", "sulfur": "dusts/sulfur", "raw_uranium": "raw_materials/uranium"}
 VANILLA_TAGS = {"minecraft:raw_iron": "raw_materials/iron", "minecraft:raw_copper": "raw_materials/copper",
                 "minecraft:iron_ingot": "ingots/iron", "minecraft:copper_ingot": "ingots/copper",
-                "minecraft:blue_dye": "dyes/blue", "minecraft:red_dye": "dyes/red", "minecraft:green_dye": "dyes/green", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
+                "minecraft:stripped_oak_log": "stripped_logs", "minecraft:blue_dye": "dyes/blue", "minecraft:red_dye": "dyes/red", "minecraft:green_dye": "dyes/green", "c:ingots/tin": "ingots/tin", "c:ingots/bronze": "ingots/bronze", "c:ingots/steel": "ingots/steel"}
 
 
 def ingredient(item, count=None):

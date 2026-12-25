@@ -22,6 +22,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +38,9 @@ final class ResearchScreen extends Screen {
     private final Map<String, Place> places = new HashMap<>();
     private String chosen;
     private double shiftX = 6, shiftY = TITLE + 8;
+    /** How large the tree is drawn, and the size it moves towards, so that the wheel zooms smoothly. */
+    private double zoom = 1, zoomTo = 1;
+    private static final double LEAST_ZOOM = 0.4, MOST_ZOOM = 2.0;
     private Button button;
     private EditBox search;
     /** What the player looks for, in small letters. */
@@ -58,6 +62,7 @@ final class ResearchScreen extends Screen {
             int column = depth(t, 0);
             places.put(t.name(), new Place(column * STEP_X, (rows.merge(column, 1, Integer::sum) - 1) * STEP_Y));
         }
+        order();
         if (chosen == null) chosen = first();
         if (chosen != null) choose(chosen);
         else move(0, 0);
@@ -103,8 +108,8 @@ final class ResearchScreen extends Screen {
         chosen = name;
         Place p = places.get(name);
         if (p == null) return;
-        shiftX = (width - BOX_W) / 2.0 - p.x;
-        shiftY = (TITLE + height - DETAILS - BOX_H) / 2.0 - p.y;
+        shiftX = (width - BOX_W * zoom) / 2.0 - p.x * zoom;
+        shiftY = (TITLE + height - DETAILS - BOX_H * zoom) / 2.0 - p.y * zoom;
         move(0, 0);
     }
 
@@ -124,6 +129,91 @@ final class ResearchScreen extends Screen {
         return d;
     }
 
+    /**
+     * Puts the technologies of each column in the order of what they need, so that lines between columns cross less.
+     * A few passes from the left and from the right are enough for a tree of this size.
+     */
+    private void order() {
+        Map<Integer, List<String>> columns = new HashMap<>();
+        for (Research.Tech t : research().techs()) columns.computeIfAbsent(depth(t, 0), k -> new ArrayList<>()).add(t.name());
+        List<Integer> keys = new ArrayList<>(columns.keySet());
+        keys.sort(null);
+        Map<String, Double> row = new HashMap<>();
+        places.forEach((name, place) -> row.put(name, (double) place.y));
+        for (int pass = 0; pass < 4; pass++) {
+            boolean forward = pass % 2 == 0;
+            for (int k = 0; k < keys.size(); k++) {
+                List<String> column = columns.get(keys.get(forward ? k : keys.size() - 1 - k));
+                Map<String, Double> wish = new HashMap<>();
+                for (String name : column) {
+                    List<Double> near = new ArrayList<>();
+                    Research.Tech t = research().tech(name);
+                    if (forward) {
+                        for (String before : t.requires()) if (row.containsKey(before)) near.add(row.get(before));
+                    } else {
+                        for (Research.Tech other : research().techs()) if (other.requires().contains(name) && row.containsKey(other.name())) near.add(row.get(other.name()));
+                    }
+                    wish.put(name, near.isEmpty() ? row.get(name) : near.stream().mapToDouble(Double::doubleValue).average().orElse(row.get(name)));
+                }
+                column.sort((a, b) -> Double.compare(wish.get(a), wish.get(b)));
+                for (int i = 0; i < column.size(); i++) {
+                    places.put(column.get(i), new Place(places.get(column.get(i)).x, i * STEP_Y));
+                    row.put(column.get(i), (double) i * STEP_Y);
+                }
+            }
+        }
+    }
+
+    private int sx(Place p) {
+        return (int) Math.round(shiftX + p.x * zoom);
+    }
+
+    private int sy(Place p) {
+        return (int) Math.round(shiftY + p.y * zoom);
+    }
+
+    /** Zooms towards a point on the screen, so that what is under the mouse stays there. */
+    private void zoomAt(double factor, double mouseX, double mouseY) {
+        double next = Math.max(LEAST_ZOOM, Math.min(MOST_ZOOM, zoomTo * factor));
+        double wx = (mouseX - shiftX) / zoom, wy = (mouseY - shiftY) / zoom;
+        zoomTo = next;
+        // The shift follows the zoom that is drawn, see settle().
+        anchorX = mouseX;
+        anchorY = mouseY;
+        anchorWX = wx;
+        anchorWY = wy;
+        anchored = true;
+    }
+
+    private boolean anchored;
+    private double anchorX, anchorY, anchorWX, anchorWY;
+
+    /** Moves the drawn zoom towards the wanted one and keeps the anchor point still. */
+    private void settle() {
+        if (Math.abs(zoomTo - zoom) < 0.002) zoom = zoomTo;
+        else zoom += (zoomTo - zoom) * 0.35;
+        if (anchored) {
+            shiftX = anchorX - anchorWX * zoom;
+            shiftY = anchorY - anchorWY * zoom;
+            if (zoom == zoomTo) anchored = false;
+            move(0, 0);
+        }
+    }
+
+    private void resetZoom() {
+        zoomTo = 1;
+        anchored = false;
+    }
+
+    /** The three small zoom buttons: -, +, and reset. */
+    private int zoomButtonAt(double mouseX, double mouseY) {
+        int y = height - DETAILS - 16;
+        if (mouseY < y || mouseY >= y + 13) return -1;
+        if (mouseX >= 36 && mouseX < 58) return 2;
+        for (int i = 0; i < 2; i++) if (mouseX >= 6 + i * 15 && mouseX < 6 + i * 15 + 13) return i;
+        return -1;
+    }
+
     /** Moves the tree, but never out of sight. */
     private void move(double dx, double dy) {
         int right = 0, bottom = 0;
@@ -131,8 +221,13 @@ final class ResearchScreen extends Screen {
             right = Math.max(right, p.x + BOX_W);
             bottom = Math.max(bottom, p.y + BOX_H);
         }
-        shiftX = Math.min(6, Math.max(shiftX + dx, width - 6 - right));
-        shiftY = Math.min(TITLE + 8, Math.max(shiftY + dy, height - DETAILS - 8 - bottom));
+        shiftX = clamp(shiftX + dx, width - 6 - right * zoom, 6);
+        shiftY = clamp(shiftY + dy, height - DETAILS - 8 - bottom * zoom, TITLE + 8);
+    }
+
+    /** Keeps a value between low and high, and in the middle when there is more room than the tree needs. */
+    private static double clamp(double value, double low, double high) {
+        return low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value));
     }
 
     private void toggle() {
@@ -148,15 +243,23 @@ final class ResearchScreen extends Screen {
         int before = queued || t == null ? 0 : r.before(chosen).size();
         button.setMessage(before > 0 ? Component.translatable("message.ferroworks.research.queue_all", before + 1)
                 : Component.translatable("message.ferroworks.research." + (queued ? "cancel" : r.queue().isEmpty() ? "start" : "queue")));
+        settle();
         super.render(g, mouseX, mouseY, partial);
+        if (zoomButtonAt(mouseX, mouseY) >= 0) {
+            setTooltipForNextRenderPass(Tooltip.splitTooltip(minecraft, Component.translatable("message.ferroworks.research.zoom.help")));
+        }
     }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.renderBackground(g, mouseX, mouseY, partial);
         Research r = research();
-        g.fill(0, 0, width, height, 0xB0101010);
+        g.fill(0, 0, width, height, 0xFF15191D);
         g.enableScissor(0, TITLE, width, height - DETAILS);
+        // A faint grid, so that moving and zooming can be seen.
+        int grid = Math.max(8, (int) Math.round(26 * zoom));
+        for (int gx = Math.floorMod((int) shiftX, grid); gx < width; gx += grid) g.fill(gx, TITLE, gx + 1, height - DETAILS, 0xFF1C2126);
+        for (int gy = TITLE + Math.floorMod((int) shiftY - TITLE, grid); gy < height - DETAILS; gy += grid) g.fill(0, gy, width, gy + 1, 0xFF1C2126);
         for (Research.Tech t : r.techs()) {
             Place to = places.get(t.name());
             for (String before : t.requires()) if (places.get(before) != null && to != null) line(g, places.get(before), to, LINE);
@@ -168,20 +271,39 @@ final class ResearchScreen extends Screen {
         }
         for (Research.Tech t : r.techs()) if (places.containsKey(t.name())) box(g, r, t);
         g.disableScissor();
-        g.fill(0, 0, width, TITLE, 0xFF202020);
+        g.fill(0, 0, width, TITLE, 0xFF232A30);
+        g.fill(0, TITLE - 1, width, TITLE, 0xFF4A545E);
         g.drawString(font, title, 8, 5, 0xFFFFFF);
-        g.fill(0, height - DETAILS, width, height, 0xFF262626);
-        g.fill(0, height - DETAILS, width, height - DETAILS + 1, LINE);
+        g.fill(0, height - DETAILS, width, height, 0xFF232A30);
+        g.fill(0, height - DETAILS, width, height - DETAILS + 1, 0xFF4A545E);
+        zoomButtons(g, mouseX, mouseY);
         if (chosen != null && r.tech(chosen) != null) details(g, r, r.tech(chosen), mouseX, mouseY);
     }
 
     private void line(GuiGraphics g, Place from, Place to, int color) {
-        int x0 = from.x + BOX_W + (int) shiftX, y0 = from.y + BOX_H / 2 + (int) shiftY, x1 = to.x + (int) shiftX, y1 = to.y + BOX_H / 2 + (int) shiftY;
+        int x0 = sx(from) + (int) Math.round(BOX_W * zoom), y0 = sy(from) + (int) Math.round(BOX_H * zoom / 2), x1 = sx(to), y1 = sy(to) + (int) Math.round(BOX_H * zoom / 2);
         // The bend lies just before the target, where no other box is.
-        int bend = x1 - (STEP_X - BOX_W) / 2;
+        int bend = x1 - Math.max(2, (int) Math.round((STEP_X - BOX_W) / 2.0 * zoom));
         g.hLine(x0, bend, y0, color);
         g.vLine(bend, Math.min(y0, y1), Math.max(y0, y1), color);
         g.hLine(bend, x1, y1, color);
+        if (color != LINE) g.fill(bend, Math.min(y0, y1), bend + 2, Math.max(y0, y1) + 1, color);
+        // An arrow head pointing into the technology that needs it.
+        int a = Math.max(2, (int) Math.round(3 * zoom));
+        for (int i = 0; i < a; i++) g.fill(x1 - a + i, y1 - (a - i) + 1, x1 - a + i + 1, y1 + (a - i), color);
+    }
+
+    private void zoomButtons(GuiGraphics g, int mouseX, int mouseY) {
+        int y = height - DETAILS - 16, under = zoomButtonAt(mouseX, mouseY);
+        String[] labels = {"-", "+", "1:1"};
+        for (int i = 0; i < 3; i++) {
+            int x = 6 + i * 15, w = i == 2 ? 22 : 13;
+            g.fill(x, y, x + w, y + 13, 0xFF0D0F11);
+            g.fill(x + 1, y + 1, x + w - 1, y + 12, under == i ? 0xFF5C6771 : 0xFF3A424A);
+            g.drawString(font, labels[i], x + (w - font.width(labels[i])) / 2, y + 3, 0xFFE4E8EC, false);
+        }
+        String percent = Math.round(zoom * 100) + "%";
+        g.drawString(font, percent, 6 + 2 * 15 + 26, y + 3, 0xFFA7B0B8, false);
     }
 
     private static Technology full(String tech) {
@@ -195,9 +317,15 @@ final class ResearchScreen extends Screen {
 
     private void box(GuiGraphics g, Research r, Research.Tech t) {
         Place p = places.get(t.name());
-        int x = p.x + (int) shiftX, y = p.y + (int) shiftY, place = r.queue().indexOf(t.name());
+        int x = sx(p), y = sy(p), place = r.queue().indexOf(t.name());
         int color = r.isOver(t) ? DONE : place >= 0 ? QUEUED : r.canQueue(t.name()) ? OPEN : LOCKED;
-        g.fill(x - 1, y - 1, x + BOX_W + 1, y + BOX_H + 1, t.name().equals(chosen) ? 0xFFFFFFFF : 0xFF101010);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale((float) zoom, (float) zoom, 1);
+        x = 0;
+        y = 0;
+        g.fill(x - 1, y - 1, x + BOX_W + 1, y + BOX_H + 1, t.name().equals(chosen) ? 0xFFFFFFFF : 0xFF0D0F11);
+        g.fill(x, y, x + BOX_W, y + 1, 0x40FFFFFF);
         g.fill(x, y, x + BOX_W, y + BOX_H, color);
         long done = r.progress().getOrDefault(t.name(), 0L);
         if (done > 0) g.fill(x, y + BOX_H - 2, x + (int) (BOX_W * done / r.total(t)), y + BOX_H, 0xFF6FCF75);
@@ -208,6 +336,7 @@ final class ResearchScreen extends Screen {
         }
         if (place >= 0) g.drawString(font, String.valueOf(place + 1), x + BOX_W - 7, y + 2, 0xFFFFD060);
         if (!fits(t)) g.fill(RenderType.guiOverlay(), x - 1, y - 1, x + BOX_W + 1, y + BOX_H + 1, 0xC0101010);
+        g.pose().popPose();
     }
 
     private void details(GuiGraphics g, Research r, Research.Tech t, int mouseX, int mouseY) {
@@ -288,9 +417,16 @@ final class ResearchScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        int zoomButton = zoomButtonAt(mouseX, mouseY);
+        if (zoomButton >= 0) {
+            if (zoomButton == 0) zoomAt(1 / 1.25, width / 2.0, (TITLE + height - DETAILS) / 2.0);
+            else if (zoomButton == 1) zoomAt(1.25, width / 2.0, (TITLE + height - DETAILS) / 2.0);
+            else resetZoom();
+            return true;
+        }
         setFocused(null);
         if (mouseY < TITLE || mouseY > height - DETAILS) return false;
-        double x = mouseX - (int) shiftX, y = mouseY - (int) shiftY;
+        double x = (mouseX - shiftX) / zoom, y = (mouseY - shiftY) / zoom;
         for (Map.Entry<String, Place> e : places.entrySet()) {
             Place p = e.getValue();
             if (x >= p.x && y >= p.y && x < p.x + BOX_W && y < p.y + BOX_H) {
@@ -310,9 +446,10 @@ final class ResearchScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
-        // The tree is much wider than high, so the wheel moves it sideways.
+        // The wheel zooms around the mouse. With Shift it moves the tree up and down, and a sideways wheel moves it sideways.
         if (hasShiftDown()) move(0, dy * 30);
-        else move((dx + dy) * 60, 0);
+        else if (dx != 0) move(dx * 60, 0);
+        else if (dy != 0) zoomAt(dy > 0 ? 1.15 : 1 / 1.15, mouseX, mouseY);
         return true;
     }
 

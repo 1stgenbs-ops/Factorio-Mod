@@ -37,14 +37,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The screen of any machine or chest. It is drawn from plain rectangles, because its size depends on the machine. */
+/** The screen of any machine or chest, drawn from plain rectangles because its size depends on the machine: dark steel panels, recessed slots, a power gauge and a diagram of the sides. */
 public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
-    private static final int PANEL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, DARK = 0xFF555555, SLOT = 0xFF8B8B8B;
-    static final int INK = 0x404040;
+    private static final int PANEL = 0xFF2E343A, LIGHT = 0xFF6A747E, DARK = 0xFF0D0F11, SLOT = 0xFF1B1F23;
+    static final int INK = 0xE4E8EC;
 
     /** Width of the list of upgrades next to the window, and of the tab that opens it. */
     private static final int SIDE = 124, TAB = 22;
-    static final int GOOD = 0xFF2E7D32, WAITS = 0xFF8A5A00, BAD = 0xFFB71C1C, FAINT = 0x606060, PALE = 0x909090;
+    static final int GOOD = 0xFF7DDC84, WAITS = 0xFFF0B030, BAD = 0xFFFF7A72, FAINT = 0xA7B0B8, PALE = 0x8A939B;
 
     /** Whether the player wants to see the upgrades. It stays that way for the next machine. */
     private static boolean open;
@@ -68,6 +68,9 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         renderTooltip(g, mouseX, mouseY);
         int gauge = gaugeAt(mouseX, mouseY);
         if (gauge >= 0) g.renderComponentTooltip(font, describeGauge(gauge), mouseX, mouseY);
+        if (energyAt(mouseX, mouseY)) g.renderComponentTooltip(font, describeEnergy(), mouseX, mouseY);
+        Dir face = faceAt(mouseX, mouseY);
+        if (face != null) g.renderComponentTooltip(font, describeFace(face), mouseX, mouseY);
         List<Component> more = new ArrayList<>();
         describeSize(more, mouseX, mouseY);
         describeRods(more, mouseX, mouseY);
@@ -199,12 +202,20 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     private void gauge(GuiGraphics g, int box) {
         int x = leftPos + gaugeX(box), y = topPos + gaugeY(), fluid = menu.data.get(NodeMenu.FLUIDS + box * 2), w = gaugeWidth(), high = gaugeHeight();
-        g.fill(x, y, x + w, y + high, 0xFF373737);
-        g.fill(x + 1, y + 1, x + w - 1, y + high - 1, fluid == 0 && !isTank() ? 0xFF6E6E6E : SLOT);
-        if (fluid == 0) return;
-        int amount = menu.data.get(NodeMenu.FLUIDS + box * 2 + 1), h = amount == 0 ? 0 : Mth.clamp(amount * (high - 2) / 1000, 1, high - 2);
-        // The picture repeats in a large gauge.
-        g.blit(FluidIcons.texture(Content.FLUIDS.get(fluid - 1), "fill"), x + 1, y + high - 1 - h, 0, 16 - h % 16, w - 2, h, 16, 16);
+        g.fill(x, y, x + w, y + high, 0xFF0D0F11);
+        g.fill(x + 1, y + 1, x + w - 1, y + high - 1, fluid == 0 && !isTank() ? 0xFF262B30 : SLOT);
+        if (fluid != 0) {
+            int amount = menu.data.get(NodeMenu.FLUIDS + box * 2 + 1), h = amount == 0 ? 0 : Mth.clamp(amount * (high - 2) / 1000, 1, high - 2);
+            // The picture repeats in a large gauge.
+            g.blit(FluidIcons.texture(Content.FLUIDS.get(fluid - 1), "fill"), x + 1, y + high - 1 - h, 0, 16 - h % 16, w - 2, h, 16, 16);
+        }
+        // Marks at every quarter, and a lit edge along the bottom and right.
+        if (high >= 16) for (int q = 1; q < 4; q++) {
+            int at = y + high - 1 - (high - 2) * q / 4;
+            g.fill(x + w - 4, at, x + w - 1, at + 1, 0x90E4E8EC);
+        }
+        g.fill(x + 1, y + high - 1, x + w, y + high, 0xFF4C555E);
+        g.fill(x + w - 1, y + 1, x + w, y + high, 0xFF4C555E);
     }
 
     // ---- Size of a big machine ----
@@ -259,8 +270,9 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     }
 
     static void button(GuiGraphics g, int x, int y, int w, int h, boolean lit) {
-        g.fill(x, y, x + w, y + h, 0xFF373737);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, lit ? 0xFFE8E8E8 : 0xFFA8A8A8);
+        g.fill(x, y, x + w, y + h, 0xFF0D0F11);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, lit ? 0xFF6E7A86 : 0xFF454E57);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, lit ? 0xFF8E9AA6 : 0xFF5A646E);
     }
 
     private static void sign(GuiGraphics g, int x, int y, boolean plus, int color) {
@@ -275,7 +287,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             for (int i = 0; i < 2; i++) {
                 int x = leftPos + axisX(axis) + 27 * i;
                 button(g, x, y, 11, 11, under == axis * 2 + i);
-                sign(g, x, y, i == 1, 0xFF202020);
+                sign(g, x, y, i == 1, 0xFFE4E8EC);
             }
         }
     }
@@ -377,8 +389,11 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         boolean besideTitle = list != null && menu.proto.shape() == null;
         String text = fit(menu.status(), at.getWidth() - 10);
         if (besideTitle) x = at.getX() + at.getWidth() - font.width(text) - 10;
-        g.fill(x, y, x + 7, y + 7, 0xFF373737);
-        g.fill(x + 1, y + 1, x + 6, y + 6, menu.reason().mood == Reason.Mood.GOOD ? 0xFF55D05A : menu.reason().mood == Reason.Mood.WAITS ? 0xFFF0B030 : 0xFFE53935);
+        int lamp = menu.reason().mood == Reason.Mood.GOOD ? 0xFF55D05A : menu.reason().mood == Reason.Mood.WAITS ? 0xFFF0B030 : 0xFFE53935;
+        g.fill(x - 1, y - 1, x + 8, y + 8, 0x50000000 | lamp & 0xFFFFFF);
+        g.fill(x, y, x + 7, y + 7, 0xFF0D0F11);
+        g.fill(x + 1, y + 1, x + 6, y + 6, lamp);
+        g.fill(x + 2, y + 2, x + 3, y + 3, 0xC0FFFFFF);
         g.drawString(font, text, x + 10, y, color, false);
         Component help = isPort() && trouble() != null ? trouble() : menu.reason().help();
         if (!besideTitle && help != null) g.drawString(font, fit(help, at.getWidth()), x, y + 11, FAINT, false);
@@ -509,9 +524,9 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     private void showItem(GuiGraphics g, int mouseX, int mouseY) {
         int x = leftPos + WELL_X, y = topPos + WELL_Y;
-        g.fill(x, y, x + WELL, y + WELL, 0xFFE0E0E0);
-        g.fill(x, y, x + WELL - 1, y + WELL - 1, 0xFF373737);
-        g.fill(x + 1, y + 1, x + WELL - 1, y + WELL - 1, wellAt(mouseX, mouseY) ? 0xFFB0B0B0 : SLOT);
+        g.fill(x, y, x + WELL, y + WELL, 0xFF121518);
+        g.fill(x + 1, y + 1, x + WELL, y + WELL, 0xFF4C555E);
+        g.fill(x + 1, y + 1, x + WELL - 1, y + WELL - 1, wellAt(mouseX, mouseY) ? 0xFF2C333A : SLOT);
         g.pose().pushPose();
         g.pose().translate(x + 2, y + 2, 0);
         g.pose().scale(2, 2, 1);
@@ -574,7 +589,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         for (int i = 0; i < 2; i++) {
             int x = leftPos + imageWidth - 32 + i * 13;
             button(g, x, y, 11, 11, under == i);
-            sign(g, x, y, i == 1, 0xFF202020);
+            sign(g, x, y, i == 1, 0xFFE4E8EC);
         }
     }
 
@@ -644,7 +659,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         for (int i = 0; i < 2; i++) {
             int bx = x + (i == 0 ? LESS_X : MORE_X);
             button(g, bx, y + RODS_Y - 3, 11, 11, mouseX >= bx && mouseX < bx + 11 && under >= 0);
-            sign(g, bx, y + RODS_Y - 3, i == 1, 0xFF202020);
+            sign(g, bx, y + RODS_Y - 3, i == 1, 0xFFE4E8EC);
         }
         button(g, x + AUTO_X, y + RODS_Y - 3, AUTO_W, 11, under == NodeMenu.AUTO_BUTTON);
         if (menu.data.get(NodeMenu.MODE) < 0) g.fill(x + AUTO_X + 1, y + RODS_Y + 6, x + AUTO_X + AUTO_W - 1, y + RODS_Y + 7, GOOD);
@@ -686,9 +701,12 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     /** What lies outside of the window, for other mods that draw there. */
     public List<Rect2i> sides() {
-        if (robots != null) return List.of(robots.area());
-        if (menu.proto.slots() == 0) return List.of();
-        return List.of(menu.cardsShown ? new Rect2i(leftPos + imageWidth, topPos + 2, SIDE, sideHeight()) : new Rect2i(leftPos + imageWidth, topPos + 4, TAB, TAB));
+        List<Rect2i> sides = new ArrayList<>();
+        Rect2i ports = portsPanel();
+        if (ports != null) sides.add(ports);
+        if (robots != null) sides.add(robots.area());
+        else if (menu.proto.slots() > 0) sides.add(menu.cardsShown ? new Rect2i(leftPos + imageWidth, topPos + 2, SIDE, sideHeight()) : new Rect2i(leftPos + imageWidth, topPos + 4, TAB, TAB));
+        return sides;
     }
 
     /** The place in {@link #kinds} whose button to take cards out is under the mouse, or -1. */
@@ -707,10 +725,20 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (takeAt(mouseX, mouseY) >= 0) to.add(Component.translatable("message.ferroworks.upgrades.take"));
     }
 
+    /** A dark steel plate with a lit upper edge, a shaded lower edge and a header strip behind the title. */
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, DARK);
-        g.fill(x, y, x + w - 2, y + h - 2, LIGHT);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF3C444C);
+        g.fill(x + 1, y + 1, x + w - 2, y + 2, LIGHT);
+        g.fill(x + 1, y + 1, x + 2, y + h - 2, LIGHT);
+        g.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, 0xFF1A1E22);
+        g.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, 0xFF1A1E22);
+        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, PANEL);
+        if (h > 24) {
+            g.fill(x + 3, y + 3, x + w - 3, y + 16, 0xFF242A30);
+            g.fill(x + 3, y + 16, x + w - 3, y + 17, 0xFF4A545E);
+            g.fill(x + 3, y + 17, x + w - 3, y + 18, 0xFF1A1E22);
+        }
     }
 
     private void cards(GuiGraphics g, int mouseX, int mouseY) {
@@ -727,7 +755,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         g.drawString(font, Component.translatable("message.ferroworks.upgrades.title"), x + 6, y + 8, INK, false);
         g.drawString(font, count, x + SIDE - 7 - font.width(count), y + 8, INK, false);
         well(g, leftPos + imageWidth + 5, y + NodeMenu.CARD_Y - 1);
-        g.drawString(font, Component.translatable("message.ferroworks.upgrades.put"), leftPos + imageWidth + 27, y + NodeMenu.CARD_Y + 4, 0x707070, false);
+        g.drawString(font, Component.translatable("message.ferroworks.upgrades.put"), leftPos + imageWidth + 27, y + NodeMenu.CARD_Y + 4, PALE, false);
         List<Integer> kinds = kinds();
         int under = takeAt(mouseX, mouseY);
         for (int i = 0; i < kinds.size(); i++) {
@@ -739,9 +767,9 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             button(g, x + SIDE - 18, cy + 3, 11, 11, under == i);
             sign(g, x + SIDE - 18, cy + 3, false, BAD);
         }
-        if (kinds.isEmpty()) g.drawString(font, Component.translatable("message.ferroworks.upgrades.none"), x + 6, y + LIST_Y + 4, 0x707070, false);
+        if (kinds.isEmpty()) g.drawString(font, Component.translatable("message.ferroworks.upgrades.none"), x + 6, y + LIST_Y + 4, PALE, false);
         int ey = y + LIST_Y + Math.max(1, kinds.size()) * CARD_ROW;
-        g.fill(x + 6, ey, x + SIDE - 7, ey + 1, 0xFF8B8B8B);
+        g.fill(x + 6, ey, x + SIDE - 7, ey + 1, 0xFF4A545E);
         if (isBeacon()) {
             g.drawString(font, Component.translatable("message.ferroworks.upgrades.gives"), x + 6, ey + 4, FAINT, false);
             ey += 12;
@@ -762,13 +790,152 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         // Only as many digits as needed.
         String text = (thousandths > 0 ? "+" : "") + (thousandths % 10 == 0 ? String.valueOf(thousandths / 10) : String.format(Locale.ROOT, "%.1f", thousandths / 10.0)) + "%";
         g.drawString(font, Component.translatable("message.ferroworks.card." + what), x + 6, y, INK, false);
-        g.drawString(font, text, x + SIDE - 7 - font.width(text), y, thousandths == 0 ? 0x707070 : thousandths > 0 == moreIsGood ? GOOD : BAD, false);
+        g.drawString(font, text, x + SIDE - 7 - font.width(text), y, thousandths == 0 ? PALE : thousandths > 0 == moreIsGood ? GOOD : BAD, false);
     }
 
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
         for (Rect2i r : sides()) if (r.contains((int) mouseX, (int) mouseY)) return false;
         return super.hasClickedOutside(mouseX, mouseY, left, top, button);
+    }
+
+
+    // ---- Power gauge ----
+
+    private static final int ENERGY_X = 2, ENERGY_Y = 20, ENERGY_W = 4;
+
+    /** How much of its demand the grid meets, in thousandths, or -1 for machines without a grid. */
+    private int grid() {
+        return menu.data.get(menu.gridIndex());
+    }
+
+    private int energyHeight() {
+        return Math.max(12, Math.min(50, menu.top - ENERGY_Y - 4));
+    }
+
+    private boolean energyAt(double mouseX, double mouseY) {
+        double x = mouseX - leftPos - ENERGY_X, y = mouseY - topPos - ENERGY_Y;
+        return grid() >= 0 && x >= -1 && x < ENERGY_W + 1 && y >= -1 && y < energyHeight() + 1;
+    }
+
+    private List<Component> describeEnergy() {
+        int grid = grid();
+        List<Component> lines = new ArrayList<>();
+        lines.add(grid == 0 && menu.reason() == Reason.NO_POLE ? Component.translatable("message.ferroworks.energy.none")
+                : Component.translatable("message.ferroworks.energy", grid / 10));
+        lines.add(Component.translatable("message.ferroworks.uses", power(menu.number(NodeMenu.USES) * 100L)).withStyle(ChatFormatting.GRAY));
+        return lines;
+    }
+
+    /** A vertical gauge on the left edge: green when the grid meets the demand, amber when it meets part, red when none. */
+    private void energy(GuiGraphics g) {
+        int grid = grid();
+        if (grid < 0) return;
+        int x = leftPos + ENERGY_X, y = topPos + ENERGY_Y, h = energyHeight();
+        g.fill(x, y, x + ENERGY_W, y + h, 0xFF0D0F11);
+        g.fill(x + 1, y + 1, x + ENERGY_W - 1, y + h - 1, 0xFF1B1F23);
+        int fill = (h - 2) * Mth.clamp(grid, 0, 1000) / 1000;
+        int color = grid >= 1000 ? 0xFF4CD964 : grid > 0 ? 0xFFF0B030 : 0xFFE53935;
+        for (int i = 0; i < fill; i++) {
+            int shade = i > fill - 2 ? 0xFFFFFFFF : color;
+            g.fill(x + 1, y + h - 1 - i, x + ENERGY_W - 1, y + h - i, i > fill - 2 ? 0x80FFFFFF | color & 0xFFFFFF : shade);
+        }
+        for (int q = 1; q < 4; q++) {
+            int at = y + h - 1 - (h - 2) * q / 4;
+            g.fill(x + 1, at, x + ENERGY_W - 1, at + 1, 0x70000000);
+        }
+    }
+
+    // ---- Sides of refineries, chemical plants and assemblers with a fluid ----
+
+    private static final int PORTS_W = 72, PORTS_H = 66, FACE = 14;
+
+    private boolean hasSidePorts() {
+        return menu.proto.shape() == null && menu.proto.ports().size() > 0;
+    }
+
+    /** Beside the window on the left, or on the right when there is no room and nothing else is there. Null when it has to go inside. */
+    private Rect2i portsPanel() {
+        if (!hasSidePorts()) return null;
+        if (leftPos >= PORTS_W + 4) return new Rect2i(leftPos - PORTS_W - 2, topPos + 18, PORTS_W, PORTS_H);
+        boolean rightUsed = robots != null || menu.proto.slots() > 0;
+        if (!rightUsed && width - leftPos - imageWidth >= PORTS_W + 4) return new Rect2i(leftPos + imageWidth + 2, topPos + 18, PORTS_W, PORTS_H);
+        return null;
+    }
+
+    /** Where the square of a face is, in screen coordinates. */
+    private int[] facePos(Dir face) {
+        Rect2i panel = portsPanel();
+        int col = switch (face) { case EAST -> 0; case NORTH, UP, DOWN -> 1; case WEST -> 2; default -> 3; };
+        int row = switch (face) { case UP -> 0; case DOWN -> 2; default -> 1; };
+        if (panel != null) return new int[] {panel.getX() + 7 + col * (FACE + 1), panel.getY() + 17 + row * (FACE + 1)};
+        // Inside, in one row under the slots: front, back, left, right, top, bottom.
+        int i = switch (face) { case NORTH -> 0; case SOUTH -> 1; case EAST -> 2; case WEST -> 3; case UP -> 4; default -> 5; };
+        return new int[] {leftPos + imageWidth - 8 - 6 * 11 + i * 11, topPos + 37};
+    }
+
+    private Dir faceAt(double mouseX, double mouseY) {
+        if (!hasSidePorts()) return null;
+        int size = portsPanel() != null ? FACE : 10;
+        for (Dir d : Dir.values()) {
+            int[] at = facePos(d);
+            if (mouseX >= at[0] && mouseX < at[0] + size && mouseY >= at[1] && mouseY < at[1] + size) return d;
+        }
+        return null;
+    }
+
+    /** The gauge of the fluid that goes in or comes out on this side, or -1. */
+    private int gaugeOf(Dir face) {
+        int in = menu.proto.ports().in().indexOf(face);
+        if (in >= 0) return in;
+        int out = menu.proto.ports().out().indexOf(face);
+        return out < 0 ? -1 : menu.gauges.in() + out;
+    }
+
+    private List<Component> describeFace(Dir face) {
+        List<Component> lines = new ArrayList<>();
+        Component side = Component.translatable("message.ferroworks.side." + face.name().toLowerCase(Locale.ROOT));
+        lines.add(Component.translatable("message.ferroworks.face." + faceName(face)).append(": ").append(Component.translatable("message.ferroworks.gauge." + (menu.proto.ports().in().contains(face) ? "in" : "out"), side)));
+        int gauge = gaugeOf(face);
+        if (gauge < 0) {
+            lines.set(0, Component.translatable("message.ferroworks.face." + faceName(face)).append(": ").append(Component.translatable("message.ferroworks.ports.none")));
+        } else {
+            int fluid = menu.data.get(NodeMenu.FLUIDS + gauge * 2);
+            if (fluid != 0) lines.add(Component.translatable("message.ferroworks.gauge", MachineRecipe.Fluid.title(Content.FLUIDS.get(fluid - 1)),
+                    menu.data.get(NodeMenu.FLUIDS + gauge * 2 + 1) / 10).withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable("message.ferroworks.ports.help").withStyle(ChatFormatting.DARK_GRAY));
+        return lines;
+    }
+
+    private static String faceName(Dir face) {
+        return switch (face) { case NORTH -> "front"; case SOUTH -> "back"; case EAST -> "left"; case WEST -> "right"; case UP -> "top"; default -> "bottom"; };
+    }
+
+    private void ports(GuiGraphics g, int mouseX, int mouseY) {
+        if (!hasSidePorts()) return;
+        Rect2i panel = portsPanel();
+        if (panel != null) {
+            panel(g, panel.getX(), panel.getY(), panel.getWidth(), panel.getHeight());
+            Component title = Component.translatable("message.ferroworks.ports.title");
+            g.drawString(font, title, panel.getX() + (panel.getWidth() - font.width(title)) / 2, panel.getY() + 5, INK, false);
+        }
+        Dir under = faceAt(mouseX, mouseY);
+        int size = panel != null ? FACE : 10;
+        for (Dir d : Dir.values()) {
+            int[] at = facePos(d);
+            int gauge = gaugeOf(d);
+            boolean in = menu.proto.ports().in().contains(d);
+            int fluid = gauge < 0 ? 0 : menu.data.get(NodeMenu.FLUIDS + gauge * 2);
+            g.fill(at[0], at[1], at[0] + size, at[1] + size, d == under ? 0xFFE4E8EC : 0xFF0D0F11);
+            int back = gauge < 0 ? 0xFF23282D : in ? 0xFF1F4E79 : 0xFF8A4B12;
+            g.fill(at[0] + 1, at[1] + 1, at[0] + size - 1, at[1] + size - 1, back);
+            if (fluid != 0 && size >= 14) {
+                g.blit(FluidIcons.texture(Content.FLUIDS.get(fluid - 1), "drop"), at[0] + size - 9, at[1] + size - 9, 0, 0, 8, 8, 16, 16);
+            }
+            String letter = faceName(d).substring(0, 1).toUpperCase(Locale.ROOT);
+            g.drawString(font, letter, at[0] + 2, at[1] + (size - 8) / 2 + 1, gauge < 0 ? PALE : 0xFFFFFFFF, false);
+        }
     }
 
     // ---- Background ----
@@ -787,6 +954,8 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         cards(g, mouseX, mouseY);
         if (robots != null) robots.render(g, mouseX, mouseY);
         panel(g, x, y, imageWidth, imageHeight);
+        energy(g);
+        ports(g, mouseX, mouseY);
         for (Slot s : menu.slots) if (s.x < imageWidth) well(g, x + s.x - 1, y + s.y - 1);
         for (int i = 0; i < menu.gauges.size(); i++) gauge(g, i);
         if (menu.proto.shape() != null) sizeButtons(g, mouseX, mouseY);
@@ -827,16 +996,20 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         }
     }
 
+    /** A slot cut into the plate: dark inside, shaded at the top left and lit at the bottom right. */
     static void well(GuiGraphics g, int x, int y) {
-        g.fill(x, y, x + 18, y + 18, 0xFFE0E0E0);
-        g.fill(x, y, x + 17, y + 17, 0xFF373737);
+        g.fill(x, y, x + 18, y + 18, 0xFF121518);
+        g.fill(x + 1, y + 1, x + 18, y + 18, 0xFF4C555E);
         g.fill(x + 1, y + 1, x + 17, y + 17, SLOT);
     }
 
     /** @param thousandths how full the bar is */
     private static void bar(GuiGraphics g, int x, int y, int w, int thousandths, int color) {
-        g.fill(x, y, x + w, y + 5, 0xFF373737);
-        g.fill(x + 1, y + 1, x + 1 + (w - 2) * Mth.clamp(thousandths, 0, 1000) / 1000, y + 4, color);
+        int fill = (w - 2) * Mth.clamp(thousandths, 0, 1000) / 1000;
+        g.fill(x, y, x + w, y + 5, 0xFF0D0F11);
+        g.fill(x + 1, y + 1, x + w - 1, y + 4, 0xFF1B1F23);
+        g.fill(x + 1, y + 1, x + 1 + fill, y + 4, color);
+        if (fill > 0) g.fill(x + 1, y + 1, x + 1 + fill, y + 2, 0x60FFFFFF);
     }
 
     @Override

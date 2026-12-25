@@ -316,8 +316,13 @@ public final class NodeMenu extends AbstractContainerMenu {
     /** Where the first slot of a roboport is. */
     public static final int ROBOTS_X = 44, ROBOTS_Y = 18;
 
+    /** The last number: how much of its demand the power grid of the machine meets, in thousandths, or -1 without a grid. */
+    public int gridIndex() {
+        return numbers() - 1;
+    }
+
     private int numbers() {
-        return FLUIDS + (isLogistic(proto) ? SERVED + 1 - WANTS : proto.kind() == Kind.ROBOPORT ? CROWDED + 1 - STORED : 2 * gauges.size());
+        return 1 + FLUIDS + (isLogistic(proto) ? SERVED + 1 - WANTS : proto.kind() == Kind.ROBOPORT ? CROWDED + 1 - STORED : 2 * gauges.size());
     }
 
     /** Numbers for the screen, read from the machine whenever the menu is sent. */
@@ -361,6 +366,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         @Override
         public int get(int i) {
+            if (i == gridIndex()) return grid();
             if (i >= FLUIDS && node instanceof LogisticChest c) return chest(c, i);
             if (i >= FLUIDS && node instanceof Roboport p) return port(p, i);
             return switch (i) {
@@ -389,6 +395,13 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case TRIPPED -> node instanceof Reactor r && r.tripped() ? 1 : 0;
                 default -> i < CARDS ? body(i) : i < FLUIDS ? cards(i - CARDS) : fluid((i - FLUIDS) / 2, (i - FLUIDS) % 2 == 0);
             };
+        }
+
+        /** Thousandths of its demand that the grid of an electric machine meets, or -1 for anything else. */
+        private int grid() {
+            if (!(node instanceof Machine m) || !m.needsElectricity()) return -1;
+            if (m.net == null) return 0;
+            return (int) Math.min(1000, Math.max(0, m.net.satisfaction) * 1000L / Machine.FULL);
         }
 
         private static final long MOST = (1L << 30) - 1;

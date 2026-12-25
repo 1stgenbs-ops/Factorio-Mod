@@ -35,6 +35,12 @@ final class TestCatalog {
         c.packs = new int[]{c.items.id("red"), c.items.id("green")};
         c.add(Proto.pole("pole", 30, 5));
         c.add(Proto.combinator("constant", ""));
+        c.add(Proto.railway("rail", Proto.Kind.RAIL));
+        c.add(Proto.railway("train_stop", Proto.Kind.TRAIN_STOP));
+        c.add(Proto.railway("rail_signal", Proto.Kind.RAIL_SIGNAL));
+        c.add(Proto.rolling("locomotive", Proto.Kind.LOCOMOTIVE, 3));
+        c.add(Proto.rolling("cargo_wagon", Proto.Kind.CARGO_WAGON, 40));
+        c.add(Proto.rolling("fluid_wagon", Proto.Kind.FLUID_WAGON, 25));
         c.add(Proto.combinator("arithmetic", ferroworks.core.node.Combinator.ARITHMETIC));
         c.add(Proto.combinator("decider", ferroworks.core.node.Combinator.DECIDER));
         c.add(Proto.battery("accumulator", 300_000, 5_000));

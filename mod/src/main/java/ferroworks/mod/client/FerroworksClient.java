@@ -67,6 +67,7 @@ public final class FerroworksClient {
         ClientHooks.factory = here::factory;
         ClientHooks.research = () -> here.research;
         bus.addListener((RegisterMenuScreensEvent e) -> e.register(Content.MENU.get(), NodeScreen::new));
+        bus.addListener((RegisterMenuScreensEvent e) -> e.register(Content.TRAIN_MENU.get(), TrainScreen::new));
 
         bus.addListener(HullModel::wrap);
 

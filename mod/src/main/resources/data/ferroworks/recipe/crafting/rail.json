@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "minecraft:cobblestone",
+      "count": 6
+    },
+    {
+      "item": "ferroworks:train_rail",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:rail",
+      "count": 2
+    }
+  ]
+}

@@ -40,6 +40,10 @@ public final class ClientHooks {
 
         void circuitWires(Packets.CircuitWires p);
 
+        void trainState(Packets.TrainState p);
+
+        void trains(Packets.Trains p);
+
         void circuitState(Packets.CircuitState p);
 
         void research(Packets.ResearchState p, RegistryAccess registries);

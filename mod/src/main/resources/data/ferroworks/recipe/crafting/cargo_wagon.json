@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 5
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:cargo_wagon",
+      "count": 1
+    }
+  ]
+}

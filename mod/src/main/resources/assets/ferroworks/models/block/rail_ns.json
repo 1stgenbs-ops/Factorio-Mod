@@ -1,0 +1,216 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "bed": "ferroworks:block/rail_sleepers",
+    "rail": "ferroworks:block/rail_steel",
+    "ballast": "ferroworks:block/rail_ballast",
+    "particle": "ferroworks:block/rail_sleepers"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        1,
+        0
+      ],
+      "to": [
+        14,
+        1.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bed",
+          "uv": [
+            2,
+            14.5,
+            14,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#bed",
+          "uv": [
+            2,
+            14.5,
+            14,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#bed",
+          "uv": [
+            0,
+            14.5,
+            16,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#bed",
+          "uv": [
+            0,
+            14.5,
+            16,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#bed",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#bed",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        1.5,
+        0
+      ],
+      "to": [
+        5,
+        3,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rail",
+          "uv": [
+            11,
+            13,
+            13,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#rail",
+          "uv": [
+            3,
+            13,
+            5,
+            14.5
+          ]
+        },
+        "east": {
+          "texture": "#rail",
+          "uv": [
+            0,
+            13,
+            16,
+            14.5
+          ]
+        },
+        "west": {
+          "texture": "#rail",
+          "uv": [
+            0,
+            13,
+            16,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#rail",
+          "uv": [
+            3,
+            0,
+            5,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#rail",
+          "uv": [
+            3,
+            0,
+            5,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        1.5,
+        0
+      ],
+      "to": [
+        13,
+        3,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rail",
+          "uv": [
+            3,
+            13,
+            5,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#rail",
+          "uv": [
+            11,
+            13,
+            13,
+            14.5
+          ]
+        },
+        "east": {
+          "texture": "#rail",
+          "uv": [
+            0,
+            13,
+            16,
+            14.5
+          ]
+        },
+        "west": {
+          "texture": "#rail",
+          "uv": [
+            0,
+            13,
+            16,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#rail",
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#rail",
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

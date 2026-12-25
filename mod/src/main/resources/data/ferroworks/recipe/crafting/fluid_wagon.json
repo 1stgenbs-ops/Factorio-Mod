@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:pipe",
+      "count": 5
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:fluid_wagon",
+      "count": 1
+    }
+  ]
+}

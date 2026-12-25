@@ -21,6 +21,7 @@ import enemies as enemies_look
 import giants
 import large_machines
 import late
+import trains
 import look
 import robots
 import small_machines
@@ -2081,7 +2082,7 @@ def machine_recipe(file, category, seconds, ingredients, result, count=1):
 # What players can make at a crafting table: how many come out, and what goes in. Assemblers ask for the same.
 BY_HAND = {}
 # The seconds that an assembler takes for them.
-SECONDS = {"constant_combinator": 1, "arithmetic_combinator": 1, "decider_combinator": 1, "red_wire": 0.5, "green_wire": 0.5, "iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
+SECONDS = {"rail": 0.5, "train_stop": 0.5, "rail_signal": 0.5, "locomotive": 1, "cargo_wagon": 1, "fluid_wagon": 1, "constant_combinator": 1, "arithmetic_combinator": 1, "decider_combinator": 1, "red_wire": 0.5, "green_wire": 0.5, "iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
            "burner_inserter": 0.5, "inserter": 0.5, "long_inserter": 0.5, "wooden_chest": 0.5, "iron_chest": 0.5, "stone_furnace": 0.5, "burner_drill": 2, "electric_drill": 2,
            "alloy_kiln": 2, "assembler": 0.5, "lab": 2, "red_science": 5, "alloy_frame": 1, "blueprint": 1, "assembly_hall": 5, "boiler": 0.5, "steam_engine": 0.5,
            "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "laser_turret": 10, "flamethrower_turret": 10, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS, **large_machines.SECONDS}
@@ -2485,6 +2486,7 @@ if __name__ == "__main__":
     robots.write_all(sys.modules[__name__])
     late.write_all(sys.modules[__name__])
     large_machines.write_all(sys.modules[__name__])
+    trains.write_all(sys.modules[__name__])
     giants.write_all(sys.modules[__name__])
     assembler_recipes()
     bridges.write_all(sys.modules[__name__])

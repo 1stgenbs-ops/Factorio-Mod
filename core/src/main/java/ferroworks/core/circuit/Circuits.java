@@ -87,7 +87,7 @@ public final class Circuits {
         if (p.isBrought()) return false;
         return switch (p.kind()) {
             case BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, CRAFTER, FURNACE, DRILL, LAB, POLE, PUMP, PUMPJACK, BOILER, ENGINE,
-                 TURRET, TANK, COUPLER, MOVER, SOLAR, BATTERY, BEACON, ROBOPORT, COMBINATOR -> true;
+                 TURRET, TANK, COUPLER, MOVER, SOLAR, BATTERY, BEACON, ROBOPORT, COMBINATOR, TRAIN_STOP, RAIL_SIGNAL -> true;
             default -> p.isControl();
         };
     }
@@ -380,6 +380,10 @@ public final class Circuits {
                     String signal = Signals.fluid(f.catalog.fluids.name(b.fluid()));
                     for (int color = 0; color < 2; color++) add(net(pos, color, IN), signal, amount);
                 }
+            } else if (n instanceof ferroworks.core.rail.TrainStop || n instanceof ferroworks.core.rail.RailSignal) {
+                f.railway.circuitOutputs(n, (signal, count) -> {
+                    for (int color = 0; color < 2; color++) add(net(pos, color, IN), signal, count);
+                });
             } else if (n instanceof Battery b) {
                 long capacity = b.capacity();
                 int percent = capacity <= 0 ? 0 : (int) (b.charge() * 100 / capacity);

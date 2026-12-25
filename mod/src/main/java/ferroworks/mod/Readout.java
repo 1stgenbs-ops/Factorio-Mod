@@ -64,6 +64,8 @@ public final class Readout {
     static Component line(Factory f, Node n) {
         f.nets();
         return switch (n) {
+            case ferroworks.core.rail.RailSignal rs -> Component.translatable(rs.green ? "message.ferroworks.train.signal_green" : "message.ferroworks.train.signal_red");
+            case ferroworks.core.rail.TrainStop ts -> Component.literal(ts.name().isEmpty() ? "?" : ts.name());
             case Pole p when p.net != null -> power(p);
             case Coupler c -> coupler(c);
             case Battery b -> battery(b);

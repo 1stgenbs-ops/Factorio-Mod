@@ -1,0 +1,147 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "base": "ferroworks:block/train_stop",
+    "sign": "ferroworks:block/train_stop_sign",
+    "particle": "ferroworks:block/train_stop"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        0,
+        6
+      ],
+      "to": [
+        10,
+        10,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#base",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#base",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#base",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#base",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#base",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#base",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        9,
+        5
+      ],
+      "to": [
+        15,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#sign",
+          "uv": [
+            1,
+            0,
+            15,
+            7
+          ]
+        },
+        "south": {
+          "texture": "#sign",
+          "uv": [
+            1,
+            0,
+            15,
+            7
+          ]
+        },
+        "east": {
+          "texture": "#base",
+          "uv": [
+            5,
+            0,
+            11,
+            7
+          ]
+        },
+        "west": {
+          "texture": "#base",
+          "uv": [
+            5,
+            0,
+            11,
+            7
+          ]
+        },
+        "up": {
+          "texture": "#base",
+          "uv": [
+            1,
+            5,
+            15,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#base",
+          "uv": [
+            1,
+            5,
+            15,
+            11
+          ]
+        }
+      }
+    }
+  ]
+}

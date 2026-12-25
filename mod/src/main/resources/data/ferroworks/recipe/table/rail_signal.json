@@ -1,0 +1,24 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    " G ",
+    " S "
+  ],
+  "key": {
+    "R": {
+      "item": "ferroworks:circuit"
+    },
+    "G": {
+      "tag": "c:plates/iron"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "result": {
+    "id": "ferroworks:rail_signal",
+    "count": 1
+  }
+}

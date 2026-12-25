@@ -108,6 +108,10 @@ public class MachineBlock extends Block {
             case UNDERGROUND, COUPLER -> b.add(EXIT);
             case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON, ROBOPORT, COMBINATOR -> b.add(ACTIVE);
             case BATTERY -> b.add(BUILDING.get().isControl() ? ACTIVE : CHARGE);
+            case RAIL -> {
+                for (Direction d : Direction.Plane.HORIZONTAL) b.add(side(d));
+            }
+            case RAIL_SIGNAL -> b.add(ACTIVE);
             case PIPE, HEAT_PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
                 // Heat pipes glow.
@@ -158,7 +162,7 @@ public class MachineBlock extends Block {
     protected VoxelShape getShape(BlockState s, BlockGetter level, BlockPos pos, CollisionContext context) {
         if (proto.isBrought() || Giants.is(proto)) return isFoot() ? FOOT : MAST;
         return switch (proto.kind()) {
-            case BELT -> BELT;
+            case BELT, RAIL -> BELT;
             case SPLITTER, UNDERGROUND, PUMP, SOLAR -> LOW;
             case INSERTER -> ARM;
             case PIPE, HEAT_PIPE -> PIPE;

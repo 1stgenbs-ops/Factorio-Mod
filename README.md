@@ -86,15 +86,13 @@ a poison capsule leaves a cloud that armour does not help against, and a slowdow
 Explosions hurt enemies, nests and careless players, but never break blocks. Damage, recipes and technologies follow Factorio, the
 ranges are shorter.
 
-**Joining wrench:** every larger machine is put together out of single blocks and then right-clicked once with a joining wrench, on any
-of its blocks. If something is missing or in the way, the click says what and where. A machine that loses a block stands still, and
-goes on by itself when the block is back. Copies made with a blueprint need no wrench, and neither do machines that were
-finished before version 0.9.1. Nothing joins on its own, so rows of furnaces stay single furnaces.
+**Multiblock inspector:** every larger machine is put together out of single blocks and forms by itself as soon as the last block is in place.
+The joining wrench is now an optional inspector: right-click a larger machine to show or hide a hologram of missing and wrong blocks, and to hear what is missing.
+A machine that loses a block stands still, and forms again by itself when the block is back.
 
-**Joined furnaces:** five stone furnaces, or five steel ones, become one machine of 2 x 2 x 2 blocks together with a furnace bank
-control, an input block and an output block. Each of the eight may be in any place. One input block then feeds all five with ore and fuel, and
-the whole bank burns 20% less. Five alloy kilns work the same way with a kiln bank control. None of this needs research. To get from
-stone to steel, place steel furnaces onto the old ones. The bank waits until all five are of one kind.
+**Furnace banks:** a furnace bank is 2 x 2 x 2, the footprint of a stone or steel furnace. The control block sits at the bottom right of the front.
+The other seven blocks are firebrick casing, steel casing, glass or ports, and a port may go on any of them. Steel casing makes the bank work like steel furnaces.
+It is worth five furnaces and burns 20% less. A kiln bank is the same size. None of this needs research.
 
 **Large machines:** most single machines have a larger version of 3 x 3 x 3 blocks, which needs its own technology: casing on the edges,
 casing, glass or input and output blocks in the middle of the faces, the control block at the bottom of the front and one core in the middle.
@@ -120,8 +118,8 @@ item: put it on an oil seep, and it reaches away from you. It needs no casing an
 a fifth less power, and oil comes out at both sides of the well. It cannot be turned once it stands. Whoever breaks one of its blocks gets all of it back
 as one item. Blueprints and construction robots treat it as one block. It needs its own technology after the large pumpjack.
 
-**Assembly hall:** 3 x 3 x 3 blocks with a control block in the middle of the front, 17 assemblers inside and corners of alloy
-frames. Two of the corners are an input block and an output block. They move nothing themselves: inserters, hoppers and pipes
+**Assembly hall:** 3 x 3 x 3 blocks, the footprint of an assembling machine, with a control block at the bottom in the middle of the front,
+casing, glass or ports on the walls, and an empty middle. Ports may go anywhere on the walls, corners included. They move nothing themselves: inserters, hoppers and pipes
 put ingredients into the input block and take products out of the output block. The rest of the hall is closed to them. Use
 more of these blocks when one is not enough, and click one with an item to let only that item through. Both blocks are made of
 iron and need no research.
@@ -129,7 +127,7 @@ iron and need no research.
 **Big machines:** the blast furnace, chemical reactor, assembly line, battery bank, distillation tower, steam turbine, big tank, nuclear reactor
 and cooling tower are built out of single blocks. Edges are casing. Faces are casing, glass or ports. The control block sits at the bottom in the middle of the front, and
 its screen sets the size and says which block is missing. An empty blueprint on the control block shows the whole machine, and
-a click builds it from the inventory. Then it only has to be joined. Only full layers inside count.
+a click builds it from the inventory. It forms by itself when the last block is in place. Only full layers inside count.
 
 | | Size (width x height x depth) | Inside | Worth |
 |---|---|---|---|

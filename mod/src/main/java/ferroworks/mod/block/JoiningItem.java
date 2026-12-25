@@ -14,7 +14,7 @@ import net.minecraft.world.item.context.UseOnContext;
 
 import java.util.List;
 
-/** Right-click on any block of a larger machine to join all of them, or to hear what is still missing. */
+/** Optional inspector. Right-click a larger machine to toggle its hologram and hear what is missing. It never forms the machine. */
 public final class JoiningItem extends Item {
     public JoiningItem(Properties properties) {
         super(properties);
@@ -26,7 +26,9 @@ public final class JoiningItem extends Item {
         if (!(c.getLevel().getBlockState(c.getClickedPos()).getBlock() instanceof MachineBlock) || c.getPlayer() == null) return InteractionResult.PASS;
         if (!(c.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
         if (!c.getPlayer().mayBuild() || !level.mayInteract(c.getPlayer(), c.getClickedPos())) return InteractionResult.FAIL;
-        c.getPlayer().displayClientMessage(FactoryLevel.get(level).join(c.getClickedPos()), true);
+        FactoryLevel here = FactoryLevel.get(level);
+        c.getPlayer().displayClientMessage(here.join(c.getClickedPos()), true);
+        here.preview(c.getPlayer(), c.getClickedPos(), true);
         level.playSound(null, c.getClickedPos(), SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.6F, 0.8F);
         return InteractionResult.CONSUME;
     }

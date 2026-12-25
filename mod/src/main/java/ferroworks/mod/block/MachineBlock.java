@@ -123,8 +123,8 @@ public class MachineBlock extends Block {
 
     /** True when the machine works the same whichever way it faces. */
     public boolean looksAnyWay() {
-        // Other big machines lie behind their control block.
-        if (proto.isControl()) return proto.shape() == Shape.JOINED;
+        // Big machines, furnace banks included, lie behind their control block.
+        if (proto.isControl()) return false;
         return switch (proto.kind()) {
             case FURNACE, BATTERY, CHEST, FRAME, POLE, PIPE, HEAT_PIPE, LAB, TURRET, WALL, TANK, PUMPJACK, PORT, CASING, GLASS, INNER, SOLAR, BEACON, ROBOPORT -> true;
             case CRAFTER -> proto.ports().size() == 0;

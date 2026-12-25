@@ -92,6 +92,7 @@ public final class Packets {
         r.playToClient(Aims.TYPE, Aims.CODEC, (p, c) -> ClientHooks.receiver.aims(p));
         r.playToClient(Meter.TYPE, Meter.CODEC, (p, c) -> ClientHooks.receiver.meter(p));
         r.playToClient(Big.TYPE, Big.CODEC, (p, c) -> ClientHooks.receiver.big(p));
+        r.playToClient(Preview.TYPE, Preview.CODEC, (p, c) -> ClientHooks.receiver.preview(p));
         r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
     }
 
@@ -142,6 +143,18 @@ public final class Packets {
 
         @Override
         public Type<Meter> type() {
+            return TYPE;
+        }
+    }
+
+    /** Show or toggle the hologram of the larger machine whose control block is here. */
+    public record Preview(long control, boolean toggle) implements CustomPacketPayload {
+        public static final Type<Preview> TYPE = new Type<>(Ferroworks.id("preview"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Preview> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, Preview::control, ByteBufCodecs.BOOL, Preview::toggle, Preview::new);
+
+        @Override
+        public Type<Preview> type() {
             return TYPE;
         }
     }

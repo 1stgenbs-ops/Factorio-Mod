@@ -186,12 +186,12 @@ public final class Crafter extends Machine implements Big {
 
     /** True for the control block of a larger machine that is not finished. */
     private boolean incomplete() {
-        return body != null ? !body.complete() : proto.isHall() && machines.isEmpty();
+        return body != null && !body.complete();
     }
 
     @Override
     protected int cardMachines() {
-        return body != null ? body.units() : proto.isHall() ? machines.size() : 1;
+        return body != null ? body.units() : 1;
     }
 
     /** How many small machines it is worth. */
@@ -204,15 +204,19 @@ public final class Crafter extends Machine implements Big {
     protected void tune() {
         super.tune();
         long watts = proto.watts(), sum = proto.speed(), drain = proto.drain();
-        if (proto.isHall() || body != null && body.shape == Shape.JOINED) {
-            watts = sum = 0;
-            for (Crafter m : machines) {
-                watts += m.proto.watts();
-                sum += m.proto.speed();
+        if (body != null && body.shape == Shape.JOINED) {
+            int eachSpeed = proto.speed(), eachWatts = proto.watts();
+            if (body.steel() && proto.kind() == Proto.Kind.FURNACE) {
+                eachSpeed = 2000;
+                eachWatts = 90_000;
             }
-            if (proto.isHall()) sum = sum * 6 / 5;
-            watts = watts * 4 / 5;
+            sum = (long) eachSpeed * body.units();
+            watts = (long) eachWatts * body.units() * 4 / 5;
             drain = burner == null ? watts / 30 : 0;
+        } else if (body != null && body.shape == Shape.HALL) {
+            watts = proto.watts() * body.units() * 4 / 5;
+            sum = (long) proto.speed() * body.units() * 6 / 5;
+            drain = proto.drain() * body.units();
         } else if (body != null) {
             watts *= body.units();
             sum *= body.units();
@@ -716,7 +720,6 @@ public final class Crafter extends Machine implements Big {
         }
         Box.save(f, boxes, o);
         if (body != null) body.save(o);
-        if (proto.isHall()) o.writeBoolean(joined);
     }
 
     @Override
@@ -736,8 +739,11 @@ public final class Crafter extends Machine implements Big {
         }
         // Before that, only machines that also give fluids took any.
         if (version >= 7 || !proto.ports().out().isEmpty()) Box.load(f, boxes, d);
-        if (body != null) body.load(d, version);
-        if (proto.isHall()) joined = version < 9 || d.readBoolean();
+        if (body != null) {
+            // Before format 10 an assembly hall was a cube of assemblers and saved only whether it was joined.
+            if (proto.isHall() && version < 10) joined = version < 9 || d.readBoolean();
+            else body.load(d, version);
+        }
         running = wasRunning && recipe != null;
         progress = running ? Math.min(p, needed() - 1) : 0;
     }

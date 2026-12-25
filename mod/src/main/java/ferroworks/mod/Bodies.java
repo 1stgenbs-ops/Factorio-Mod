@@ -1,7 +1,6 @@
 package ferroworks.mod;
 
 import ferroworks.core.Factory;
-import ferroworks.core.Halls;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto;
 import ferroworks.core.Shape;
@@ -94,27 +93,22 @@ public final class Bodies {
     /** The same for the control block of any larger machine, or null when nothing is wrong with it. */
     public static Component fault(Factory f, Node control) {
         if (control instanceof Big b && b.body() != null) return b.body().complete() ? null : fault(b.body());
-        if (!(control instanceof Crafter c) || !c.proto.isHall() || !c.machines().isEmpty()) return null;
-        Halls.Gaps g = Halls.gaps(f, c);
-        if (g.none()) return text("apart");
-        if (g.frames() == 0) return text("hall.machines", g.machines(), place(g.at()));
-        return g.machines() == 0 ? text("hall.frames", g.frames(), place(g.at())) : text("hall.both", g.frames(), g.machines(), place(g.at()));
+        return null;
     }
 
-    /** True when all blocks are there and only have to be joined. */
+    /** Never: larger machines form by themselves. */
     static boolean isApart(Factory f, Node control) {
-        if (control instanceof Big b && b.body() != null) return b.body().fault() == Fault.APART;
-        return control instanceof Crafter c && c.proto.isHall() && c.machines().isEmpty() && Halls.gaps(f, c).none();
+        return false;
     }
 
-    /** What the player hears after a click with the wrench on this place. */
+    /** What the inspector wrench tells the player about the larger machine at this place. */
     static Component join(Factory f, long pos) {
         Node control = f.controlFor(pos);
         if (control == null) return text("join.none").copy().withStyle(ChatFormatting.GOLD);
-        boolean before = fault(f, control) == null;
-        if (!f.join(control)) return fault(f, control).copy().withStyle(ChatFormatting.GOLD);
-        Component worth = control instanceof Big b && b.body() != null ? worth(control.proto, b.body().units()) : text("worth.hall", ((Crafter) control).machines().size());
-        return text(before ? "join.already" : "join.done", worth).copy().withStyle(ChatFormatting.GREEN);
+        Component problem = fault(f, control);
+        if (problem != null) return problem.copy().withStyle(ChatFormatting.GOLD);
+        Component worth = control instanceof Big b && b.body() != null ? worth(control.proto, b.body().units()) : Component.empty();
+        return text("join.already", worth).copy().withStyle(ChatFormatting.GREEN);
     }
 
     /** What the machine is worth in small ones, or how much a tank holds. */
@@ -122,6 +116,7 @@ public final class Bodies {
         Shape shape = control.shape();
         if (shape == Shape.TANK) return text("worth.tank", String.format(Locale.ROOT, "%,d", (long) units * control.supply()));
         if (shape == Shape.JOINED) return text("worth.joined", units, member(control));
+        if (shape == Shape.HALL) return text("worth.hall", units);
         return text("worth." + shape.name().toLowerCase(Locale.ROOT), switch (shape) {
             case TURBINE -> units * 2;
             case REACTOR -> units * REACTOR_MEGAWATTS;

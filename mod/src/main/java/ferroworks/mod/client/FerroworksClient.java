@@ -134,6 +134,7 @@ public final class FerroworksClient {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) FactoryRenderer.INSTANCE.render(e);
             if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
             BlueprintPreview.render(e);
+            Hologram.render(e);
             BeaconReach.render(e);
             RobotRenderer.orders(e);
             RobotRenderer.areas(e);

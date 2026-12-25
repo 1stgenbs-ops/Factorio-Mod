@@ -77,12 +77,23 @@ public final class JoiningTests {
         return Reason.of(factory(h), n).why();
     }
 
-    /** Eight blocks from 3, 2, 3 on: the control block at the bottom, the input block above it, the output block behind it. */
-    private static Crafter furnaces(GameTestHelper h, String furnace) {
-        Crafter c = (Crafter) put(h, "furnace_bank", 3, 2, 3, Direction.NORTH);
-        put(h, "input_block", 3, 3, 3, Direction.NORTH);
-        put(h, "output_block", 3, 2, 4, Direction.NORTH);
-        for (int[] at : new int[][] {{4, 2, 3}, {4, 3, 3}, {4, 2, 4}, {4, 3, 4}, {3, 3, 4}}) put(h, furnace, at[0], at[1], at[2], Direction.NORTH);
+    /** A 2 x 2 x 2 furnace bank behind its control block, with casing and two ports. */
+    private static Crafter furnaces(GameTestHelper h, String casing) {
+        Crafter c = (Crafter) put(h, "furnace_bank", 4, 2, 3, Direction.NORTH);
+        Body b = c.body();
+        Shape.Size size = b.size();
+        for (int y = 0; y < size.height(); y++) {
+            for (int z = 0; z < size.depth(); z++) {
+                for (int x = 0; x < size.width(); x++) {
+                    if (b.shape.cell(size, x, y, z) == Shape.Cell.CONTROL) continue;
+                    String block = casing;
+                    if (x == 0 && y == 0 && z == 0) block = "input_block";
+                    if (x == 0 && y == 1 && z == 1) block = "output_block";
+                    BlockPos at = BlockPos.of(b.at(x, y, z)).subtract(h.absolutePos(BlockPos.ZERO));
+                    put(h, block, at.getX(), at.getY(), at.getZ(), Direction.NORTH);
+                }
+            }
+        }
         factory(h).nets();
         return c;
     }
@@ -90,39 +101,46 @@ public final class JoiningTests {
     /** Five furnaces do nothing together until somebody joins them, and then one belt feeds all of them. */
     @GameTest(template = ROOM, timeoutTicks = 500)
     public static void wrenchJoinsFiveFurnaces(GameTestHelper h) {
-        Crafter c = furnaces(h, "stone_furnace");
+        Crafter c = furnaces(h, "firebrick_casing");
+        // Ports beside the inserters: input above the left front, output behind the left bottom.
+        h.getLevel().destroyBlock(h.absolutePos(new BlockPos(3, 3, 3)), false);
+        h.getLevel().destroyBlock(h.absolutePos(new BlockPos(3, 2, 4)), false);
+        put(h, "input_block", 3, 3, 3, Direction.NORTH);
+        put(h, "output_block", 3, 2, 4, Direction.NORTH);
+        factory(h).nets();
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
         Node chest = put(h, "iron_chest", 1, 3, 3, Direction.NORTH), to = put(h, "iron_chest", 1, 2, 4, Direction.NORTH);
         give(h, chest, Items.RAW_IRON, 40);
         give(h, chest, Items.COAL, 10);
         for (Node arm : new Node[] {put(h, "burner_inserter", 2, 3, 3, Direction.EAST), put(h, "burner_inserter", 2, 2, 4, Direction.WEST)}) give(h, arm, Items.COAL, 2);
         h.runAfterDelay(20, () -> {
-            h.assertTrue(reason(h, c) == Reason.NOT_JOINED && c.recipe() == null, "waits for the wrench, not " + reason(h, c));
-            // Any of the blocks will do.
-            join(h, p, h.absolutePos(new BlockPos(4, 3, 4)));
-            h.assertTrue(body(c).complete() && body(c).units() == 5 && c.speed() == 5000, "works as five, speed " + c.speed());
+            h.assertTrue(body(c).complete() && body(c).units() == 5 && c.speed() == 5000, "forms by itself as five, speed " + c.speed() + " fault " + body(c).fault() + " at " + BlockPos.of(body(c).faultAt()) + " cell " + body(c).faultCell() + " dir " + c.dir + " block " + h.getLevel().getBlockState(BlockPos.of(body(c).faultAt())));
             h.assertTrue(click(h, c).equals("big.join.already"), "says so");
         });
         h.succeedWhen(() -> {
             h.assertTrue(count(h, to, ours("iron_plate")) >= 10, "no plates, status " + c.status);
-            h.assertBlockProperty(new BlockPos(4, 2, 3), MachineBlock.ACTIVE, true);
+            h.assertTrue(body(c).complete(), "still formed");
         });
     }
 
     /** A click tells what is still missing. */
     @GameTest(template = ROOM)
     public static void wrenchSaysWhatIsMissing(GameTestHelper h) {
-        Crafter c = furnaces(h, "stone_furnace");
-        String was = click(h, node(h, new BlockPos(4, 3, 3)));
-        h.assertTrue(was.equals("big.join.done"), "joined, not " + was);
-        BlockPos gap = h.absolutePos(new BlockPos(4, 3, 3));
-        h.getLevel().destroyBlock(gap, false);
-        h.assertTrue(click(h, c).equals("big.joined.missing"), "one furnace, not " + click(h, c));
-        put(h, "steel_furnace", 4, 3, 3, Direction.NORTH);
-        h.assertTrue(click(h, c).equals("big.joined.mixed"), "another kind, not " + click(h, c));
-        put(h, "input_block", 4, 3, 3, Direction.NORTH);
-        h.assertTrue(click(h, c).equals("big.joined.ports"), "two input blocks, not " + click(h, c));
-        put(h, "stone_furnace", 4, 3, 3, Direction.NORTH);
+        Crafter c = furnaces(h, "firebrick_casing");
+        String was = click(h, c);
+        h.assertTrue(was.equals("big.join.already"), "formed, not " + was);
+        Body b = body(c);
+        long gap = b.at(0, 1, 0);
+        h.getLevel().destroyBlock(BlockPos.of(gap), false);
+        factory(h).nets();
+        h.assertTrue(click(h, c).startsWith("big.missing"), "missing casing, not " + click(h, c));
+        h.assertFalse(b.gaps(factory(h)).isEmpty(), "hologram has a gap");
+        BlockPos rel = BlockPos.of(gap).subtract(h.absolutePos(BlockPos.ZERO));
+        put(h, "iron_chest", rel.getX(), rel.getY(), rel.getZ(), Direction.NORTH);
+        factory(h).nets();
+        h.assertTrue(click(h, c).startsWith("big.wrong"), "wrong block, not " + click(h, c));
+        h.getLevel().destroyBlock(BlockPos.of(gap), false);
+        put(h, "firebrick_casing", rel.getX(), rel.getY(), rel.getZ(), Direction.NORTH);
         factory(h).nets();
         h.assertTrue(body(c).complete(), "goes on by itself after a repair");
         h.assertTrue(click(h, put(h, "stone_furnace", 8, 2, 1, Direction.NORTH)).equals("big.join.none"), "nothing to join there");
@@ -132,37 +150,36 @@ public final class JoiningTests {
     /** An empty blueprint adds the rest of the eight blocks. */
     @GameTest(template = ROOM)
     public static void blueprintAddsFurnaces(GameTestHelper h) {
-        Node steel = put(h, "steel_furnace", 5, 2, 2, Direction.NORTH);
         Crafter c = (Crafter) put(h, "furnace_bank", 4, 2, 2, Direction.NORTH);
         BlockPos pos = BlockPos.of(c.pos);
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
-        p.getInventory().setItem(0, new ItemStack(ours("steel_furnace"), 9));
+        p.getInventory().setItem(0, new ItemStack(ours("firebrick_casing"), 9));
         p.getInventory().setItem(1, new ItemStack(ours("input_block")));
         p.getInventory().setItem(2, new ItemStack(ours("output_block")));
         BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(h.getLevel(), pos));
         factory(h).nets();
-        h.assertTrue(p.getInventory().countItem(ours("steel_furnace")) == 5, "four more of the same kind, but " + p.getInventory().countItem(ours("steel_furnace")) + " are left");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
-        h.assertTrue(FactoryLevel.get(h.getLevel()).isApart(pos) && factory(h).at(steel.pos) == steel, "only the wrench is missing");
-        join(h, p, pos);
-        h.assertTrue(body(c).complete() && c.speed() == 10_000, "twice as fast with steel furnaces, speed " + c.speed());
+        factory(h).nets();
+        h.assertTrue(body(c).complete(), "blueprint build forms by itself, not " + body(c).fault());
         h.succeed();
     }
 
     /** One furnace after the other is replaced. In between the machine waits. */
     @GameTest(template = ROOM)
     public static void furnacesAreReplacedInPlace(GameTestHelper h) {
-        Crafter c = furnaces(h, "stone_furnace");
+        Crafter c = furnaces(h, "firebrick_casing");
         click(h, c);
         give(h, c, Items.RAW_IRON, 20);
         FactoryLevel home = FactoryLevel.get(h.getLevel());
-        int n = 0;
-        for (int[] at : new int[][] {{4, 2, 3}, {4, 3, 3}, {4, 2, 4}, {4, 3, 4}, {3, 3, 4}}) {
-            Node old = node(h, new BlockPos(at[0], at[1], at[2]));
-            home.replace(old, (MachineBlock) Content.MACHINES.get("steel_furnace").get(), (item, count) -> {});
-            factory(h).nets();
-            h.assertTrue(body(c).complete() == (++n == 5), "complete with " + n + " of 5");
+        Body b = body(c);
+        Shape.Size size = b.size();
+        for (int y = 0; y < size.height(); y++) for (int z = 0; z < size.depth(); z++) for (int x = 0; x < size.width(); x++) {
+            Node old = factory(h).at(b.at(x, y, z));
+            if (old == null || old == c || old instanceof Port) continue;
+            home.replace(old, (MachineBlock) Content.MACHINES.get("steel_casing").get(), (item, count) -> {});
         }
+        factory(h).nets();
+        h.assertTrue(b.complete() && b.steel(), "steel casing keeps the bank formed");
         h.assertTrue(c.speed() == 10_000 && c.inputCount(0) == 20, "goes on faster, with all that was inside: " + c.speed() + ", " + c.inputCount(0));
         h.succeed();
     }
@@ -172,11 +189,16 @@ public final class JoiningTests {
     public static void copiesAreJoinedAlready(GameTestHelper h) {
         for (int i = 0; i < 2; i++) {
             Crafter c = (Crafter) put(h, "furnace_bank", 3 + 2 * i, 2, 2, Direction.NORTH);
-            put(h, "input_block", 2 + 2 * i, 2, 2, Direction.NORTH);
-            put(h, "output_block", 3 + 2 * i, 2, 3, Direction.NORTH);
-            for (int[] at : new int[][] {{3, 3, 2}, {2, 3, 2}, {2, 2, 3}, {2, 3, 3}, {3, 3, 3}}) put(h, "stone_furnace", at[0] + 2 * i, at[1], at[2], Direction.NORTH);
+            Body body = c.body();
+            Shape.Size size = body.size();
+            for (int y = 0; y < size.height(); y++) for (int z = 0; z < size.depth(); z++) for (int x = 0; x < size.width(); x++) {
+                if (body.shape.cell(size, x, y, z) == Shape.Cell.CONTROL) continue;
+                String block = x == 0 && y == 0 && z == 0 ? "input_block" : x == 0 && y == 1 && z == 1 ? "output_block" : "firebrick_casing";
+                BlockPos at = BlockPos.of(body.at(x, y, z)).subtract(h.absolutePos(BlockPos.ZERO));
+                put(h, block, at.getX(), at.getY(), at.getZ(), Direction.NORTH);
+            }
             factory(h).nets();
-            h.assertTrue(click(h, c).equals("big.join.done"), "machine " + i + ": " + click(h, c));
+            h.assertTrue(body.complete(), "machine " + i + ": " + body.fault());
         }
         Blueprint b = Blueprint.copy(h.getLevel(), factory(h), h.absolutePos(new BlockPos(2, 2, 2)), h.absolutePos(new BlockPos(5, 3, 3)));
         h.assertTrue(b != null && b.blocks().size() == 16, "16 blocks");

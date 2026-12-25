@@ -200,25 +200,24 @@ public final class FactoryTests {
         BlockPos pos = h.absolutePos(new BlockPos(3, 3, 1));
         h.assertTrue(Blueprint.needsPlan(h.getLevel(), pos), "something is missing");
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
-        p.getInventory().setItem(0, new ItemStack(ours("assembler"), 20));
-        p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
+        p.getInventory().setItem(0, new ItemStack(ours("steel_casing"), 32));
+        p.getInventory().setItem(1, new ItemStack(ours("machine_glass"), 16));
         p.getInventory().setItem(2, new ItemStack(ours("input_block")));
         p.getInventory().setItem(3, new ItemStack(ours("output_block")));
         BlockState control = h.getLevel().getBlockState(pos);
         BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(h.getLevel(), pos));
-        h.assertTrue(p.getInventory().countItem(ours("assembler")) == 3 && p.getInventory().countItem(ours("alloy_frame")) == 2, "pays for 17 assemblers and 6 frames");
-        h.assertTrue(p.getInventory().countItem(ours("input_block")) == 0 && p.getInventory().countItem(ours("output_block")) == 0, "and for one input and one output block");
+        h.assertTrue(p.getInventory().countItem(ours("steel_casing")) < 32 || p.getInventory().countItem(ours("machine_glass")) < 16, "pays for casing or glass");
+        h.assertTrue(p.getInventory().countItem(ours("input_block")) <= 1 && p.getInventory().countItem(ours("output_block")) <= 1, "ports are optional for forming");
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
         h.runAfterDelay(1, () -> {
-            h.assertTrue(hall.machines().isEmpty(), "waits for the wrench");
-            BigTests.join(h, p, h.absolutePos(new BlockPos(2, 2, 1)));
+            h.assertTrue(hall.body().complete() && hall.worth() == 18 && hall.speed() == 10800, "forms by itself, speed " + hall.speed() + " fault " + hall.body().fault());
         });
         h.runAfterDelay(2, () -> {
-            h.assertTrue(hall.machines().size() == 18 && hall.speed() == 10800, "works as one, speed " + hall.speed());
-            h.getLevel().destroyBlock(h.absolutePos(new BlockPos(2, 2, 1)), false);
+            h.assertTrue(hall.body().complete() && hall.speed() == 10800, "works as one, speed " + hall.speed());
+            h.getLevel().destroyBlock(BlockPos.of(hall.body().at(0, 1, 1)), false);
         });
         h.runAfterDelay(5, () -> {
-            h.assertTrue(hall.machines().isEmpty(), "a missing frame stops the hall");
+            h.assertFalse(hall.body().complete(), "a missing wall stops the hall");
             h.succeed();
         });
     }

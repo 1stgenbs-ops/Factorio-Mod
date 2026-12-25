@@ -1671,7 +1671,7 @@ TROUBLES = {
     "no_target": ("Nothing in front of it", "Place a belt, chest or machine"),
     "no_resources": ("Nothing left here", "Move it somewhere else"),
     "incomplete": ("Not complete", "Click it with an empty blueprint"),
-    "not_joined": ("Not joined yet", "Right-click it with a joining wrench"),
+    "not_joined": ("Not formed yet", "The blocks are not complete yet"),
     "no_input_block": ("Needs an input block", "Put one in its wall"),
     "no_output_block": ("Needs an output block", "Put one in its wall"),
     "no_input_for": ("No input block for %s", "Put another one in its wall"),
@@ -1788,13 +1788,13 @@ def language():
         "rods.help.fine": "Hold shift for small steps with the buttons", "rods.help.restart": "Works again as soon as it is colder than 800 °C",
         "temperature.boils": "Heat exchangers make steam from 500 °C on", "temperature.stops": "At 1000 °C the reactor shuts itself down",
         "help.reactor_casing": "Edges and walls of a nuclear reactor. No other casing keeps the radiation in",
-        "help.nuclear_reactor": "Makes heat from fuel cells. Give it water and it makes superheated steam, or touch it with heat pipes. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.nuclear_reactor": "Makes heat from fuel cells. Give it water and it makes superheated steam, or touch it with heat pipes. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.fuel_channel": "A column of them holds the fuel. Each column makes more heat for each column beside it",
         "help.control_rod": "Goes under the roof above each column of fuel channels",
         "help.heat_pipe": "Carries heat from a reactor to heat exchangers. It glows when it is hotter than 500 °C",
         "help.heat_exchanger": "Makes superheated steam. Heat comes in at the front or the bottom, water at the other sides, and steam leaves at the top",
         "help.concrete_casing": "The wall of a cooling tower",
-        "help.cooling_tower": "Turns the used steam of turbines back into water. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.cooling_tower": "Turns the used steam of turbines back into water. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.cooling_fins": "Fill the lower part of a cooling tower. Each one cools 60 steam per second",
         "help.centrifuge": "Sorts and enriches uranium. Use it in the air to find uranium"}.items()}
     t |= {f"block.{ID}.oil_seep": "Oil Seep", f"block.{ID}.oily_ground": "Oily Ground"}
@@ -1802,15 +1802,15 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks to the %s, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
-        "port.alone": "Belongs in a larger machine: in its wall, in a corner of an assembly hall or among joined furnaces",
+        "port.alone": "Belongs in a larger machine: in its wall, or anywhere on the walls of a larger machine",
         "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
         "splitter.alone": "Needs a second splitter block beside it", "splitter.only": "Only %s leaves here", "splitter.both": "%s. %s",
         "splitter.0": "Both sides take turns", "splitter.1": "Fills this side first", "splitter.2": "Empties this side first",
         "splitter.3": "Fills and empties this side first",
-        "help.input_block": "Goes among joined furnaces, in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes bring here what the machine needs. In a big machine, sneak and right-click with an empty hand to choose the fluid",
-        "help.output_block": "Goes among joined furnaces, in the wall of a big machine or in the corner of an assembly hall. Inserters and pipes take from here what the machine makes",
-        "help.assembly_hall": "Click it with an empty blueprint to see and add what is missing, then join it with a joining wrench. Inserters only reach it through input and output blocks",
+        "help.input_block": "Goes anywhere on the walls of a larger machine, furnace banks and assembly halls included. Inserters and pipes bring here what the machine needs. In a big machine, sneak and right-click with an empty hand to choose the fluid",
+        "help.output_block": "Goes anywhere on the walls of a larger machine, furnace banks and assembly halls included. Inserters and pipes take from here what the machine makes",
+        "help.assembly_hall": "A 3 × 3 × 3 assembly hall, the footprint of an assembling machine. Casing, glass or ports on the walls, this control block at the bottom in the middle of the front, and an empty middle. Ports may go anywhere on the walls. It forms by itself. Inserters only reach it through input and output blocks",
         "help.coupler": "Joins the electric network to the cables of other mods. Right-click to turn it round",
         "coupler.takes": "Takes power in from cables", "coupler.gives": "Gives spare power of the steam engines away",
         "coupler.no_pole": "It has to stand in the area of an electric pole",
@@ -1819,14 +1819,14 @@ def language():
         "help.chemical_plant": "Oil and gas go in at the back, water at the bottom. Fluids come out at the top",
         "help.casing": "Edges and walls of big machines. Start with a control block, which shows where everything goes",
         "help.machine_glass": "Takes the place of casing in the walls of a big machine, but not on its edges",
-        "help.blast_furnace": "Smelts like many electric furnaces with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.blast_furnace": "Smelts like many electric furnaces with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.heating_coil": "8 of them make a ring in a blast furnace, as good as 8 electric furnaces",
-        "help.distillation_tower": "Refines oil like many refineries with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.distillation_tower": "Refines oil like many refineries with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.distillation_tray": "9 of them make a layer in a distillation tower, as good as one refinery",
-        "help.steam_turbine": "Makes power from steam like many steam engines. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.steam_turbine": "Makes power from steam like many steam engines. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.turbine_shaft": "A line of them from the front to the back is the axis of a steam turbine",
         "help.turbine_blade": "A full ring of them around the shaft of a steam turbine is as good as 12 steam engines, or 24 in the wide one",
-        "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench. Whoever breaks it pours the fluid away",
+        "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place. Whoever breaks it pours the fluid away",
         "help.bulk_inserter": "Carries up to 8 items at once",
         "gauge.in_block": "Goes in through input blocks", "gauge.out_block": "Comes out of output blocks",
         "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.boiler_in": "Goes in at the back and the sides", "gauge.boiler_out": "Comes out at the top", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
@@ -1866,12 +1866,12 @@ def language():
         "help.accumulator": "Stores 5 MJ of spare power and gives it back when the network runs short, for the night after solar panels",
         "help.fluid_pump": "Moves fluid one way, from the pipe behind it to the pipe in front, 1,200 units a second. Needs power",
         "help.assembler_2": "Takes one fluid at the back, for recipes that need it",
-        "help.chemical_reactor": "Does the work of 12 or more chemical plants with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.chemical_reactor": "Does the work of 12 or more chemical plants with a fifth less power. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.stirrer": "Hangs in the middle of a chemical reactor. Each one is as good as 4 chemical plants",
-        "help.assembly_line": "Does the work of 12 Assemblers Mk 2 for each station, with a fifth less power. Place it, choose a length, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.assembly_line": "Does the work of 12 Assemblers Mk 2 for each station, with a fifth less power. Place it, choose a length, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.line_track": "Lies along the middle of an assembly line and carries what is being made",
         "help.robot_arm": "Two of them, on both sides of the track, make a station of an assembly line",
-        "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, click it with an empty blueprint to add the rest, then join it with a joining wrench",
+        "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.battery_cell": "Fills a battery bank. Each one is as good as an accumulator, and only full layers count"}.items()}
     t |= {f"jei.{ID}.info.{k}": v for k, v in {
         "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Mining one by hand gives one item and leaves the block where it is. "
@@ -1879,7 +1879,7 @@ def language():
         "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
                  "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
                  "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",
-        "wrench": "Larger machines are built out of single blocks. Right-click any of their blocks with a joining wrench to join them, "
+        "wrench": "Larger machines are built out of single blocks and form by themselves when the last block is in place. The multiblock inspector is optional: right-click to show or hide a hologram of missing and wrong blocks, "
                   "or to hear what is missing and where. A machine that loses a block stands still until the block is back. "
                   "Copies made with a blueprint need no wrench."}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
@@ -2143,7 +2143,7 @@ GUIDE = {
     "nest": ("Pest Control", "Destroy a Skitter nest. The pollution meter shows those you have seen", "nest", "gun_turret"),
     "green_science": ("Going Green", "Research Green Science and make the pack out of an inserter and a transport belt", "green_science", "assembler", "have", "green_science"),
     "steel": ("Harder Than Iron", "Research Steel Processing and smelt iron plates into steel", "steel_plate", "green_science", "have", "steel_plate"),
-    "big_machine": ("Think Big", "Research Assembly Halls, place the control block, click it with an empty blueprint and then with a joining wrench", "assembly_hall", "steel"),
+    "big_machine": ("Think Big", "Research Assembly Halls, place the control block, click it with an empty blueprint to add the rest; it forms by itself", "assembly_hall", "steel"),
     "pumpjack": ("Black Gold", "Research Oil Gathering and place a pumpjack on an oil seep. Use it in the air to find one", "pumpjack", "green_science", "place", "pumpjack"),
     "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
     "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),

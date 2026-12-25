@@ -58,7 +58,7 @@ final class FactoryRenderer {
     private static final float BELT_TOP = 3 / 16F + 0.01F, LANE = 0.22F, ITEM = 0.14F, SHOULDER = 0.45F;
     /** Blocks on belts are drawn this large, and only flat when they are further away than SOLID_RANGE. */
     private static final float BLOCK = 0.3F;
-    private static final double SOLID_RANGE = 32;
+    private static final double SOLID_RANGE = 24;
     /** Just above the hood of a splitter, and how far the arrows are from its middle. */
     private static final float HOOD = 0.5F + 0.01F, MARK = 0.32F;
     /** The middle of the head of a turret. */
@@ -146,9 +146,9 @@ final class FactoryRenderer {
         return s;
     }
 
-    /** The faces of a block as an item: five numbers for each corner, and a colour for each face. */
-    private record Solid(float[] corners, int[] colors) {
-        static final Solid NONE = new Solid(new float[0], new int[0]);
+    /** The faces of a block as an item: five numbers for each corner, and for each face where it looks to and its colour. */
+    private record Solid(float[] corners, float[] normals, int[] colors) {
+        static final Solid NONE = new Solid(new float[0], new float[0], new int[0]);
     }
 
     /** NONE for items that are only a flat picture. */
@@ -164,7 +164,7 @@ final class FactoryRenderer {
             for (Direction d : Direction.values()) if (d != Direction.DOWN) quads.addAll(m.getQuads(null, d, random));
             for (BakedQuad q : m.getQuads(null, null, random)) if (q.getDirection() != Direction.DOWN) quads.add(q);
         }
-        s = quads.isEmpty() ? Solid.NONE : new Solid(new float[quads.size() * 20], new int[quads.size()]);
+        s = quads.isEmpty() ? Solid.NONE : new Solid(new float[quads.size() * 20], new float[quads.size() * 3], new int[quads.size()]);
         for (int q = 0; q < quads.size(); q++) {
             BakedQuad quad = quads.get(q);
             int[] v = quad.getVertices();
@@ -174,6 +174,13 @@ final class FactoryRenderer {
                 for (int k = 0; k < 3; k++) s.corners[to + k] = (Float.intBitsToFloat(v[i * size + k]) - (k == 1 ? 0 : 0.5F)) * BLOCK;
                 for (int k = 0; k < 2; k++) s.corners[to + 3 + k] = Float.intBitsToFloat(v[i * size + 4 + k]);
             }
+            float[] c = s.corners;
+            int a = q * 20;
+            // From two of its edges, because parts of a model may be turned.
+            float x1 = c[a + 5] - c[a], y1 = c[a + 6] - c[a + 1], z1 = c[a + 7] - c[a + 2], x2 = c[a + 10] - c[a], y2 = c[a + 11] - c[a + 1], z2 = c[a + 12] - c[a + 2];
+            s.normals[q * 3] = y1 * z2 - z1 * y2;
+            s.normals[q * 3 + 1] = z1 * x2 - x1 * z2;
+            s.normals[q * 3 + 2] = x1 * y2 - y1 * x2;
             int shade = switch (quad.getDirection()) {
                 case UP, DOWN -> 0xFFFFFFFF;
                 case NORTH, SOUTH -> 0xFFCCCCCC;
@@ -253,8 +260,10 @@ final class FactoryRenderer {
         }
         items++;
         int before = tint;
-        float[] c = s.corners;
+        float[] c = s.corners, to = s.normals;
         for (int q = 0; q < s.colors.length; q++) {
+            // Faces that look away from the camera are not worth the time.
+            if ((ax + c[q * 20]) * to[q * 3] + (ay + c[q * 20 + 1]) * to[q * 3 + 1] + (az + c[q * 20 + 2]) * to[q * 3 + 2] >= 0) continue;
             tint = s.colors[q];
             for (int i = q * 20, end = i + 20; i < end; i += 5) vertex(ax + c[i], ay + c[i + 1], az + c[i + 2], c[i + 3], c[i + 4], light, 1);
         }

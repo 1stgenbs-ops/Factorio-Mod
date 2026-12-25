@@ -5,12 +5,32 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 
 - `core/` is the factory simulation in plain Java, without Minecraft classes. It keeps running while chunks are unloaded.
 - `mod/` connects it with Minecraft: blocks, screens, drawing, ore generation and blueprints.
-- `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its part for combat is in `tools/combat.py`.
+- `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its parts for weapons, enemies and small machines are in `tools/combat.py`,
+  `tools/enemies.py` and `tools/small_machines.py`.
 
 Every item places exactly one block. Larger machines, such as the assembly hall, are built out of single blocks.
 
-**Research:** labs turn red, green and blue science packs into technologies, which unlock recipes. G opens the tree.
+**Research:** labs turn red, green and blue science packs into technologies, which unlock recipes. G opens the tree. It has a search,
+shows how long a technology takes with the labs you have, and can queue a technology together with everything it needs first.
+Faster Labs and Stronger Turrets can be researched again and again, and each level costs half as much more than the one before.
+What is being researched also shows in a corner while playing. A checkbox in the tree turns that off.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all`.
+
+**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor in 18 steps.
+
+**Machine windows:** each window says what is wrong when a machine stands still, how much it makes per minute and how much power it uses.
+Assemblers sort their recipes into tabs and have a search. Everything costs the same in an assembler as by hand. Furnaces also take
+ordinary smelting recipes. Chests can be limited to some of their slots.
+
+**Keys**, which can be changed in the controls:
+
+| | |
+|---|---|
+| R | turns the machine you look at |
+| Ctrl + C, Ctrl + V | copies the settings of a machine and gives them to another one |
+| G | opens the research tree |
+
+A better machine, belt or arm can be placed right onto the old one. It keeps the direction, the settings and the contents.
 
 **Oil:** oil seeps lie in small fields, the first one about 220 blocks from the start. Right-click the air with a pumpjack to
 find the nearest one. Only land that is generated with version 0.4.0 or later has oil. A seep gets weaker with use, but never
@@ -28,7 +48,8 @@ Underground pipes reach 10 blocks.
 **Pollution and enemies:** machines that burn or draw power pollute the air around them. Pollution spreads, and the ground
 absorbs it. Nests of skitters appear from 250 blocks away from the start, or as set for the world. Pollution that reaches a nest makes it send groups
 that attack the machines, and only while a player is near them. Enemies get stronger with pollution, time and destroyed nests.
-Gun turrets (with magazines), walls and repair kits defend the factory. The pollution meter shows how far pollution has spread.
+Gun turrets (with magazines), walls and repair kits defend the factory. The pollution meter shows how far pollution has spread
+and where the nests are. A warning names the direction an attack comes from. A destroyed nest leaves experience and some loot.
 
 - Peaceful difficulty turns enemies off, and so do `/gamerule ferroworksNests false` (no new nests) and
   `/gamerule ferroworksAttacks false` (no attacks).

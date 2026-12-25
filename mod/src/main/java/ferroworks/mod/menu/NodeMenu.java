@@ -1,6 +1,8 @@
 package ferroworks.mod.menu;
 
 import ferroworks.core.Card;
+import ferroworks.core.circuit.Circuits;
+import ferroworks.core.node.Combinator;
 import ferroworks.core.Catalog;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
@@ -64,6 +66,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 /** One menu for everything that holds items or can be set: chests, furnaces, assemblers, inserters and whatever burns fuel. */
@@ -208,9 +211,14 @@ public final class NodeMenu extends AbstractContainerMenu {
     private final Factory factory;
     private final Node node;
 
+    public Node node() {
+        return node;
+    }
+
     public static boolean hasMenu(Proto p) {
         return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
-                || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.kind() == Kind.ROBOPORT || p.shape() != null || p.slots() > 0 || p.burner();
+                || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.kind() == Kind.ROBOPORT || p.shape() != null || p.slots() > 0 || p.burner()
+                || p.kind() == Kind.COMBINATOR || p.kind() == Kind.PUMP || p.kind() == Kind.MOVER || p.kind() == Kind.TANK || p.kind() == Kind.BATTERY;
     }
 
     /** Machines whose window has a large picture and a few lines about it: the ore below, what is moved, or the beacon itself. */
@@ -720,6 +728,73 @@ public final class NodeMenu extends AbstractContainerMenu {
     }
 
     /** Crafters: sets the recipe and may fill it. Chests: sets how many slots automation may fill. */
+    /** Actions of {@link ferroworks.mod.net.Packets.CircuitEdit}. */
+    public static final int C_ON = 0, C_SLOT_SIGNAL = 1, C_SLOT_ADD = 2, C_LEFT = 3, C_RIGHT = 4, C_OUT = 5, C_OP = 6, C_RIGHT_CONST = 7,
+            C_CONST_ADD = 8, C_COPY = 9, C_CONDITION = 10, C_COND_LEFT = 11, C_COND_RIGHT = 12, C_COND_CMP = 13, C_COND_ADD = 14, C_COND_CONST = 15,
+            C_SLOT_SET = 16, C_CONST_SET = 17, C_COND_SET = 18;
+
+    /** Changes a circuit setting of the machine whose window this is. */
+    public void circuitEdit(Player player, ferroworks.mod.net.Packets.CircuitEdit e) {
+        if (node == null || factory == null || e.pos() != node.pos || !stillValid(player)) return;
+        Circuits circuits = factory.circuits;
+        Circuits.Setup s = circuits.setup(node.pos);
+        String signal = e.signal().length() > 200 ? "" : e.signal();
+        int i = e.index();
+        switch (e.action()) {
+            case C_ON -> s.on = !s.on;
+            case C_SLOT_SIGNAL -> { if (i >= 0 && i < Circuits.Setup.SLOTS) s.signals[i] = signal; }
+            case C_SLOT_ADD -> { if (i >= 0 && i < Circuits.Setup.SLOTS) s.counts[i] += e.value(); }
+            case C_SLOT_SET -> { if (i >= 0 && i < Circuits.Setup.SLOTS) s.counts[i] = e.value(); }
+            case C_LEFT -> s.left = signal;
+            case C_RIGHT -> {
+                s.right = signal;
+                s.rightConst = signal.isEmpty();
+            }
+            case C_OUT -> s.out = signal;
+            case C_OP -> {
+                int n = node instanceof Combinator c && c.kind().equals(Combinator.DECIDER) ? Circuits.Setup.CMPS.length : Circuits.Setup.OPS.length;
+                s.op = Math.floorMod(s.op + e.value(), n);
+            }
+            case C_RIGHT_CONST -> s.rightConst = !s.rightConst;
+            case C_CONST_ADD -> s.constant += e.value();
+            case C_CONST_SET -> s.constant = e.value();
+            case C_COPY -> s.copy = !s.copy;
+            case C_CONDITION -> { if (Circuits.controlled(node)) s.condition = !s.condition; }
+            case C_COND_LEFT -> { if (Circuits.controlled(node)) s.condLeft = signal; }
+            case C_COND_RIGHT -> {
+                if (!Circuits.controlled(node)) return;
+                s.condRight = signal;
+                s.condRightConst = signal.isEmpty();
+            }
+            case C_COND_CMP -> { if (Circuits.controlled(node)) s.cmp = Math.floorMod(s.cmp + e.value(), Circuits.Setup.CMPS.length); }
+            case C_COND_ADD -> { if (Circuits.controlled(node)) s.condConstant += e.value(); }
+            case C_COND_CONST -> s.condRightConst = !s.condRightConst;
+            case C_COND_SET -> { if (Circuits.controlled(node)) s.condConstant = e.value(); }
+            default -> {
+                return;
+            }
+        }
+        circuits.touch();
+        node.changed();
+    }
+
+    /** The circuit state of this machine for its window. */
+    public ferroworks.mod.net.Packets.CircuitState circuitState() {
+        Circuits circuits = factory.circuits;
+        Map<String, Integer> in = circuits.input(node.pos, Circuits.IN);
+        Map<String, Integer> out = node instanceof Combinator c ? circuits.output(c) : Map.of();
+        Circuits.Setup s = circuits.setting(node.pos);
+        return new ferroworks.mod.net.Packets.CircuitState(node.pos, s == null ? "" : s.text(), circuits.colors(node.pos), circuits.enabled(node),
+                List.copyOf(in.keySet()), in.values().stream().mapToInt(Integer::intValue).toArray(),
+                List.copyOf(out.keySet()), out.values().stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    public boolean showsCircuits() {
+        return proto.kind() == Kind.COMBINATOR || proto.kind() == Kind.CHEST || proto.kind() == Kind.TANK || proto.kind() == Kind.BATTERY
+                || proto.kind() == Kind.INSERTER || proto.kind() == Kind.PUMP || proto.kind() == Kind.MOVER || proto.kind() == Kind.CRAFTER
+                || proto.kind() == Kind.FURNACE || proto.kind() == Kind.DRILL;
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int button) {
         if (button >= SIZE_BUTTON) return special(player, button);

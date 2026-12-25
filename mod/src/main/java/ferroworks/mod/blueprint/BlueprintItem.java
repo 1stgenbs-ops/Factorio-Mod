@@ -84,7 +84,7 @@ public class BlueprintItem extends AreaItem {
             // What comes next needs another tool.
             player.displayClientMessage(FactoryLevel.get(level).fault(pos).copy().withStyle(ChatFormatting.GREEN), true);
         } else if (b.corner().isEmpty()) {
-            set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0));
+            set(stack, new Blueprint(Optional.of(pos.immutable()), BlockPos.ZERO, List.of(), 0, List.of()));
             say(player, "corner");
         } else if (!Blueprint.fits(b.corner().get(), pos)) {
             say(player, "too_big", Blueprint.MAX_SIDE);
@@ -151,6 +151,11 @@ public class BlueprintItem extends AreaItem {
                     blocked++;
                 }
             }
+        }
+        // Circuit wires, once both of their blocks are there. Robots may still have to build one of them.
+        for (Blueprint.Wire w : b.wires()) {
+            BlockPos a = origin.offset(b.turnedOffset(w.a())), c = origin.offset(b.turnedOffset(w.b()));
+            FactoryLevel.get(level).circuitWire(a.asLong(), w.sides() & 1, c.asLong(), w.sides() >> 1 & 1, w.sides() >> 2 & 1);
         }
         // Cards come last, because a big machine has room for them only when it is complete.
         f.nets();

@@ -1,0 +1,24 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "CAC",
+    "SSS"
+  ],
+  "key": {
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "A": {
+      "item": "ferroworks:advanced_circuit"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "result": {
+    "id": "ferroworks:arithmetic_combinator",
+    "count": 1
+  }
+}

@@ -618,6 +618,10 @@ public final class Crafter extends Machine implements Big {
     @Override
     public void tick(Factory f) {
         rolls = 0;
+        if (!f.circuits.enabled(this)) {
+            rest(Status.DISABLED);
+            return;
+        }
         if (control != null) {
             rest(control.status);
             return;

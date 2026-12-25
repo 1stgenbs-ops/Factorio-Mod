@@ -38,6 +38,10 @@ public final class ClientHooks {
 
         void meter(Packets.Meter p);
 
+        void circuitWires(Packets.CircuitWires p);
+
+        void circuitState(Packets.CircuitState p);
+
         void research(Packets.ResearchState p, RegistryAccess registries);
     }
 

@@ -94,10 +94,102 @@ public final class Packets {
         r.playToClient(Big.TYPE, Big.CODEC, (p, c) -> ClientHooks.receiver.big(p));
         r.playToClient(Preview.TYPE, Preview.CODEC, (p, c) -> ClientHooks.receiver.preview(p));
         r.playToClient(Arms.TYPE, Arms.CODEC, (p, c) -> ClientHooks.receiver.arms(p));
+        r.playToClient(CircuitWires.TYPE, CircuitWires.CODEC, (p, c) -> ClientHooks.receiver.circuitWires(p));
+        r.playToClient(CircuitState.TYPE, CircuitState.CODEC, (p, c) -> ClientHooks.receiver.circuitState(p));
+        r.playToServer(CircuitEdit.TYPE, CircuitEdit.CODEC, (p, c) -> {
+            if (c.player() instanceof ServerPlayer player && player.containerMenu instanceof ferroworks.mod.menu.NodeMenu menu) menu.circuitEdit(player, p);
+        });
     }
 
     private static int itemOut(Catalog c, int id) {
         return id == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(c, id));
+    }
+
+    /** All circuit wires of the dimension, as pairs of positions with the side and colour in the lowest bits. */
+    public record CircuitWires(long[] wires) implements CustomPacketPayload {
+        public static final Type<CircuitWires> TYPE = new Type<>(Ferroworks.id("circuit_wires"));
+        static final StreamCodec<RegistryFriendlyByteBuf, CircuitWires> CODEC = StreamCodec.of((b, p) -> b.writeLongArray(p.wires), b -> new CircuitWires(b.readLongArray()));
+
+        public static CircuitWires of(Factory f) {
+            List<ferroworks.core.circuit.Circuits.Wire> list = f.circuits.wires();
+            long[] out = new long[list.size() * 3];
+            for (int i = 0; i < list.size(); i++) {
+                var w = list.get(i);
+                out[i * 3] = w.a();
+                out[i * 3 + 1] = w.b();
+                out[i * 3 + 2] = w.sideA() | w.sideB() << 1 | w.color() << 2;
+            }
+            return new CircuitWires(out);
+        }
+
+        @Override
+        public Type<CircuitWires> type() {
+            return TYPE;
+        }
+    }
+
+    /** What the open machine window shows about circuits: the settings, and the signals that come in and go out. */
+    public record CircuitState(long pos, String setup, int colors, boolean enabled, List<String> inNames, int[] inValues,
+                               List<String> outNames, int[] outValues) implements CustomPacketPayload {
+        public static final Type<CircuitState> TYPE = new Type<>(Ferroworks.id("circuit_state"));
+        static final StreamCodec<RegistryFriendlyByteBuf, CircuitState> CODEC = StreamCodec.of((b, p) -> {
+            b.writeLong(p.pos);
+            b.writeUtf(p.setup);
+            b.writeByte(p.colors);
+            b.writeBoolean(p.enabled);
+            writeSignals(b, p.inNames, p.inValues);
+            writeSignals(b, p.outNames, p.outValues);
+        }, b -> {
+            long pos = b.readLong();
+            String setup = b.readUtf();
+            int colors = b.readByte();
+            boolean enabled = b.readBoolean();
+            List<String> inNames = new ArrayList<>();
+            int[] inValues = readSignals(b, inNames);
+            List<String> outNames = new ArrayList<>();
+            int[] outValues = readSignals(b, outNames);
+            return new CircuitState(pos, setup, colors, enabled, inNames, inValues, outNames, outValues);
+        });
+
+        private static void writeSignals(RegistryFriendlyByteBuf b, List<String> names, int[] values) {
+            b.writeVarInt(names.size());
+            for (int i = 0; i < names.size(); i++) {
+                b.writeUtf(names.get(i));
+                b.writeInt(values[i]);
+            }
+        }
+
+        private static int[] readSignals(RegistryFriendlyByteBuf b, List<String> names) {
+            int n = Math.min(b.readVarInt(), 256);
+            int[] values = new int[n];
+            for (int i = 0; i < n; i++) {
+                names.add(b.readUtf());
+                values[i] = b.readInt();
+            }
+            return values;
+        }
+
+        @Override
+        public Type<CircuitState> type() {
+            return TYPE;
+        }
+    }
+
+    /** A change that the player makes in the circuit part of a machine window. */
+    public record CircuitEdit(long pos, int action, int index, int value, String signal) implements CustomPacketPayload {
+        public static final Type<CircuitEdit> TYPE = new Type<>(Ferroworks.id("circuit_edit"));
+        static final StreamCodec<RegistryFriendlyByteBuf, CircuitEdit> CODEC = StreamCodec.of((b, p) -> {
+            b.writeLong(p.pos);
+            b.writeVarInt(p.action);
+            b.writeVarInt(p.index);
+            b.writeInt(p.value);
+            b.writeUtf(p.signal);
+        }, b -> new CircuitEdit(b.readLong(), b.readVarInt(), b.readVarInt(), b.readInt(), b.readUtf()));
+
+        @Override
+        public Type<CircuitEdit> type() {
+            return TYPE;
+        }
     }
 
     /** Turrets that have just fired. */

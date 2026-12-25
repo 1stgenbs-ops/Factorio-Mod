@@ -108,6 +108,17 @@ public final class Box {
         return first != 0 || some != null;
     }
 
+    /** How much fluid is in it, or in the whole segment that it belongs to. */
+    public long amount() {
+        return segment != null ? segment.amount : amount;
+    }
+
+    /** Which fluid is in it, or in the whole segment that it belongs to, or 0. */
+    public int fluid() {
+        if (segment != null) return segment.amount > 0 ? segment.fluid : 0;
+        return amount > 0 ? fluid : 0;
+    }
+
     /** What it held when the segments were last taken apart, or 0. */
     public int lastFluid() {
         return amount > 0 ? fluid : 0;

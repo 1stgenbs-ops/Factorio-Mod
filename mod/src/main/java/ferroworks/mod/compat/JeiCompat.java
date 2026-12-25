@@ -91,6 +91,7 @@ public final class JeiCompat implements IModPlugin {
         info(r, "oil_refinery", "ports");
         info(r, "chemical_plant", "ports");
         info(r, "joining_wrench", "wrench");
+        for (String item : List.of("red_wire", "green_wire", "constant_combinator", "arithmetic_combinator", "decider_combinator")) info(r, item, "circuit");
     }
 
     private static void info(IRecipeRegistration r, String item, String text) {

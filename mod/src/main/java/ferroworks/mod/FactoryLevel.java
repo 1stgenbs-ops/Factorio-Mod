@@ -3,6 +3,7 @@ package ferroworks.mod;
 import ferroworks.core.Catalog;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
+import ferroworks.core.circuit.Circuits;
 import ferroworks.core.Pos;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.Proto;
@@ -20,6 +21,7 @@ import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
+import ferroworks.core.node.Combinator;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Inserter;
@@ -689,7 +691,7 @@ public final class FactoryLevel {
         for (int i = (int) (factory.time() % 20); i < nodes.size(); i += 20) {
             Node n = nodes.get(i);
             boolean heat = n.proto.kind() == Kind.HEAT_PIPE, fuel = n instanceof Part p && p.cell == Shape.Cell.FUEL;
-            if (!(n instanceof Machine || n instanceof Reactor || n instanceof Cooler || fuel) || !loaded.contains(chunk(n))) continue;
+            if (!(n instanceof Machine || n instanceof Reactor || n instanceof Cooler || n instanceof Combinator || fuel) || !loaded.contains(chunk(n))) continue;
             BlockPos pos = BlockPos.of(n.pos);
             BlockState s = level.getBlockState(pos);
             // Glass and leaves let the light through.
@@ -704,6 +706,13 @@ public final class FactoryLevel {
             // A laser turret glows while its capacitor holds a shot, a flamethrower turret while it has oil.
             if (n instanceof LaserTurret laser) on = laser.charge() >= LaserTurret.SHOT;
             if (n instanceof FlameTurret flame) on = flame.status != Node.Status.NO_FUEL;
+            if (n instanceof Combinator c) {
+                if (c.directional()) on = !factory.circuits.output(c).isEmpty();
+                else {
+                    Circuits.Setup s2 = factory.circuits.setting(c.pos);
+                    on = s2 == null || s2.on;
+                }
+            }
             if (fuel) on = ((Part) n).control() instanceof Reactor r && r.made() > 0;
             if (heat) {
                 factory.segments();
@@ -802,7 +811,50 @@ public final class FactoryLevel {
 
     // ---- Clients ----
 
+    /** Circuit wires of copies whose blocks are not all built yet. */
+    private final List<long[]> waitingWires = new ArrayList<>();
+
+    /** Joins two blocks with a circuit wire, or waits until both are built. */
+    public void circuitWire(long a, int sideA, long b, int sideB, int color) {
+        if (factory.at(a) != null && factory.at(b) != null) factory.circuits.connect(a, sideA, b, sideB, color);
+        else if (waitingWires.size() < 65536) waitingWires.add(new long[]{a, sideA, b, sideB, color, factory.time()});
+    }
+
+    private void joinWaitingWires() {
+        if (waitingWires.isEmpty()) return;
+        waitingWires.removeIf(w -> {
+            if (factory.at(w[0]) != null && factory.at(w[2]) != null) {
+                factory.circuits.connect(w[0], (int) w[1], w[2], (int) w[3], (int) w[4]);
+                return true;
+            }
+            // Give up after ten minutes.
+            return factory.time() - w[5] > 20 * 600;
+        });
+    }
+
+    private long sentCircuits = -1;
+    private final Map<ServerPlayer, Packets.CircuitState> sentStates = new java.util.IdentityHashMap<>();
+
+    /** Tells clients about circuit wires when they change, and players about the circuits of the machine whose window they have open. */
+    private void syncCircuits() {
+        long revision = factory.circuits.revision();
+        if (revision != sentCircuits) {
+            sentCircuits = revision;
+            PacketDistributor.sendToPlayersInDimension(level, Packets.CircuitWires.of(factory));
+        }
+        sentStates.keySet().removeIf(p -> p.isRemoved() || !(p.containerMenu instanceof NodeMenu));
+        for (ServerPlayer p : level.players()) {
+            if (!(p.containerMenu instanceof NodeMenu menu) || !menu.showsCircuits()) continue;
+            Packets.CircuitState now = menu.circuitState();
+            if (!now.equals(sentStates.get(p))) {
+                sentStates.put(p, now);
+                PacketDistributor.sendToPlayer(p, now);
+            }
+        }
+    }
+
     private void watched(ServerPlayer player, ChunkPos pos) {
+        PacketDistributor.sendToPlayer(player, Packets.CircuitWires.of(factory));
         robots.watched(player, pos);
         Set<Node> nodes = byChunk.get(pos.toLong());
         if (nodes == null || nodes.isEmpty()) return;
@@ -828,6 +880,8 @@ public final class FactoryLevel {
         turned.forEach((c, arms) ->
                 PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(c), Packets.Arms.of(factory, arms)));
         turned.clear();
+        joinWaitingWires();
+        syncCircuits();
         if (level.players().isEmpty() || factory.time() % LINE_SYNC != 0) return;
         for (Body b : factory.bodies()) {
             if (!loaded.contains(chunk(b.control))) continue;

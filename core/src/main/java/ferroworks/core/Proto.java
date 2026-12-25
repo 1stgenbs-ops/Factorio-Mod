@@ -47,7 +47,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         /** Walls and inner parts of big machines, and the two of them that are no {@link #CRAFTER} or {@link #FURNACE}. */
         CASING, GLASS, INNER, TURBINE, VAT,
         REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
-        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT
+        SOLAR, BATTERY, MOVER, BEACON, ROBOPORT,
+        /** Constant, arithmetic and decider combinators of the circuit network. */
+        COMBINATOR
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -277,6 +279,11 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** False for cards that do not work in this machine. Extra items would be too good to share. */
     public boolean takes(Card card) {
         return slots > 0 && (kind != Kind.BEACON || card.extra() == 0);
+    }
+
+    /** A combinator of the circuit network. The kind is in the category: empty for a constant combinator. */
+    public static Proto combinator(String name, String kind) {
+        return new Proto(name, Kind.COMBINATOR, 0, 0, false, 0, 0, 0, kind, 0);
     }
 
     /** An underground pipe. @param reach blocks to the other end */

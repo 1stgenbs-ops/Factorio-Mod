@@ -12,6 +12,10 @@ public final class Mover extends FluidNode {
 
     @Override
     public void tick(Factory f) {
+        if (!f.circuits.enabled(this)) {
+            status = Status.DISABLED;
+            return;
+        }
         Segment from = boxes[0].segment, to = boxes[1].segment;
         // Both ends may meet in one network of pipes.
         long n = from == to || from.amount == 0 ? 0 : Math.min(from.amount, to.room(from.fluid));

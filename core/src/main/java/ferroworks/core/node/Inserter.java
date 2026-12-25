@@ -120,6 +120,11 @@ public final class Inserter extends Machine implements Filtered {
 
     @Override
     public void tick(Factory f) {
+        if (!f.circuits.enabled(this)) {
+            status = Status.DISABLED;
+            asleep = false;
+            return;
+        }
         if (asleep && f.time() < alarm) return;
         asleep = false;
         if (phase == 0 && held == 0 && !pick()) return;

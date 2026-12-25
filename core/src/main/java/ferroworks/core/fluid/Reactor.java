@@ -313,7 +313,7 @@ public final class Reactor extends Node implements Big {
 
     @Override
     public void load(Factory f, DataInput in, int version) throws IOException {
-        body.load(in);
+        body.load(in, version);
         cells = in.readInt();
         used = in.readInt();
         left = in.readLong();

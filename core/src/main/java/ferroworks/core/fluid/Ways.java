@@ -35,6 +35,18 @@ public final class Ways {
         return n;
     }
 
+    /** Kilojoules of heat that can be taken out before the pipes are too cold to boil water. */
+    static long heat(Box[] ways) {
+        long n = 0;
+        for (int i = 0; i < ways.length; i++) if (!seen(ways, i)) n += Heat.above(ways[i].segment);
+        return n;
+    }
+
+    /** Takes out some of that heat. */
+    static void cool(Box[] ways, long n) {
+        for (Box b : ways) n -= b.segment.drain(Math.min(n, Heat.above(b.segment)));
+    }
+
     /** True when there is at least this much, in thousandths of a unit. */
     public static boolean hold(Box[] ways, long n) {
         return amount(ways) >= n;

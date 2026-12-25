@@ -21,7 +21,8 @@ public class FluidNode extends Machine {
     public FluidNode(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
         int water = f.catalog.fluids.id("water"), steam = f.catalog.fluids.id("steam"), heat = f.catalog.fluids.id(Heat.NAME);
-        boxes = switch (proto.kind()) {
+        // Big ones have input and output blocks for that.
+        boxes = proto.shape() != null ? Box.NONE : switch (proto.kind()) {
             case PIPE -> new Box[]{Box.of(this, Box.Flow.BOTH, 100 * UNIT, 0, Dir.ALL)};
             // In at the back and out at the front.
             case MOVER -> new Box[]{Box.of(this, Box.Flow.IN, 200 * UNIT, 0, Dir.SOUTH), Box.of(this, Box.Flow.OUT, 200 * UNIT, 0, Dir.NORTH)};

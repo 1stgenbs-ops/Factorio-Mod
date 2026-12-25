@@ -4,6 +4,7 @@ import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Proto;
 import ferroworks.core.Recipe;
+import ferroworks.core.Shape;
 import ferroworks.core.Stack;
 import ferroworks.core.fluid.Box;
 import ferroworks.core.fluid.FluidNode;
@@ -19,8 +20,8 @@ import java.util.function.IntPredicate;
 
 /**
  * Assemblers, which need a chosen recipe, and furnaces, which pick one from what they are given. Also the control
- * block of a larger machine, which works with the strength of all machines in it, see {@link ferroworks.core.Halls}, or
- * with that of the coils or trays inside, see {@link ferroworks.core.Shape}.
+ * block of a larger machine, which works with the strength of all machines in it, see {@link ferroworks.core.Halls} and
+ * {@link Shape#JOINED}, or with that of the coils or trays inside, see {@link Shape}.
  */
 public final class Crafter extends Machine implements Big {
     /** Room for each fluid, in thousandths of a unit. */
@@ -47,6 +48,8 @@ public final class Crafter extends Machine implements Big {
     private Box[][] waysIn = {}, waysOut = {};
     /** Only for big machines. */
     private final Body body;
+    /** Only for the control block of a hall: whether a player has joined the blocks. */
+    private boolean joined;
 
     public Crafter(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
@@ -175,6 +178,7 @@ public final class Crafter extends Machine implements Big {
     @Override
     public void reshaped() {
         ports = body.ports();
+        machines = body.members();
         openPorts(recipe);
         tune();
         changed();
@@ -200,25 +204,25 @@ public final class Crafter extends Machine implements Big {
     protected void tune() {
         super.tune();
         long watts = proto.watts(), sum = proto.speed(), drain = proto.drain();
-        if (body != null) {
-            watts *= body.units();
-            sum *= body.units();
-            drain *= body.units();
-        } else if (proto.isHall()) {
+        if (proto.isHall() || body != null && body.shape == Shape.JOINED) {
             watts = sum = 0;
             for (Crafter m : machines) {
                 watts += m.proto.watts();
                 sum += m.proto.speed();
             }
-            sum = sum * 6 / 5;
+            if (proto.isHall()) sum = sum * 6 / 5;
             watts = watts * 4 / 5;
-            drain = watts / 30;
+            drain = burner == null ? watts / 30 : 0;
+        } else if (body != null) {
+            watts *= body.units();
+            sum *= body.units();
+            drain *= body.units();
         }
         speed = (int) (sum * cardSpeed() / 1000);
         setPower(watts * cardPower() / 1000, drain);
     }
 
-    /** The machines of a hall count for themselves, but its cards count for all of them. */
+    /** Machines that work for a control block count for themselves, but its cards count for all of them. */
     @Override
     public int pollution() {
         return control == null ? super.pollution() : (int) ((long) proto.pollution() * control.cardPollution() / 1000);
@@ -242,8 +246,27 @@ public final class Crafter extends Machine implements Big {
         return speed;
     }
 
+    /** Whether this machine can work for that control block. */
     public boolean canJoin(Crafter c) {
-        return !proto.isControl() && burner == null && proto.kind() == c.proto.kind() && proto.category().equals(c.proto.category());
+        return !proto.isControl() && proto.burner() == c.proto.burner() && proto.kind() == c.proto.kind() && proto.category().equals(c.proto.category());
+    }
+
+    /** Says that the blocks of a hall belong together, or not any more. */
+    public void join(boolean now) {
+        joined = now;
+    }
+
+    /** Whether a player has joined the blocks of a larger machine. */
+    public boolean joined() {
+        return body == null ? joined : body.joined();
+    }
+
+    /** Makes it work for this control block, or alone again. */
+    void serve(Crafter now) {
+        if (control == now) return;
+        control = now;
+        changed();
+        f.relink(this);
     }
 
     /** Lets these machines work as one: a fifth faster together than alone, for a fifth less power. */
@@ -662,6 +685,7 @@ public final class Crafter extends Machine implements Big {
         }
         Box.save(f, boxes, o);
         if (body != null) body.save(o);
+        if (proto.isHall()) o.writeBoolean(joined);
     }
 
     @Override
@@ -681,7 +705,8 @@ public final class Crafter extends Machine implements Big {
         }
         // Before that, only machines that also give fluids took any.
         if (version >= 7 || !proto.ports().out().isEmpty()) Box.load(f, boxes, d);
-        if (body != null) body.load(d);
+        if (body != null) body.load(d, version);
+        if (proto.isHall()) joined = version < 9 || d.readBoolean();
         running = wasRunning && recipe != null;
         progress = running ? Math.min(p, needed() - 1) : 0;
     }

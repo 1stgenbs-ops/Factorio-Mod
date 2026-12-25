@@ -64,10 +64,17 @@ final class TestCatalog {
         c.add(new Recipe("cracking", "chemistry", 2000, new Stack[0], new Stack[0], f(c, "light_oil", 30, "water", 30), f(c, "gas", 20)));
         c.add(Proto.casing("casing", false));
         c.add(Proto.casing("glass", true));
-        for (Shape.Cell cell : List.of(Shape.Cell.COIL, Shape.Cell.TRAY, Shape.Cell.SHAFT, Shape.Cell.BLADE,
-                Shape.Cell.FUEL, Shape.Cell.ROD, Shape.Cell.FIN, Shape.Cell.STIRRER, Shape.Cell.TRACK, Shape.Cell.ARM, Shape.Cell.CELL)) {
-            c.add(Proto.inner(cell.name().toLowerCase(), cell));
-        }
+        for (Shape.Cell cell : Shape.Cell.values()) if (cell.inner()) c.add(Proto.inner(cell.name().toLowerCase(), cell));
+        c.add(Proto.furnace("furnace_control", 0, 0, true, 0).shape(Shape.JOINED));
+        c.add(Proto.crafter("kiln_control", 0, 0, true, "alloying", 0).shape(Shape.JOINED));
+        c.add(Proto.furnace("oven_control", 2000, 144_000, false, 1000).slots(2).shape(Shape.OVEN));
+        c.add(Proto.crafter("mixer_control", 1000, 168_000, false, "chemistry", 4000).slots(3).shape(Shape.MIXER));
+        c.add(Proto.lab("lab_control", 1000, 48_000).slots(2).shape(Shape.STUDY));
+        c.add(Proto.drill("drill_control", 500, 2, 72_000, false, 10_000).slots(3).shape(Shape.MINE));
+        c.add(Proto.pumpjack("pumpjack_control", 1000, 72_000, 10_000).slots(2).shape(Shape.WELL));
+        c.add(Proto.fluid("boiler_control", Proto.Kind.BOILER, 1_800_000, true, 30_000).shape(Shape.BOILER));
+        c.add(Proto.fluid("exchanger_control", Proto.Kind.EXCHANGER, 10_000_000, false, 0).shape(Shape.EXCHANGER));
+        c.add(Proto.fluid("engine_control", Proto.Kind.ENGINE, 900_000, false, 0).shape(Shape.ENGINE));
         c.add(Proto.furnace("blast_furnace", 2000, 144_000, false, 1000).slots(2).shape(Shape.FURNACE));
         c.add(Proto.crafter("tower", 1000, 336_000, false, "oil", 6000).slots(3).shape(Shape.TOWER));
         c.add(Proto.turbine("turbine", 1_800_000));

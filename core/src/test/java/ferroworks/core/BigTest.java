@@ -33,8 +33,15 @@ class BigTest {
     final Factory f = new Factory(c);
     final int ore = c.items.id("iron_ore"), plate = c.items.id("iron_plate");
 
-    /** Builds a whole machine around a control block at this place. */
+    /** Builds a whole machine around a control block at this place and joins it. */
     static Body build(Factory f, String control, long pos, Dir front, Size size) {
+        Body b = place(f, control, pos, front, size);
+        f.join(b.control);
+        return b;
+    }
+
+    /** The same without joining it. */
+    static Body place(Factory f, String control, long pos, Dir front, Size size) {
         Body b = ((Big) f.place(control, pos, front)).body();
         b.resize(f, size);
         for (int y = 0; y < size.height(); y++) {
@@ -43,18 +50,8 @@ class BigTest {
                     String block = switch (b.shape.cell(size, x, y, z)) {
                         case EDGE -> b.shape == Shape.REACTOR ? "shield" : "casing";
                         case WALL -> (x + y + z) % 2 != 0 ? "glass" : b.shape == Shape.REACTOR ? "shield" : "casing";
-                        case CONTROL, OPEN, OUTSIDE -> null;
-                        case COIL -> "coil";
-                        case TRAY -> "tray";
-                        case SHAFT -> "shaft";
-                        case BLADE -> "blade";
-                        case FUEL -> "fuel";
-                        case ROD -> "rod";
-                        case FIN -> "fin";
-                        case STIRRER -> "stirrer";
-                        case TRACK -> "track";
-                        case ARM -> "arm";
-                        case CELL -> "cell";
+                        case CONTROL, OPEN, OUTSIDE, MEMBER -> null;
+                        default -> b.shape.cell(size, x, y, z).name().toLowerCase();
                     };
                     if (block != null) f.place(block, b.at(x, y, z), Dir.NORTH);
                 }
@@ -348,6 +345,7 @@ class BigTest {
         // The next tank uses the wall at x = 1 as well.
         Body b = ((Big) f.place("vat", Pos.of(2, 0, 0), Dir.NORTH)).body();
         b.resize(f, new Size(3, 3, 3));
+        b.join(true);
         for (int y = 0; y < 3; y++) {
             for (int z = 0; z < 3; z++) {
                 for (int x = 0; x < 3; x++) {

@@ -104,6 +104,6 @@ public final class Vat extends Node implements Big {
     public void load(Factory f, DataInput in, int version) throws IOException {
         fluid = f.catalog.fluids.id(in.readUTF());
         amount = in.readLong();
-        body.load(in);
+        body.load(in, version);
     }
 }

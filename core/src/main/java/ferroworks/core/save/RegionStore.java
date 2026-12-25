@@ -38,7 +38,7 @@ import java.util.zip.CRC32;
  */
 public class RegionStore {
     private static final int MAGIC = 0x46455257;
-    public static final int VERSION = 8;
+    public static final int VERSION = 9;
     private static final int SHIFT = 9;
     private static final String MANIFEST = "manifest.bin", FALLBACK = "manifest.old.bin";
 

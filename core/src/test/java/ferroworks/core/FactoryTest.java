@@ -78,6 +78,7 @@ class FactoryTest {
             }
         }
         control.setRecipe(f.catalog.recipes.get("gear"), (i, n) -> {});
+        assertTrue(f.join(control));
         return control;
     }
 

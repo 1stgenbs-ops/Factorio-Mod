@@ -24,7 +24,11 @@ public final class Body {
         /** A block belongs to another machine already. */
         SHARED,
         /** The walls are fine, but no group of parts inside is full. */
-        EMPTY
+        EMPTY,
+        /** Joined machines without an input or output block, with too many of them, or of different kinds. */
+        NO_INPUT, NO_OUTPUT, PORTS, MIXED,
+        /** All blocks are there, but nobody has joined them yet. */
+        APART
     }
 
     public final Shape shape;
@@ -35,6 +39,16 @@ public final class Body {
     private int units, groups;
     private List<Part> parts = List.of();
     private List<Port> ports = List.of();
+    /** Only for {@link Shape#JOINED}: the machines that work together. */
+    private List<Crafter> members = List.of();
+    /** Whether a player has joined the blocks. After that, the machine goes on by itself whenever it is whole again. */
+    private boolean joined;
+    /**
+     * Only for {@link Shape#JOINED}: how far the lowest corner is from the control block on each axis, 0 or -1. Until
+     * the blocks have been complete once, it is where most of them fit.
+     */
+    private int cx, cy, cz;
+    private boolean settled;
 
     private Fault fault = Fault.MISSING;
     private long faultAt;
@@ -52,9 +66,11 @@ public final class Body {
     }
 
     /** Only for asking where things are. It is never complete, and nothing in it changes. */
-    public Body(Node control, Shape.Size size) {
+    public Body(Node control, Shape.Size size, int corner) {
         this(control);
         this.size = size;
+        settled = true;
+        setCorner(corner);
     }
 
     // ---- Where things are ----
@@ -63,27 +79,47 @@ public final class Body {
         return size;
     }
 
-    /** The place in the world of a cell, see {@link Shape}. */
+    /** The place in the world of a cell, see {@link Shape}. Joined blocks have no front, so they are counted along the axes. */
     public long at(int x, int y, int z) {
+        if (shape == Shape.JOINED) return Pos.add(control.pos, cx + x, cy + y, cz + z);
         int across = x - size.width() / 2;
         return Pos.add(control.pos, right.dx * across - control.dir.dx * z, y, right.dz * across - control.dir.dz * z);
     }
 
+    /** Which of the eight places the control block has among joined blocks, as three bits. */
+    public int corner() {
+        return -cx | -cy << 1 | -cz << 2;
+    }
+
+    private void setCorner(int bits) {
+        cx = -(bits & 1);
+        cy = -(bits >> 1 & 1);
+        cz = -(bits >> 2 & 1);
+    }
+
     private int x(long pos) {
+        if (shape == Shape.JOINED) return Pos.x(pos) - Pos.x(control.pos) - cx;
         return (Pos.x(pos) - Pos.x(control.pos)) * right.dx + (Pos.z(pos) - Pos.z(control.pos)) * right.dz + size.width() / 2;
     }
 
     private int y(long pos) {
-        return Pos.y(pos) - Pos.y(control.pos);
+        return Pos.y(pos) - Pos.y(control.pos) - cy;
     }
 
     private int z(long pos) {
+        if (shape == Shape.JOINED) return Pos.z(pos) - Pos.z(control.pos) - cz;
         return -(Pos.x(pos) - Pos.x(control.pos)) * control.dir.dx - (Pos.z(pos) - Pos.z(control.pos)) * control.dir.dz;
     }
 
     public boolean covers(long pos) {
+        // Every block around the control block may become a part of it.
+        if (isOpen()) return Math.abs(Pos.x(pos) - Pos.x(control.pos)) <= 1 && Math.abs(Pos.y(pos) - Pos.y(control.pos)) <= 1 && Math.abs(Pos.z(pos) - Pos.z(control.pos)) <= 1;
         int x = x(pos), y = y(pos), z = z(pos);
         return x >= 0 && y >= 0 && z >= 0 && x < size.width() && y < size.height() && z < size.depth();
+    }
+
+    private boolean isOpen() {
+        return shape == Shape.JOINED && !settled;
     }
 
     /** What belongs in this place, which must be covered. */
@@ -94,6 +130,7 @@ public final class Body {
     /** The side on which a block of a face looks out. */
     public Dir outward(long pos) {
         int x = x(pos), y = y(pos), z = z(pos);
+        if (shape == Shape.JOINED) return x == 0 ? Dir.WEST : Dir.EAST;
         return x == 0 ? right.opposite() : x == size.width() - 1 ? right : y == 0 ? Dir.DOWN : y == size.height() - 1 ? Dir.UP
                 : z == 0 ? control.dir : control.dir.opposite();
     }
@@ -106,9 +143,14 @@ public final class Body {
 
     /** True when both machines need some of the same places. */
     public boolean touches(Body b) {
-        long p = at(0, 0, 0), q = at(size.width() - 1, size.height() - 1, size.depth() - 1);
-        long r = b.at(0, 0, 0), s = b.at(b.size.width() - 1, b.size.height() - 1, b.size.depth() - 1);
+        long p = end(false), q = end(true), r = b.end(false), s = b.end(true);
         return meet(Pos.x(p), Pos.x(q), Pos.x(r), Pos.x(s)) && meet(Pos.y(p), Pos.y(q), Pos.y(r), Pos.y(s)) && meet(Pos.z(p), Pos.z(q), Pos.z(r), Pos.z(s));
+    }
+
+    /** One of two opposite corners. */
+    private long end(boolean far) {
+        if (isOpen()) return far ? Pos.add(control.pos, 1, 1, 1) : Pos.add(control.pos, -1, -1, -1);
+        return far ? at(size.width() - 1, size.height() - 1, size.depth() - 1) : at(0, 0, 0);
     }
 
     private static boolean meet(int a, int b, int c, int d) {
@@ -133,6 +175,14 @@ public final class Body {
 
     public List<Port> ports() {
         return ports;
+    }
+
+    public List<Crafter> members() {
+        return members;
+    }
+
+    public boolean joined() {
+        return joined;
     }
 
     public boolean hasPort(boolean gives) {
@@ -160,11 +210,36 @@ public final class Body {
 
     // ---- Putting it together ----
 
-    /** Changes the size. Until the blocks fit again, the machine is not complete. */
+    /** Says that these blocks belong together, or not any more. The factory has to look at them again. */
+    public void join(boolean now) {
+        joined = now;
+    }
+
+    /**
+     * Forgets which blocks were joined around the control block when more of them fit somewhere else by now. Otherwise
+     * a machine that was taken apart could not be built again on another side.
+     */
+    public void settle(Factory f) {
+        if (!settled || complete) return;
+        int old = corner(), most = fitting(f, old), best = old;
+        for (int i = 0; i < 8; i++) {
+            int fit = fitting(f, i);
+            if (fit <= most) continue;
+            best = i;
+            most = fit;
+        }
+        setCorner(old);
+        if (best == old) return;
+        settled = joined = false;
+        f.recheck(this);
+    }
+
+    /** Changes the size. Until the blocks fit again and somebody joins them, the machine is not complete. */
     public void resize(Factory f, Shape.Size wanted) {
         Shape.Size now = shape.fit(wanted);
         if (now.equals(size)) return;
         size = now;
+        joined = false;
         f.recheck(this);
     }
 
@@ -177,19 +252,23 @@ public final class Body {
                 || n != null && !cell.inner() && cell != Shape.Cell.OPEN && isWall(n.proto, cell)) {
             if (owner == null || owner == control) return true;
             found = Fault.SHARED;
-        } else if (cell == Shape.Cell.OPEN || cell.inner() && !cell.needed()) {
+        } else if (cell == Shape.Cell.OPEN || cell.inner() && !shape.needs(cell)) {
             if (n == null && f.outside.free(pos)) return true;
             found = Fault.WRONG;
         } else {
             found = n == null ? Fault.MISSING : Fault.WRONG;
             missing++;
         }
-        if (fault == Fault.NONE) {
-            fault = found;
-            faultAt = pos;
-            faultCell = cell;
-        }
+        note(found, pos, cell);
         return false;
+    }
+
+    /** Only the first fault counts. */
+    private void note(Fault found, long pos, Shape.Cell cell) {
+        if (fault != Fault.NONE) return;
+        fault = found;
+        faultAt = pos;
+        faultCell = cell;
     }
 
     /** Whether casing or glass of this kind may be here. Reactors need casing that holds radiation back. */
@@ -197,19 +276,132 @@ public final class Body {
         return p.kind() == Proto.Kind.CASING && (shape != Shape.REACTOR || p.isShield()) || p.kind() == Proto.Kind.GLASS && cell == Shape.Cell.WALL;
     }
 
+    /** True for a block that is a part of another machine. */
+    private boolean isTaken(Node n) {
+        Node owner = n instanceof Crafter c ? c.master() : n instanceof Port p ? p.control() : null;
+        return owner != null && owner != n && owner != control;
+    }
+
+    /** How many of the eight blocks from this corner on could be joined. */
+    private int fitting(Factory f, int corner) {
+        setCorner(corner);
+        int machines = 0, in = 0, out = 0;
+        for (int i = 0; i < 8; i++) {
+            Node n = f.at(at(i & 1, i >> 1 & 1, i >> 2));
+            if (isTaken(n)) continue;
+            if (n instanceof Crafter c && c.canJoin((Crafter) control)) machines++;
+            else if (n instanceof Port p && p.gives()) out++;
+            else if (n instanceof Port) in++;
+        }
+        return Math.min(machines, Shape.MEMBERS) + Math.min(in, 1) + Math.min(out, 1);
+    }
+
+    /** Looks for five equal machines, an input block and an output block around the control block. */
+    private void gather(Factory f, List<Crafter> machines, List<Port> ports) {
+        if (!settled) {
+            int best = 0, most = -1;
+            for (int i = 0; i < 8; i++) {
+                int fit = fitting(f, i);
+                if (fit <= most) continue;
+                best = i;
+                most = fit;
+            }
+            setCorner(best);
+        }
+        long gap = control.pos, extra = control.pos;
+        int in = 0, out = 0;
+        for (int i = 0; i < 8; i++) {
+            long pos = at(i & 1, i >> 1 & 1, i >> 2);
+            Node n = f.at(pos);
+            if (n == control) continue;
+            if (isTaken(n)) note(Fault.SHARED, pos, Shape.Cell.MEMBER);
+            if (n == null && f.outside.free(pos)) {
+                if (gap == control.pos) gap = pos;
+            } else if (n instanceof Port p) {
+                ports.add(p);
+                if ((p.gives() ? ++out : ++in) > 1) extra = pos;
+            } else if (n instanceof Crafter c && c.canJoin((Crafter) control)) {
+                machines.add(c);
+            } else {
+                note(Fault.WRONG, pos, Shape.Cell.MEMBER);
+            }
+        }
+        if (extra != control.pos) note(Fault.PORTS, extra, Shape.Cell.MEMBER);
+        // Without a gap, one of the machines has to make room.
+        if (in == 0) note(Fault.NO_INPUT, gap, Shape.Cell.MEMBER);
+        if (out == 0) note(Fault.NO_OUTPUT, gap, Shape.Cell.MEMBER);
+        missing = Shape.MEMBERS - machines.size();
+        if (missing > 0) note(Fault.MISSING, gap, Shape.Cell.MEMBER);
+        machines.sort((a, b) -> Long.compare(a.id, b.id));
+        for (Crafter m : machines) {
+            // Whoever is outnumbered is the odd one out.
+            long same = machines.stream().filter(o -> o.proto == m.proto).count();
+            if (same * 2 < machines.size()) note(Fault.MIXED, m.pos, Shape.Cell.MEMBER);
+        }
+    }
+
     /** Looks at all blocks again. Returns false when nothing has changed. */
     private boolean check(Factory f) {
         List<Part> nowParts = new ArrayList<>();
         List<Port> nowPorts = new ArrayList<>();
-        int[] found = new int[shape.groups(size)], wanted = new int[found.length];
+        List<Crafter> nowMembers = new ArrayList<>();
         fault = Fault.NONE;
         missing = 0;
+        boolean[] full = {};
+        int fullParts = 0;
+        if (shape == Shape.JOINED) {
+            gather(f, nowMembers, nowPorts);
+        } else {
+            full = new boolean[shape.groups(size)];
+            fullParts = look(f, nowParts, nowPorts, full);
+        }
+        int fullGroups = 0;
+        for (boolean b : full) if (b) fullGroups++;
+        int worth = fault == Fault.NONE ? shape.units(size, full, fullParts) : 0;
+        if (fault == Fault.NONE && worth == 0) note(Fault.EMPTY, control.pos, faultCell);
+        if (fault == Fault.NONE && !joined) note(Fault.APART, control.pos, faultCell);
+        boolean done = fault == Fault.NONE;
+        settled |= done;
+        nowPorts.sort((a, b) -> Long.compare(a.id, b.id));
+        if (!done) {
+            nowParts = List.of();
+            nowPorts = List.of();
+            nowMembers = List.of();
+            worth = 0;
+        }
+        if (done == complete && worth == units && nowParts.equals(parts) && nowPorts.equals(ports) && nowMembers.equals(members)) return false;
+
+        f.loosenFluids();
+        List<Port> were = ports;
+        letGo();
+        parts = nowParts;
+        ports = nowPorts;
+        members = nowMembers;
+        complete = done;
+        units = worth;
+        groups = done ? fullGroups : 0;
+        for (Part p : parts) p.control = control;
+        for (Port p : ports) p.join(control);
+        for (Crafter m : members) m.serve((Crafter) control);
+        for (Port p : were) if (p.control() == null) p.close();
+        ((Big) control).reshaped();
+        return true;
+    }
+
+    /**
+     * Looks at every cell of a box.
+     *
+     * @param full gets which groups are full
+     * @return how many parts these groups have together
+     */
+    private int look(Factory f, List<Part> nowParts, List<Port> nowPorts, boolean[] full) {
+        int[] found = new int[full.length], wanted = new int[full.length];
         for (int y = 0; y < size.height(); y++) {
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
                     Shape.Cell cell = shape.cell(size, x, y, z);
                     if (cell == Shape.Cell.OUTSIDE) continue;
-                    int group = cell.inner() && !cell.needed() ? shape.group(size, x, y, z) : -1;
+                    int group = cell.inner() && !shape.needs(cell) ? shape.group(size, x, y, z) : -1;
                     if (group >= 0) wanted[group]++;
                     long pos = at(x, y, z);
                     Node n = f.at(pos);
@@ -222,46 +414,18 @@ public final class Body {
                 }
             }
         }
-        boolean[] full = new boolean[found.length];
-        int fullParts = 0, fullGroups = 0;
-        for (int i = 0; i < full.length; i++) {
-            if (!(full[i] = found[i] == wanted[i])) continue;
-            fullParts += found[i];
-            fullGroups++;
-        }
-        int worth = fault == Fault.NONE ? shape.units(size, full, fullParts) : 0;
-        if (fault == Fault.NONE && worth == 0) {
-            fault = Fault.EMPTY;
-            faultAt = control.pos;
-        }
-        boolean done = fault == Fault.NONE;
-        nowPorts.sort((a, b) -> Long.compare(a.id, b.id));
-        if (!done) {
-            nowParts = List.of();
-            nowPorts = List.of();
-        }
-        if (done == complete && worth == units && nowParts.equals(parts) && nowPorts.equals(ports)) return false;
-
-        f.loosenFluids();
-        List<Port> were = ports;
-        letGo();
-        parts = nowParts;
-        ports = nowPorts;
-        complete = done;
-        units = worth;
-        groups = done ? fullGroups : 0;
-        for (Part p : parts) p.control = control;
-        for (Port p : ports) p.join(control);
-        for (Port p : were) if (p.control() == null) p.close();
-        ((Big) control).reshaped();
-        return true;
+        int fullParts = 0;
+        for (int i = 0; i < full.length; i++) if (full[i] = found[i] == wanted[i]) fullParts += found[i];
+        return fullParts;
     }
 
     private void letGo() {
         for (Part p : parts) p.control = null;
         for (Port p : ports) p.join(null);
+        for (Crafter m : members) m.serve(null);
         parts = List.of();
         ports = List.of();
+        members = List.of();
     }
 
     /** Lets all blocks go, because the control block is taken away. */
@@ -299,10 +463,18 @@ public final class Body {
         out.writeByte(size.height());
         out.writeByte(size.depth());
         out.writeBoolean(complete);
+        out.writeBoolean(joined);
+        if (shape == Shape.JOINED) out.writeByte(settled ? corner() : -1);
     }
 
-    public void load(DataInput in) throws IOException {
+    public void load(DataInput in, int version) throws IOException {
         size = shape.fit(new Shape.Size(in.readByte(), in.readByte(), in.readByte()));
         first = in.readBoolean();
+        // Before that, blocks came together by themselves.
+        joined = version < 9 || in.readBoolean();
+        if (shape != Shape.JOINED) return;
+        int corner = in.readByte();
+        settled = corner >= 0;
+        if (settled) setCorner(corner);
     }
 }

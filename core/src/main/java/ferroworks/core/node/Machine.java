@@ -85,7 +85,7 @@ public abstract class Machine extends Node {
         cardPower = Math.max(LEAST, 1000 + beaconPower + cards.effect(Card::power, cardMachines(), cardSlots()));
         cardPollution = Math.max(0, 1000 + beaconPollution + cards.effect(Card::pollution, cardMachines(), cardSlots()));
         cardExtra = cards.effect(Card::extra, cardMachines(), cardSlots());
-        if (proto.slots() > 0) setPower(proto.watts() * (long) cardPower / 1000, proto.drain());
+        if (proto.slots() > 0 || proto.shape() != null) setPower((long) proto.watts() * cardMachines() * cardPower / 1000, (long) proto.drain() * cardMachines());
     }
 
     /** Sets what the beacons around it add, in thousandths. */

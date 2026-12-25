@@ -104,6 +104,6 @@ public final class Battery extends Machine implements Big {
     public void load(Factory f, DataInput in, int version) throws IOException {
         super.load(f, in, version);
         charge = in.readLong();
-        if (body != null) body.load(in);
+        if (body != null) body.load(in, version);
     }
 }

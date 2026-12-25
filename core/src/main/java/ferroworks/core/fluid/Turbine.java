@@ -3,6 +3,7 @@ package ferroworks.core.fluid;
 import ferroworks.core.Dir;
 import ferroworks.core.Factory;
 import ferroworks.core.Proto;
+import ferroworks.core.Shape;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
 import ferroworks.core.node.Machine;
@@ -15,7 +16,7 @@ import java.io.IOException;
 /**
  * The control block of a steam turbine. Steam comes in through the input blocks in its walls. Superheated steam carries
  * more than three times the energy. Output blocks let the used steam out; without them, or when their pipe is full, it
- * blows off.
+ * blows off. The control block of a big steam engine works the same way, but takes only ordinary steam and uses it up.
  */
 public final class Turbine extends Machine implements Big, Generator {
     private final Factory f;
@@ -52,6 +53,11 @@ public final class Turbine extends Machine implements Big, Generator {
         return true;
     }
 
+    /** True for a big steam engine. */
+    public boolean isEngine() {
+        return body.shape == Shape.ENGINE;
+    }
+
     /** Most joules in one tick, with the steam that it gets. */
     public long most() {
         return flow() * joules(superheated ? hot : steam);
@@ -75,10 +81,11 @@ public final class Turbine extends Machine implements Big, Generator {
     @Override
     public void reshaped() {
         for (Port p : body.ports()) {
-            if (p.gives()) p.open(spent);
+            if (p.gives()) p.open(isEngine() ? Box.CLOSED : spent);
+            else if (isEngine()) p.open(steam);
             else p.either(steam, hot);
         }
-        ways = Ways.of(body.ports(), false, 0);
+        ways = Ways.of(body.ports(), false, isEngine() ? steam : 0);
         exhaust = Ways.of(body.ports(), true, spent);
         held = new long[ways.length];
         reserved = output = 0;
@@ -138,6 +145,6 @@ public final class Turbine extends Machine implements Big, Generator {
     @Override
     public void load(Factory f, DataInput in, int version) throws IOException {
         super.load(f, in, version);
-        body.load(in);
+        body.load(in, version);
     }
 }

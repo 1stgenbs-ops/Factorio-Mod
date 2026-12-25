@@ -3,7 +3,8 @@ package ferroworks.core;
 /**
  * The forms of big machines. Players build them out of single blocks and choose the size. Most of them are boxes: casing
  * on the edges, casing, glass or ports on the faces, the control block at the bottom in the middle of the front, and
- * inside what makes them work.
+ * inside what makes them work. The smallest ones are cubes of three blocks with one core, for machines that are that
+ * wide in the game this one follows. Machines that are two blocks wide there have a form of their own, {@link #JOINED}.
  *
  * <p>Cells are counted from 0: x across the front, y upwards, z from the front to the back.
  */
@@ -25,7 +26,19 @@ public enum Shape {
     /** A long belt from the front to the back, with a pair of arms at every second block. */
     LINE(new Size(5, 5, 9), new Size(5, 5, 25), new Size(5, 5, 13)),
     /** Full of battery cells. */
-    BANK(new Size(3, 3, 3), new Size(9, 9, 9), new Size(5, 5, 5));
+    BANK(new Size(3, 3, 3), new Size(9, 9, 9), new Size(5, 5, 5)),
+    /**
+     * Five equal machines that burn fuel, their control block, an input block and an output block. Two blocks wide on
+     * every side, so each of them may be anywhere.
+     */
+    JOINED(new Size(2, 2, 2)),
+    /** Cubes with one core. */
+    CENTRIFUGE(Cell.ROTOR), OVEN(Cell.HEATER), MIXER(Cell.STIRRER), STUDY(Cell.LENS), MINE(Cell.BIT), WELL(Cell.PLUNGER), BOILER(Cell.FIREBOX), EXCHANGER(Cell.TUBES),
+    /** A crankshaft from the front to the back. */
+    ENGINE(new Size(3, 3, 5));
+
+    /** How many small machines a cube is worth, how many machines are joined, and how many engines one with a crankshaft replaces. */
+    public static final int CUBE = 4, MEMBERS = 5, ENGINES = 8;
 
     public record Size(int width, int height, int depth) {
         public int volume() {
@@ -40,10 +53,15 @@ public enum Shape {
         /** Casing, glass or a port. */
         WALL,
         CONTROL, OPEN,
+        /** Any of the blocks that are joined, see {@link Shape#JOINED}. */
+        MEMBER,
         /** Beside a round machine. Anything may stand here. */
         OUTSIDE,
         /** Inner parts. Most of them may be left out, but only full groups count. */
-        COIL, TRAY, SHAFT, BLADE, FUEL, ROD, FIN, STIRRER, TRACK, ARM, CELL;
+        COIL, TRAY, SHAFT, BLADE, FUEL, ROD, FIN, STIRRER, TRACK, ARM, CELL,
+        /** The cores of cubes. A stirrer is one, too. */
+        ROTOR, HEATER, LENS, BIT, PLUNGER, FIREBOX, TUBES,
+        CRANK;
 
         public boolean inner() {
             return ordinal() > OUTSIDE.ordinal();
@@ -51,18 +69,41 @@ public enum Shape {
 
         /** Inner parts without which the machine is not complete. */
         public boolean needed() {
-            return this == SHAFT || this == TRACK;
+            return this == SHAFT || this == TRACK || this == CRANK;
         }
     }
 
     public final Size least, most;
     /** The size of a control block that was just placed. */
     public final Size first;
+    /** What is in the middle of a cube, or null for other forms. */
+    public final Cell core;
+
+    /** A form that has only one size. */
+    Shape(Size only) {
+        this(only, only, only);
+    }
+
+    Shape(Cell core) {
+        least = most = first = new Size(3, 3, 3);
+        this.core = core;
+    }
 
     Shape(Size least, Size most, Size first) {
         this.least = least;
         this.most = most;
         this.first = first;
+        core = null;
+    }
+
+    /** True for a form that has only one size. */
+    public boolean isFixed() {
+        return least.equals(most);
+    }
+
+    /** Whether the machine is not complete without this inner part. */
+    public boolean needs(Cell cell) {
+        return cell == core || cell.needed();
     }
 
     /** True when the front is as wide as the machine is deep. */
@@ -72,6 +113,7 @@ public enum Shape {
 
     /** The allowed size that is nearest to this one. The width is always odd, because the front has a middle. */
     public Size fit(Size s) {
+        if (isFixed()) return least;
         int width = clamp(s.width, least.width, most.width) | 1;
         int height = this == TURBINE ? width : clamp(s.height, least.height, most.height);
         // Fuel fills half of the inside.
@@ -86,11 +128,13 @@ public enum Shape {
     }
 
     public Cell cell(Size s, int x, int y, int z) {
+        if (this == JOINED) return Cell.MEMBER;
         if (z == 0 && y == 0 && x == s.width / 2) return Cell.CONTROL;
         if (this == COOLER) return round(s, x, y, z);
         int sides = (x == 0 || x == s.width - 1 ? 1 : 0) + (y == 0 || y == s.height - 1 ? 1 : 0) + (z == 0 || z == s.depth - 1 ? 1 : 0);
         if (sides > 1) return Cell.EDGE;
         if (sides == 1) return Cell.WALL;
+        if (core != null) return core;
         boolean middle = x == s.width / 2 && (this == TURBINE ? y == s.height / 2 : z == s.depth / 2);
         return switch (this) {
             case FURNACE -> y == 1 || middle ? Cell.OPEN : Cell.COIL;
@@ -100,6 +144,7 @@ public enum Shape {
             case VESSEL -> middle && y > 1 && y < s.height - 2 ? Cell.STIRRER : Cell.OPEN;
             case LINE -> y > 1 ? Cell.OPEN : x == s.width / 2 ? Cell.TRACK : z % 2 == 0 ? Cell.ARM : Cell.OPEN;
             case BANK -> Cell.CELL;
+            case ENGINE -> Cell.CRANK;
             default -> Cell.OPEN;
         };
     }
@@ -133,11 +178,11 @@ public enum Shape {
             case FURNACE -> s.height - 3;
             case TOWER, VESSEL -> s.height - 4;
             case TURBINE -> s.depth - 4;
-            case TANK -> 0;
             case REACTOR -> across * across;
             case COOLER -> s.height / 4;
             case LINE -> (s.depth - 3) / 2;
             case BANK -> s.height - 2;
+            default -> 0;
         };
     }
 
@@ -173,6 +218,9 @@ public enum Shape {
             case TURBINE -> (s.width == 9 ? 12 : 6) * n;
             case TANK -> (s.width - 2) * (s.height - 2) * (s.depth - 2);
             case REACTOR -> (n + neighbours(full, (s.width - 3) / 2)) * fuel(s);
+            case JOINED -> MEMBERS;
+            case ENGINE -> ENGINES;
+            default -> CUBE;
         };
     }
 

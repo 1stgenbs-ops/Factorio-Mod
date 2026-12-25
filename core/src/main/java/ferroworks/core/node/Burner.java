@@ -8,7 +8,7 @@ import java.io.IOException;
 
 /** Fuel slot of a machine that burns things. */
 public final class Burner {
-    /** Automation tops fuel up to this many items. Players can add a full stack. */
+    /** Automation tops fuel up to this many items for each machine. Players can add a full stack. */
     static final int AUTO_FUEL = 5;
 
     public int item;
@@ -34,8 +34,13 @@ public final class Burner {
     }
 
     public int accepts(Factory f, int fuel) {
+        return accepts(f, fuel, 1);
+    }
+
+    /** @param machines how many small machines burn it together */
+    public int accepts(Factory f, int fuel, int machines) {
         if (f.catalog.fuel(fuel) == 0 || count > 0 && item != fuel) return 0;
-        return Math.max(0, AUTO_FUEL - count);
+        return Math.max(0, AUTO_FUEL * machines - count);
     }
 
     public void insert(int fuel, int n) {

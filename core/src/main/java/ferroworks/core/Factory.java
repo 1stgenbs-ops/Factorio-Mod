@@ -277,7 +277,7 @@ public final class Factory {
             case PUMP -> new Pump(this, id, p, pos, dir);
             case PUMPJACK -> new Pumpjack(this, id, p, pos, dir);
             case BOILER -> new Boiler(this, id, p, pos, dir);
-            case ENGINE -> new Engine(this, id, p, pos, dir);
+            case ENGINE -> p.isControl() ? new Turbine(this, id, p, pos, dir) : new Engine(this, id, p, pos, dir);
             case COUPLER -> new Coupler(id, p, pos, dir, exit);
             case PORT -> new Port(id, p, pos, dir);
             case CASING, GLASS, INNER -> new Part(id, p, pos, dir);
@@ -348,6 +348,71 @@ public final class Factory {
     /** Lets a big machine look at its blocks again, for changes that the factory cannot see. */
     public void recheck(Body b) {
         loose.add(b);
+    }
+
+    /** Lets everything around this node look up again what it touches. */
+    public void relink(Node n) {
+        touchAround(n);
+    }
+
+    /**
+     * The control block of the larger machine that this place belongs to, or would belong to if it were finished. Of
+     * several, one that only has to be joined comes first, and then the nearest one. Null when there is none.
+     */
+    public Node controlFor(long pos) {
+        flush();
+        Node n = masterAt(pos);
+        if (n instanceof Port p && p.control() != null) return p.control();
+        if (n != null && n.proto.isControl()) return n;
+        Node best = null;
+        long least = Long.MAX_VALUE;
+        for (Body b : bodies) {
+            if (b.complete() || !b.covers(pos)) continue;
+            long far = apart(b.control.pos, pos) + (b.fault() == Body.Fault.APART ? 0 : FAR);
+            if (far >= least) continue;
+            best = b.control;
+            least = far;
+        }
+        for (Crafter c : controls) {
+            if (!c.machines().isEmpty() || !Halls.covers(c, pos)) continue;
+            long far = apart(c.pos, pos) + (Halls.gaps(this, c).none() ? 0 : FAR);
+            if (far >= least) continue;
+            best = c;
+            least = far;
+        }
+        return best;
+    }
+
+    /** More than any distance within a big machine. */
+    private static final int FAR = 1 << 20;
+
+    /** The square of the distance. */
+    private static long apart(long a, long b) {
+        long x = Pos.x(a) - Pos.x(b), y = Pos.y(a) - Pos.y(b), z = Pos.z(a) - Pos.z(b);
+        return x * x + y * y + z * z;
+    }
+
+    /** Makes one machine out of the blocks around this control block. Returns false when they do not fit yet. */
+    public boolean join(Node control) {
+        flush();
+        if (control instanceof Big b && b.body() != null) {
+            Body body = b.body();
+            body.settle(this);
+            flush();
+            if (body.fault() == Body.Fault.APART) {
+                body.join(true);
+                recheck(body);
+                flush();
+            }
+            return body.complete();
+        }
+        if (!(control instanceof Crafter c) || !c.proto.isHall()) return false;
+        if (c.machines().isEmpty() && Halls.gaps(this, c).none()) {
+            c.join(true);
+            hallsDirty = true;
+            flush();
+        }
+        return !c.machines().isEmpty();
     }
 
     public List<Lab> labs() {
@@ -443,6 +508,9 @@ public final class Factory {
             b.takeOver(this, (BeltNode) old, items, sink);
         } else {
             now.takeOver(this, old, sink);
+            // Looking another way, it would be the front of another place.
+            if (dir != old.dir && now instanceof Big b && b.body() != null && b.body().shape != Shape.JOINED) b.body().join(false);
+            if (dir != old.dir && now instanceof Crafter c) c.join(false);
             remove(old, (item, n) -> {});
         }
         add(now);
@@ -493,6 +561,8 @@ public final class Factory {
                 if (other != null) relink.add(other);
             }
         }
+        // Input and output blocks may look up or down.
+        for (int y = -1; y <= 1; y += 2) if (cells.get(Pos.add(n.pos, 0, y, 0)) instanceof Port p) relink.add(p);
     }
 
     private void flush() {

@@ -9,17 +9,20 @@ import ferroworks.core.belt.Belt;
 import ferroworks.core.belt.Belts;
 import ferroworks.core.fluid.Box;
 import ferroworks.core.fluid.FluidNode;
+import ferroworks.core.fluid.Ways;
 
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.function.IntPredicate;
 
 /**
  * Mines the deposit cells below it in turn and drops the ore in front. Uranium ore takes twice as long and a unit of
- * sulfuric acid for each piece, which electric drills take from a pipe at one of their other sides.
+ * sulfuric acid for each piece, which electric drills take from a pipe at one of their other sides. A big one mines
+ * below its middle and drops the ore in front of its output blocks.
  */
-public final class Drill extends Machine {
+public final class Drill extends Machine implements Big {
     /** How far below the machine deposits are found. */
     private static final int DEPTH = 3;
     private static final long NEEDED = 1000L * 1000 * FULL;
@@ -32,19 +35,91 @@ public final class Drill extends Machine {
     private int held;
     /** How many more of it cards and research have added. */
     private int more;
-    private Node target;
-    private Belt belt;
-    /** When to try again to hand the item over to something outside of the factory. */
-    private long retry;
+    private Outlet[] outlets = {};
+    /** The outlet that comes next. */
+    private int turn;
     private final Factory f;
     /** Shut unless there is uranium below. */
     private final Box[] boxes;
+    /** Where the acid comes in. */
+    private Box[] acid;
+    /** Only for big ones. */
+    private final Body body;
+
+    /** A place where ore comes out, and what is there. */
+    private static final class Outlet {
+        final long pos;
+        final Dir dir;
+        /** The output block that it belongs to, or null. */
+        final Port port;
+        Node target;
+        Belt belt;
+        /** When to try again to hand an item over to something outside of the factory. */
+        long retry;
+
+        Outlet(long from, Dir dir, Port port) {
+            pos = Pos.step(from, dir);
+            this.dir = dir;
+            this.port = port;
+        }
+    }
 
     public Drill(Factory f, long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);
         this.f = f;
-        boxes = burner != null ? Box.NONE : new Box[]{Box.of(this, Box.Flow.IN, 100 * ACID, Box.CLOSED, Dir.EAST, Dir.SOUTH, Dir.WEST)};
+        body = proto.shape() == null ? null : new Body(this);
+        boxes = acid = burner != null || body != null ? Box.NONE : new Box[]{Box.of(this, Box.Flow.IN, 100 * ACID, Box.CLOSED, Dir.EAST, Dir.SOUTH, Dir.WEST)};
+        if (body == null) outlets = new Outlet[]{new Outlet(pos, dir, null)};
+        tune();
     }
+
+    // ---- Big ones ----
+
+    @Override
+    public Body body() {
+        return body;
+    }
+
+    @Override
+    public void reshaped() {
+        outlets = body.ports().stream().filter(Port::gives).map(p -> new Outlet(p.pos, body.outward(p.pos), p)).toArray(Outlet[]::new);
+        turn = 0;
+        tune();
+        openPorts();
+        for (Outlet o : outlets) look(o);
+        changed();
+    }
+
+    /** Something was placed or taken away in front of an output block. */
+    @Override
+    public void beside(Port p) {
+        for (Outlet o : outlets) if (o.port == p) look(o);
+    }
+
+    @Override
+    public boolean shut() {
+        return body != null;
+    }
+
+    @Override
+    protected int cardMachines() {
+        return body == null ? 1 : body.units();
+    }
+
+    /** Lets acid in when there is uranium below. */
+    private void openPorts() {
+        int fluid = uranium() ? f.catalog.fluids.id("sulfuric_acid") : Box.CLOSED;
+        for (Port p : body.ports()) p.open(p.gives() ? Box.CLOSED : fluid);
+        acid = fluid == Box.CLOSED ? Box.NONE : Ways.of(body.ports(), false, fluid);
+        f.watcher.portsChanged(this);
+    }
+
+    /** The block above the middle of what it mines. */
+    private long middle() {
+        return body == null ? pos : Pos.step(pos, dir, -(body.size().depth() / 2));
+    }
+
+    // ---- What is around it ----
 
     @Override
     public Box[] boxes() {
@@ -55,48 +130,64 @@ public final class Drill extends Machine {
         return f.deposits.at(cell).item() == f.catalog.uranium;
     }
 
+    private boolean uranium() {
+        if (cells == null) survey(f);
+        for (long c : cells) if (isUranium(c)) return true;
+        return false;
+    }
+
     /** True when it stands over uranium and has a pipe for the acid. */
     public boolean needsAcid() {
-        return boxes.length > 0 && boxes[0].only() != Box.CLOSED;
+        return acid.length > 0 && acid[0].only() != Box.CLOSED;
     }
 
     /** Turns to the next cell that it can mine now. Returns false when all that is left is uranium and there is no acid. */
     private boolean aim() {
         for (int i = 0; i < cells.length; i++) {
             if (next >= cells.length) next = 0;
-            if (!isUranium(cells[next]) || needsAcid() && boxes[0].segment.amount >= ACID) return true;
+            if (!isUranium(cells[next]) || needsAcid() && Ways.hold(acid, ACID)) return true;
             next++;
         }
         return false;
     }
 
-    /** Where the ore comes out: in front of the machine. */
+    /** Where the ore of a small drill comes out: in front of the machine. */
     public long outputPos() {
         return Pos.step(pos, dir);
     }
 
+    private void look(Outlet o) {
+        o.belt = f.belts.at(o.pos);
+        o.target = o.belt == null ? f.partner(o.pos, o.dir.opposite()) : null;
+        o.retry = 0;
+    }
+
     @Override
     public void link(Factory f) {
-        belt = f.belts.at(outputPos());
-        target = belt == null ? f.partner(outputPos(), dir.opposite()) : null;
-        retry = 0;
-        if (cells == null) survey(f);
-        int acid = Box.CLOSED;
-        for (long c : cells) if (isUranium(c)) acid = f.catalog.fluids.id("sulfuric_acid");
-        if (boxes.length == 0 || acid == boxes[0].only()) return;
+        for (Outlet o : outlets) look(o);
+        boolean uranium = uranium();
+        if (body != null) {
+            if (uranium == needsAcid() || !body.hasPort(false)) return;
+            f.loosenFluids();
+            openPorts();
+            return;
+        }
+        int fluid = uranium ? f.catalog.fluids.id("sulfuric_acid") : Box.CLOSED;
+        if (boxes.length == 0 || fluid == boxes[0].only()) return;
         f.loosenFluids();
-        boxes[0].use(acid);
+        boxes[0].use(fluid);
         f.watcher.portsChanged(this);
     }
 
     private void survey(Factory f) {
         int b = proto.reach();
+        long middle = middle();
         long[] found = new long[(1 + 2 * b) * (1 + 2 * b) * DEPTH];
         int n = 0;
         for (int y = -1; y >= -DEPTH; y--) {
             for (int z = -b; z <= b; z++) {
                 for (int x = -b; x <= b; x++) {
-                    long p = Pos.add(pos, x, y, z);
+                    long p = Pos.add(middle, x, y, z);
                     if (f.deposits.amount(p) == 0) continue;
                     int item = f.deposits.at(p).item();
                     if (item != f.catalog.oil && (item != f.catalog.uranium || burner == null)) found[n++] = p;
@@ -125,7 +216,7 @@ public final class Drill extends Machine {
     @Override
     public long rate(Factory f) {
         if (ore() == 0) return 0;
-        long made = 60L * proto.speed() * cardSpeed() / 1000 * (1000 + allExtra()) / 1000;
+        long made = 60L * proto.speed() * cardMachines() * cardSpeed() / 1000 * (1000 + allExtra()) / 1000;
         return ore() == f.catalog.uranium ? made / 2 : made;
     }
 
@@ -153,10 +244,30 @@ public final class Drill extends Machine {
         changed();
     }
 
+    /** Inserters may take ore out of the output blocks of a big one. */
+    @Override
+    public int offers(IntPredicate wanted) {
+        return body != null && held != 0 && wanted.test(held) ? held : 0;
+    }
+
+    @Override
+    public int extract(int item, int max) {
+        if (body == null || held == 0 || item != held || max == 0) return 0;
+        int n = Math.min(max, 1 + more);
+        more -= n;
+        if (more >= 0) return n;
+        held = more = 0;
+        return n;
+    }
+
     @Override
     public void tick(Factory f) {
+        if (body != null && !body.complete()) {
+            rest(Status.INCOMPLETE);
+            return;
+        }
         if (held != 0 && !deliver(f)) {
-            rest(Status.OUTPUT_FULL);
+            rest(outlets.length == 0 ? Status.NO_OUTPUT_BLOCK : Status.OUTPUT_FULL);
             return;
         }
         if (cells == null) survey(f);
@@ -165,23 +276,24 @@ public final class Drill extends Machine {
             return;
         }
         if (!aim()) {
-            rest(Status.NO_INPUT);
+            rest(body == null || body.hasPort(false) ? Status.NO_INPUT : Status.NO_INPUT_BLOCK);
             return;
         }
-        progress += (long) work(f) * proto.speed() * cardSpeed() / 20;
+        progress += (long) work(f) * proto.speed() * cardMachines() * cardSpeed() / 20;
         while (aim()) {
             long cell = cells[next];
             boolean uranium = isUranium(cell);
             long needed = uranium ? 2 * NEEDED : NEEDED;
             if (progress < needed) return;
             progress -= needed;
-            if (uranium) boxes[0].segment.drain(ACID);
+            if (uranium) Ways.drain(acid, ACID);
             held = f.deposits.mine(cell);
             if (held == 0 || f.deposits.amount(cell) == 0) survey(f);
             else next++;
             more = held == 0 ? 0 : extra(allExtra());
             if (held != 0 && !deliver(f)) {
                 progress = 0;
+                changed();
                 return;
             }
             if (cells.length == 0) return;
@@ -190,7 +302,7 @@ public final class Drill extends Machine {
 
     /** Hands over what it holds. Returns true when nothing is left. */
     private boolean deliver(Factory f) {
-        while (handOver(f)) {
+        while (handOver()) {
             if (more == 0) {
                 held = 0;
                 return true;
@@ -200,16 +312,25 @@ public final class Drill extends Machine {
         return false;
     }
 
-    private boolean handOver(Factory f) {
-        if (belt != null) {
-            if (!f.belts.put(belt, Belts.nearLane(belt, dir), held)) return false;
-        } else if (f.time() >= retry && target != null && target.accepts(held) > 0) {
-            target.insert(held, 1);
-        } else {
-            if (f.time() >= retry && target != null && target.silent()) retry = f.time() + LOOK;
-            return false;
+    /** Hands one item to the next outlet that has room for it. */
+    private boolean handOver() {
+        for (int i = 0; i < outlets.length; i++) {
+            Outlet o = outlets[turn];
+            turn = (turn + 1) % outlets.length;
+            if ((o.port == null || o.port.passes(held)) && handOver(o)) return true;
         }
-        return true;
+        return false;
+    }
+
+    private boolean handOver(Outlet o) {
+        if (o.belt != null) return f.belts.put(o.belt, Belts.nearLane(o.belt, o.dir), held);
+        if (f.time() < o.retry || o.target == null) return false;
+        if (o.target.accepts(held) > 0) {
+            o.target.insert(held, 1);
+            return true;
+        }
+        if (o.target.silent()) o.retry = f.time() + LOOK;
+        return false;
     }
 
     @Override
@@ -226,6 +347,9 @@ public final class Drill extends Machine {
         saveItem(f, out, held);
         out.writeInt(more);
         Box.save(f, boxes, out);
+        if (body == null) return;
+        body.save(out);
+        out.writeInt(turn);
     }
 
     @Override
@@ -236,5 +360,8 @@ public final class Drill extends Machine {
         held = loadItem(f, in);
         if (version >= 5) more = in.readInt();
         if (version >= 6) Box.load(f, boxes, in);
+        if (body == null) return;
+        body.load(in, version);
+        turn = in.readInt();
     }
 }

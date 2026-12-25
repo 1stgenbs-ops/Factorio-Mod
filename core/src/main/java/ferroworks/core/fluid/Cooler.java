@@ -82,6 +82,6 @@ public final class Cooler extends Node implements Big {
 
     @Override
     public void load(Factory f, DataInput in, int version) throws IOException {
-        body.load(in);
+        body.load(in, version);
     }
 }

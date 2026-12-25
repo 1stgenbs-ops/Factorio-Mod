@@ -145,6 +145,26 @@ public final class CombatTests {
         });
     }
 
+    /** A giant machine has many blocks, but one explosion hurts it only once, and only where the world allows it. */
+    @GameTest(template = "large", batch = "combat_giant", timeoutTicks = 100)
+    public static void explosionHurtsAGiantOnce(GameTestHelper h) {
+        Node giant = GiantTests.giant(h);
+        GameRules rules = h.getLevel().getGameRules();
+        var server = h.getLevel().getServer();
+        toss(h, ThrownItem.Kind.GRENADE, new BlockPos(5, 3, 4));
+        h.runAtTickTime(30, () -> {
+            h.assertTrue(giant.damage == 0, "it was hit for " + giant.damage);
+            rules.getRule(WorldRules.WEAPONS_MACHINES).set(true, server);
+            // On the other side, because there is a hole on this one.
+            toss(h, ThrownItem.Kind.GRENADE, new BlockPos(9, 3, 4));
+        });
+        h.runAtTickTime(60, () -> {
+            rules.getRule(WorldRules.WEAPONS_MACHINES).set(false, server);
+            h.assertTrue(giant.damage == 35, "one grenade took " + giant.damage);
+            h.succeed();
+        });
+    }
+
     /** Bullets go through two panes at once and need a while for wood. Machines behind it stay whole. */
     @GameTest(template = "empty", batch = "combat_glass", timeoutTicks = 200)
     public static void bulletsBreakGlassAndWood(GameTestHelper h) {

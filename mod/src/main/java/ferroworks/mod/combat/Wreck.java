@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.IceBlock;
 import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -47,6 +48,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -204,10 +206,15 @@ final class Wreck {
         boolean machines = machinesToo(level);
         Set<BlockPos> hit = new HashSet<>();
         Explosion e = new Explosion(level, direct, Shots.source(level, Shots.BLAST, direct, by), new ExplosionDamageCalculator() {
+            /** Asked for every block that the explosion gets to. Our machines have health of their own, so getting there is enough. */
+            @Override
+            public Optional<Float> getBlockExplosionResistance(Explosion e, BlockGetter in, BlockPos pos, BlockState s, FluidState fluid) {
+                if (machines && s.getBlock() instanceof MachineBlock) hit.add(pos);
+                return super.getBlockExplosionResistance(e, in, pos, s, fluid);
+            }
+
             @Override
             public boolean shouldBlockExplode(Explosion e, BlockGetter in, BlockPos pos, BlockState s, float left) {
-                // Our machines have health of their own.
-                if (machines && s.getBlock() instanceof MachineBlock) hit.add(pos);
                 return !(s.getBlock() instanceof MachineBlock) && !spared(level, s);
             }
 
@@ -232,7 +239,8 @@ final class Wreck {
         e.finalizeExplosion(false);
         SwarmLevel swarm = FactoryLevel.get(level).swarm;
         gone.forEach(swarm::changed);
-        for (BlockPos b : hit) if (!(by instanceof Player p) || level.mayInteract(p, b)) swarm.shootMachine(b, damage);
+        if (by instanceof Player p) hit.removeIf(b -> !level.mayInteract(p, b));
+        swarm.blastMachines(hit, damage);
     }
 
     // ---- Poison ----

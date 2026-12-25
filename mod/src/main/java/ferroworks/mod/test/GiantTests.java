@@ -61,7 +61,7 @@ public final class GiantTests {
     }
 
     /** The control block is above a seep at 7, 1, 2, and the machine reaches to the south from there. */
-    private static Pumpjack giant(GameTestHelper h) {
+    static Pumpjack giant(GameTestHelper h) {
         h.setBlock(7, 1, 2, Content.OIL_SEEP.get());
         Player p = holding(h, "giant_pumpjack", 1);
         h.assertTrue(click(h, p, 7, 1, 2, Direction.UP), "it can be placed");

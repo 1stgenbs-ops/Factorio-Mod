@@ -364,6 +364,8 @@ public final class FactoryTests {
         h.assertTrue(hive.nestsIn(Cell.at(at.getX(), at.getZ())).stream().anyMatch(n -> n.x == at.getX() && n.z == at.getZ()), "the nest is known");
         for (int x = 0; x < 9; x++) for (int z = 0; z < 6; z++) h.setBlock(x, 1, z, Blocks.STONE);
         Skitter s = h.spawn(Content.SKITTERS.get(Species.SMALL).get(), new BlockPos(5, 2, 2));
+        // The turret may begin with the nest, and until that is gone the enemy would walk out of sight.
+        s.setNoAi(true);
         Node turret = put(h, "gun_turret", 1, 2, 2, Direction.EAST);
         give(h, turret, ours("magazine"), 10);
         h.succeedWhen(() -> {

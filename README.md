@@ -6,7 +6,7 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 - `core/` is the factory simulation in plain Java, without Minecraft classes. It keeps running while chunks are unloaded.
 - `mod/` connects it with Minecraft: blocks, screens, drawing, ore generation and blueprints.
 - `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its parts for weapons, enemies and small machines are in `tools/combat.py`,
-  `tools/enemies.py` and `tools/small_machines.py`, those of version 0.9.0 in `tools/late.py`.
+  `tools/enemies.py` and `tools/small_machines.py`, those of version 0.9.0 in `tools/late.py`, and those of the 2 x 2 x 2 and 3 x 3 x 3 machines in `tools/large_machines.py`.
 - `bridges/` is a second, optional mod file with closer ties to other mods. Its data comes from `tools/bridges.py`.
 
 Every item places exactly one block. Larger machines, such as the assembly hall, are built out of single blocks.
@@ -20,7 +20,7 @@ After red, green and blue come purple packs, made of rails, an electric furnace 
 structures, processing units and flying robot frames. Rails have no other use before there are trains.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all`.
 
-**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 24 steps.
+**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 25 steps.
 
 **Machine windows:** each window says what is wrong when a machine stands still, how much it makes per minute and how much power it uses.
 Assemblers sort their recipes into tabs and have a search. Everything costs the same in an assembler as by hand. Furnaces also take
@@ -84,15 +84,45 @@ a poison capsule leaves a cloud that armour does not help against, and a slowdow
 Explosions hurt enemies, nests and careless players, but never break blocks. Damage, recipes and technologies follow Factorio, the
 ranges are shorter.
 
+**Joining wrench:** every larger machine is put together out of single blocks and then right-clicked once with a joining wrench, on any
+of its blocks. If something is missing or in the way, the click says what and where. A machine that loses a block stands still, and
+goes on by itself when the block is back. Copies made with a blueprint need no wrench, and neither do machines that were
+finished before version 0.9.1. Nothing joins on its own, so rows of furnaces stay single furnaces.
+
+**Joined furnaces:** five stone furnaces, or five steel ones, become one machine of 2 x 2 x 2 blocks together with a furnace bank
+control, an input block and an output block. Each of the eight may be in any place. One input block then feeds all five with ore and fuel, and
+the whole bank burns 20% less. Five alloy kilns work the same way with a kiln bank control. None of this needs research. To get from
+stone to steel, place steel furnaces onto the old ones. The bank waits until all five are of one kind.
+
+**Large machines:** most single machines have a larger version of 3 x 3 x 3 blocks, which needs its own technology: casing on the edges,
+casing, glass or input and output blocks in the middle of the faces, the control block at the bottom of the front and one core in the middle.
+An empty blueprint on the control block shows and adds the rest. Single machines keep working next to them.
+
+| | Core | Worth |
+|---|---|---|
+| Large electric furnace | heating core | 4 electric furnaces |
+| Large electric drill | drill head | 4 electric drills |
+| Large lab | research lens | 4 labs |
+| Large pumpjack | pump plunger | 4 pumpjacks |
+| Large chemical plant | stirrer | 4 chemical plants |
+| Large centrifuge | centrifuge rotor | 4 centrifuges |
+| Large boiler | firebox | 4 boilers |
+| Large heat exchanger | tube bundle | 4 heat exchangers |
+| Large steam engine, 3 x 3 x 5 | three crankshafts in a row | 8 steam engines |
+
+Those that run on electricity use 20% less than the small machines they replace. The input block of a large heat exchanger takes heat where a heat
+pipe meets it, and water everywhere else.
+
 **Assembly hall:** 3 x 3 x 3 blocks with a control block in the middle of the front, 17 assemblers inside and corners of alloy
 frames. Two of the corners are an input block and an output block. They move nothing themselves: inserters, hoppers and pipes
 put ingredients into the input block and take products out of the output block. The rest of the hall is closed to them. Use
-more of these blocks when one is not enough, and click one with an item to let only that item through.
+more of these blocks when one is not enough, and click one with an item to let only that item through. Both blocks are made of
+iron and need no research.
 
 **Big machines:** the blast furnace, chemical reactor, assembly line, battery bank, distillation tower, steam turbine, big tank, nuclear reactor
 and cooling tower are built out of single blocks. Edges are casing. Faces are casing, glass or ports. The control block sits at the bottom in the middle of the front, and
 its screen sets the size and says which block is missing. An empty blueprint on the control block shows the whole machine, and
-a click builds it from the inventory. Only full layers inside count.
+a click builds it from the inventory. Then it only has to be joined. Only full layers inside count.
 
 | | Size (width x height x depth) | Inside | Worth |
 |---|---|---|---|

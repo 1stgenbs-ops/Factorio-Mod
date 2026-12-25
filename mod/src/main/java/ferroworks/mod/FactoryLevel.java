@@ -420,6 +420,11 @@ public final class FactoryLevel {
     public void removed(BlockPos pos) {
         Node n = factory.at(pos.asLong());
         if (quiet) return;
+        if (n instanceof ferroworks.core.rail.Rail) {
+            // The rolling stock on a rail that is broken is left as items, together with what is in it.
+            ferroworks.core.rail.RollingStock car = factory.railway.onRail(pos.asLong());
+            if (car != null) pop(pos, Content.id(factory.catalog, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(Ferroworks.id(car.proto.name()))), 1);
+        }
         Node control = factory.whole(n);
         Body b = wholeBody(control);
         if (b != null) {
@@ -653,19 +658,23 @@ public final class FactoryLevel {
     }
 
     private void restyleAround(Node n) {
-        if (!(n instanceof BeltNode) && n.boxes().length == 0) return;
+        if (!(n instanceof BeltNode) && !(n instanceof ferroworks.core.rail.Rail) && n.boxes().length == 0) return;
         for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) restyle.add(Pos.add(n.pos, x, y, z));
     }
 
     private void restyle(long cell) {
         Node n = factory.at(cell);
-        if (n == null || n.proto.kind() != Kind.BELT && n.proto.kind() != Kind.PIPE && n.proto.kind() != Kind.HEAT_PIPE) return;
+        if (n == null || n.proto.kind() != Kind.BELT && n.proto.kind() != Kind.PIPE && n.proto.kind() != Kind.HEAT_PIPE && n.proto.kind() != Kind.RAIL) return;
         BlockPos pos = BlockPos.of(cell);
         if (!level.hasChunkAt(pos)) return;
         BlockState s = level.getBlockState(pos), now = s;
         if (!(s.getBlock() instanceof MachineBlock)) return;
         if (n instanceof BeltNode b) {
             now = s.setValue(MachineBlock.SHAPE, shape(b.belt));
+        } else if (n instanceof ferroworks.core.rail.Rail) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                now = now.setValue(MachineBlock.side(d), factory.railway.rail(Pos.step(cell, Dir.valueOf(d.name()))));
+            }
         } else if (n instanceof FluidNode f) {
             factory.segments();
             for (Direction d : Direction.values()) {
@@ -691,7 +700,7 @@ public final class FactoryLevel {
         for (int i = (int) (factory.time() % 20); i < nodes.size(); i += 20) {
             Node n = nodes.get(i);
             boolean heat = n.proto.kind() == Kind.HEAT_PIPE, fuel = n instanceof Part p && p.cell == Shape.Cell.FUEL;
-            if (!(n instanceof Machine || n instanceof Reactor || n instanceof Cooler || n instanceof Combinator || fuel) || !loaded.contains(chunk(n))) continue;
+            if (!(n instanceof Machine || n instanceof Reactor || n instanceof Cooler || n instanceof Combinator || n instanceof ferroworks.core.rail.RailSignal || fuel) || !loaded.contains(chunk(n))) continue;
             BlockPos pos = BlockPos.of(n.pos);
             BlockState s = level.getBlockState(pos);
             // Glass and leaves let the light through.
@@ -706,6 +715,7 @@ public final class FactoryLevel {
             // A laser turret glows while its capacitor holds a shot, a flamethrower turret while it has oil.
             if (n instanceof LaserTurret laser) on = laser.charge() >= LaserTurret.SHOT;
             if (n instanceof FlameTurret flame) on = flame.status != Node.Status.NO_FUEL;
+            if (n instanceof ferroworks.core.rail.RailSignal rs) on = rs.green;
             if (n instanceof Combinator c) {
                 if (c.directional()) on = !factory.circuits.output(c).isEmpty();
                 else {
@@ -833,6 +843,66 @@ public final class FactoryLevel {
     }
 
     private long sentCircuits = -1;
+    private Packets.Trains sentTrains;
+
+    /** Tells clients where the rolling stock is, and players what the train window that they have open shows. */
+    private void syncTrains() {
+        if (level.players().isEmpty()) return;
+        List<Packets.Trains.Info> cars = new ArrayList<>();
+        for (ferroworks.core.rail.RollingStock c : factory.railway.stock()) {
+            double[] at = factory.railway.pose(c, 0);
+            int kind = c.locomotive() ? 0 : c.cargo() ? 1 : 2;
+            int fill = c.fluidWagon() ? (int) (c.fluidAmount * 100 / Math.max(1, c.capacity())) : 0;
+            cars.add(new Packets.Trains.Info(c.id, kind, (int) Math.round(at[0] * 64), (int) Math.round(at[1] * 64), (int) Math.round(at[2] * 64),
+                    (int) Math.round(at[3]), factory.railway.moving(c), fill));
+        }
+        Packets.Trains now = new Packets.Trains(cars);
+        if (!now.equals(sentTrains)) {
+            sentTrains = now;
+            PacketDistributor.sendToPlayersInDimension(level, now);
+        }
+        for (ServerPlayer p : level.players()) {
+            if (!(p.containerMenu instanceof ferroworks.mod.menu.TrainMenu menu)) continue;
+            Packets.TrainState state = trainState(menu);
+            if (!state.equals(sentTrainStates.get(p))) {
+                sentTrainStates.put(p, state);
+                PacketDistributor.sendToPlayer(p, state);
+            }
+        }
+        sentTrainStates.keySet().removeIf(p -> p.isRemoved() || !(p.containerMenu instanceof ferroworks.mod.menu.TrainMenu));
+    }
+
+    private final Map<ServerPlayer, Packets.TrainState> sentTrainStates = new java.util.IdentityHashMap<>();
+
+    private Packets.TrainState trainState(ferroworks.mod.menu.TrainMenu menu) {
+        List<String> stops = new ArrayList<>();
+        if (menu.kind == ferroworks.mod.menu.TrainMenu.STOP) {
+            ferroworks.core.rail.TrainStop s = menu.stop();
+            String train = "";
+            if (s != null) for (long rail : factory.railway.railsOf(s)) {
+                ferroworks.core.rail.RollingStock c = factory.railway.at(rail);
+                if (c != null) {
+                    train = Component.translatable(c.parked() ? "message.ferroworks.train.stop_parked" : "message.ferroworks.train.stop_passing",
+                            c.train.cars.size()).getString();
+                    break;
+                }
+            }
+            if (train.isEmpty()) train = Component.translatable("message.ferroworks.train.stop_none").getString();
+            return new Packets.TrainState(s == null ? "" : s.name(), "", stops, new int[0], new int[0], train);
+        }
+        ferroworks.core.rail.RollingStock car = menu.car();
+        if (car == null) return new Packets.TrainState("", "", stops, new int[0], new int[0], "");
+        ferroworks.core.rail.Train t = car.train;
+        int[] waits = new int[t.schedule.size()], seconds = new int[t.schedule.size()];
+        for (int i = 0; i < t.schedule.size(); i++) {
+            stops.add(t.schedule.get(i).name());
+            waits[i] = t.schedule.get(i).condition().ordinal();
+            seconds[i] = t.schedule.get(i).seconds();
+        }
+        String status = Component.translatable("message.ferroworks.train.state." + t.state.name().toLowerCase(java.util.Locale.ROOT)).getString();
+        return new Packets.TrainState("", status, stops, waits, seconds, "");
+    }
+
     private final Map<ServerPlayer, Packets.CircuitState> sentStates = new java.util.IdentityHashMap<>();
 
     /** Tells clients about circuit wires when they change, and players about the circuits of the machine whose window they have open. */
@@ -869,6 +939,7 @@ public final class FactoryLevel {
 
     private void sync() {
         robots.sync();
+        syncTrains();
         Set<Long> chunks = new LinkedHashSet<>(gone.keySet());
         chunks.addAll(added.keySet());
         for (long c : chunks) {
@@ -945,6 +1016,22 @@ public final class FactoryLevel {
             PacketDistributor.sendToPlayer(sp, new ferroworks.mod.net.Packets.Preview(big.body().control.pos, false));
             Component problem = Bodies.fault(factory, n);
             if (problem != null) player.displayClientMessage(problem, true);
+        }
+        if (n instanceof ferroworks.core.rail.Rail) {
+            ferroworks.core.rail.RollingStock car = factory.railway.at(n.pos);
+            if (car == null) return InteractionResult.PASS;
+            if (player.isSecondaryUseActive()) {
+                // Sneaking takes the locomotive or wagon back.
+                pop(pos, Content.id(factory.catalog, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(Ferroworks.id(car.proto.name()))), 1);
+                factory.railway.remove(car, (item, count) -> pop(pos, item, count));
+                return InteractionResult.CONSUME;
+            }
+            ferroworks.mod.menu.TrainMenu.open(player, factory, car.locomotive() || !(car.train.locomotive() != null) ? car : car);
+            return InteractionResult.CONSUME;
+        }
+        if (n instanceof ferroworks.core.rail.TrainStop stop) {
+            ferroworks.mod.menu.TrainMenu.open(player, factory, stop);
+            return InteractionResult.CONSUME;
         }
         if (NodeMenu.hasMenu(n.proto)) {
             NodeMenu.open(player, factory, n);

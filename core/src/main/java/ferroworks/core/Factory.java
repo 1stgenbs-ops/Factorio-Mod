@@ -40,6 +40,10 @@ import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.power.PowerNet;
 import ferroworks.core.power.Solar;
+import ferroworks.core.rail.Rail;
+import ferroworks.core.rail.RailSignal;
+import ferroworks.core.rail.Railway;
+import ferroworks.core.rail.TrainStop;
 import ferroworks.core.robot.Fleet;
 import ferroworks.core.robot.LogisticChest;
 import ferroworks.core.robot.Roboport;
@@ -133,6 +137,8 @@ public final class Factory {
     public final Fleet fleet = new Fleet(this);
     /** Red and green circuit wires, and the signals on them. */
     public final Circuits circuits = new Circuits(this);
+    /** Rails, train stops, rail signals and rolling stock. */
+    public final Railway railway = new Railway(this);
 
     private final Map<Long, Node> cells = new HashMap<>();
     private final Map<Long, Node> byId = new HashMap<>();
@@ -197,6 +203,10 @@ public final class Factory {
     /** What a machine that touches this side of a cell gives items to and takes them from, or null. */
     public Node partner(long pos, Dir side) {
         Node n = cells.get(pos);
+        if (n instanceof Rail) {
+            ferroworks.core.rail.RollingStock wagon = railway.parkedCargo(pos);
+            return wagon == null ? n : wagon;
+        }
         return n == null ? outside.at(pos, side) : n.shut() ? null : n;
     }
 
@@ -302,6 +312,10 @@ public final class Factory {
             case BEACON -> new Beacon(this, id, p, pos, dir);
             case ROBOPORT -> new Roboport(this, id, p, pos, dir);
             case COMBINATOR -> new Combinator(id, p, pos, dir);
+            case RAIL -> new Rail(id, p, pos, dir);
+            case TRAIN_STOP -> new TrainStop(id, p, pos, dir);
+            case RAIL_SIGNAL -> new RailSignal(id, p, pos, dir);
+            case LOCOMOTIVE, CARGO_WAGON, FLUID_WAGON -> throw new IllegalArgumentException(p.name() + " is placed on rails");
         };
     }
 
@@ -344,6 +358,7 @@ public final class Factory {
         powerDirty |= matters(n);
         beaconsDirty |= n.proto.slots() > 0;
         fleet.came(n);
+        railway.came(n);
         touchAround(n);
     }
 
@@ -460,6 +475,12 @@ public final class Factory {
     public void remove(Node n, Node.ItemSink sink) {
         if (byId.remove(n.id) == null) return;
         n.drops(this, sink);
+        if (n instanceof Rail) {
+            ferroworks.core.rail.RollingStock car = railway.onRail(n.pos);
+            if (car != null) {
+                railway.remove(car, sink);
+            }
+        }
         circuits.removed(n.pos);
         cells.remove(n.pos);
         nodes.remove(n);
@@ -509,6 +530,7 @@ public final class Factory {
         powerDirty |= matters(n);
         beaconsDirty |= n.proto.slots() > 0;
         fleet.went(n);
+        railway.went(n);
         relink.remove(n);
         touchAround(n);
     }
@@ -645,6 +667,7 @@ public final class Factory {
         belts.tick();
         pollution.tick(nodes, time);
         fleet.tick();
+        railway.tick();
         time++;
     }
 }

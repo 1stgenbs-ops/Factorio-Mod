@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "S S",
+    "SIS",
+    "S S"
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:cobblestone"
+    },
+    "I": {
+      "item": "ferroworks:train_rail"
+    }
+  },
+  "result": {
+    "id": "ferroworks:rail",
+    "count": 2
+  }
+}

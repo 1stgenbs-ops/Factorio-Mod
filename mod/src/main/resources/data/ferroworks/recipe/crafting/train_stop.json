@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:small_pole",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:train_stop",
+      "count": 1
+    }
+  ]
+}

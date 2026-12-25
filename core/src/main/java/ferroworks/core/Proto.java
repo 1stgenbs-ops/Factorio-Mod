@@ -49,7 +49,11 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         REACTOR, COOLER, HEAT_PIPE, EXCHANGER,
         SOLAR, BATTERY, MOVER, BEACON, ROBOPORT,
         /** Constant, arithmetic and decider combinators of the circuit network. */
-        COMBINATOR
+        COMBINATOR,
+        /** Rails, train stops and rail signals. */
+        RAIL, TRAIN_STOP, RAIL_SIGNAL,
+        /** Rolling stock, which is no block but stands on rails. */
+        LOCOMOTIVE, CARGO_WAGON, FLUID_WAGON
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -284,6 +288,20 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** A combinator of the circuit network. The kind is in the category: empty for a constant combinator. */
     public static Proto combinator(String name, String kind) {
         return new Proto(name, Kind.COMBINATOR, 0, 0, false, 0, 0, 0, kind, 0);
+    }
+
+    /** A rail, a train stop or a rail signal. */
+    public static Proto railway(String name, Kind kind) {
+        return new Proto(name, kind, 0, 0, false, 0, 0, 0, "", 0);
+    }
+
+    /**
+     * A locomotive, cargo wagon or fluid wagon.
+     *
+     * @param slots cargo wagon: how many stacks fit in. Fluid wagon: how much fluid fits in, in units
+     */
+    public static Proto rolling(String name, Kind kind, int slots) {
+        return new Proto(name, kind, 0, 0, kind == Kind.LOCOMOTIVE, 0, 0, slots, "", 0);
     }
 
     /** An underground pipe. @param reach blocks to the other end */

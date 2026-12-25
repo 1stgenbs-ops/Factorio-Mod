@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:rail_signal",
+  "requires": [
+    "ferroworks:railway",
+    "ferroworks:circuit_network"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:rail_signal"
+  ]
+}

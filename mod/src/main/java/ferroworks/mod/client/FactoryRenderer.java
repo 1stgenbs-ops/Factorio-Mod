@@ -128,6 +128,7 @@ final class FactoryRenderer {
             string(f);
         }
         for (Wire w : wires) if (visible(w.a.pos, w.a.proto.reach() / 2.0, WIRE_RANGE, view)) wire(w, wire);
+        circuitWires(wire, view);
         buffers.endBatch(type);
         // What one can see through comes last.
         type = RenderType.translucentMovingBlock();
@@ -512,6 +513,47 @@ final class FactoryRenderer {
     }
 
     // ---- Wires ----
+
+    /** Red and green circuit wires, hanging between the blocks that they join. */
+    private void circuitWires(TextureAtlasSprite s, Frustum view) {
+        long[] list = ClientFactory.INSTANCE.circuitWires;
+        Factory f = ClientFactory.INSTANCE.factory();
+        for (int i = 0; i + 2 < list.length; i += 3) {
+            long a = list[i], b = list[i + 1];
+            int flags = (int) list[i + 2];
+            if (!visible(a, 8, WIRE_RANGE, view) && !visible(b, 8, WIRE_RANGE, view)) continue;
+            float y0 = (float) (Pos.y(a) - cy) + attach(f, a, flags & 1), y1 = (float) (Pos.y(b) - cy) + attach(f, b, flags >> 1 & 1);
+            float x0 = (float) (Pos.x(a) - cx) + 0.5F, z0 = (float) (Pos.z(a) - cz) + 0.5F;
+            float dx = Pos.x(b) - Pos.x(a), dy = y1 - y0, dz = Pos.z(b) - Pos.z(a);
+            // Red and green wires hang side by side when both join the same blocks.
+            float side = (flags >> 2 & 1) == 0 ? -0.06F : 0.06F;
+            float flat = Mth.sqrt(dx * dx + dz * dz);
+            float ox = flat < 1E-4F ? side : -dz / flat * side, oz = flat < 1E-4F ? 0 : dx / flat * side;
+            float sag = 0.04F * flat;
+            tint = (flags >> 2 & 1) == 0 ? 0xD93B3B : 0x35B84B;
+            int light = light(Pos.add(a, 0, 1, 0)), parts = 8;
+            float lx = x0 + ox, ly = y0, lz = z0 + oz;
+            for (int k = 1; k <= parts; k++) {
+                float t = (float) k / parts, px = x0 + ox + dx * t, py = y0 + dy * t - sag * 4 * t * (1 - t), pz = z0 + oz + dz * t;
+                beam(lx, ly, lz, px, py, pz, 0.018F, s, light);
+                lx = px;
+                ly = py;
+                lz = pz;
+            }
+            tint = 0xFFFFFF;
+        }
+    }
+
+    /** How high a circuit wire is fixed: at the top of a pole, on the output side of a combinator, or on top of a machine. */
+    private float attach(Factory f, long pos, int side) {
+        Node n = f.at(pos);
+        if (n instanceof Pole p) return top(p) - 0.15F;
+        if (n instanceof ferroworks.core.node.Combinator c && c.directional()) {
+            // The output is at the front, the input at the back.
+            return 0.75F;
+        }
+        return 0.9F;
+    }
 
     /** Where wires are fixed to a pole. Under a ceiling the top of the pole is hidden, so they start below it. */
     private float top(Pole p) {

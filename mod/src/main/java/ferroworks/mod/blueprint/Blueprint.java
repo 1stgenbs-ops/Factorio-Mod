@@ -62,8 +62,17 @@ import java.util.function.ToIntBiFunction;
  * @param corner set between the first and the second click
  * @param turns  quarter turns clockwise for the next paste
  */
-public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> blocks, int turns) {
-    public static final Blueprint EMPTY = new Blueprint(Optional.empty(), BlockPos.ZERO, List.of(), 0);
+public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> blocks, int turns, List<Wire> wires) {
+    /** A circuit wire between two blocks of the copy, by their offsets, with the side of each and the colour. */
+    public record Wire(BlockPos a, BlockPos b, int sides) {
+        static final Codec<Wire> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("a").forGetter(Wire::a), BlockPos.CODEC.fieldOf("b").forGetter(Wire::b),
+                Codec.INT.optionalFieldOf("sides", 0).forGetter(Wire::sides)).apply(i, Wire::new));
+        static final StreamCodec<RegistryFriendlyByteBuf, Wire> STREAM = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Wire::a, BlockPos.STREAM_CODEC, Wire::b, ByteBufCodecs.VAR_INT, Wire::sides, Wire::new);
+    }
+
+    public static final Blueprint EMPTY = new Blueprint(Optional.empty(), BlockPos.ZERO, List.of(), 0, List.of());
     /** Longest side of the copied area, and most blocks in it. */
     public static final int MAX_SIDE = 32, MAX_BLOCKS = 4096;
 
@@ -78,7 +87,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
      * @param rules what else robots do for a logistic chest: 1 to bring from buffer chests, 2 to carry away the rest
      * @param apart true for the control block of a larger machine that nobody has joined yet
      */
-    public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards, List<Ask> asks, int rules, boolean apart) {
+    public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards, List<Ask> asks, int rules, boolean apart, String circuit) {
         /** One item that a logistic chest asks for. */
         public record Ask(String item, int count) {
             static final Codec<Ask> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -87,9 +96,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                     .apply(ByteBufCodecs.list(LogisticChest.REQUESTS));
         }
 
-        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0, false);
+        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0, false, "");
         /** For a control block whose machine the player still has to join. */
-        static final Settings APART = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0, true);
+        static final Settings APART = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0, true, "");
         public static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.optionalFieldOf("recipe", "").forGetter(Settings::recipe),
                 Codec.STRING.optionalFieldOf("filter", "").forGetter(Settings::filter),
@@ -100,7 +109,8 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cards", Map.of()).forGetter(Settings::cards),
                 Ask.CODEC.sizeLimitedListOf(LogisticChest.REQUESTS).optionalFieldOf("asks", List.of()).forGetter(Settings::asks),
                 Codec.INT.optionalFieldOf("rules", 0).forGetter(Settings::rules),
-                Codec.BOOL.optionalFieldOf("apart", false).forGetter(Settings::apart)).apply(i, Settings::new));
+                Codec.BOOL.optionalFieldOf("apart", false).forGetter(Settings::apart),
+                Codec.STRING.optionalFieldOf("circuit", "").forGetter(Settings::circuit)).apply(i, Settings::new));
         private static final StreamCodec<ByteBuf, Map<String, Integer>> CARDS = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT, 64);
         static final StreamCodec<RegistryFriendlyByteBuf, Settings> STREAM = StreamCodec.of((b, s) -> {
             b.writeUtf(s.recipe);
@@ -113,7 +123,8 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             Ask.STREAM.encode(b, s.asks);
             b.writeByte(s.rules);
             b.writeBoolean(s.apart);
-        }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b), Ask.STREAM.decode(b), b.readByte(), b.readBoolean()));
+            b.writeUtf(s.circuit);
+        }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b), Ask.STREAM.decode(b), b.readByte(), b.readBoolean(), b.readUtf()));
 
         public static Settings of(Factory f, Node n) {
             if (n == null) return NONE;
@@ -135,17 +146,18 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 rules = (c.fromBuffers() ? 1 : 0) | (c.clears() ? 2 : 0);
             }
             boolean apart = n instanceof Big b && b.body() != null ? !b.body().joined() : n instanceof Crafter c && c.proto.isHall() && !c.joined();
-            Settings s = new Settings(recipe, filter, fluid, limit, first, size, Map.copyOf(cards), List.copyOf(asks), rules, apart);
+            Settings s = new Settings(recipe, filter, fluid, limit, first, size, Map.copyOf(cards), List.copyOf(asks), rules, apart, f.circuits.describe(n.pos));
             return s.equals(NONE) ? NONE : s;
         }
 
         /** The same for another machine, which keeps its own size and is not joined by this. */
         public Settings anySize() {
-            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards, asks, rules, true);
+            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards, asks, rules, true, circuit);
         }
 
         /** Sets up a machine, except for its cards. Items that have to leave it because the recipe changes go to {@code back}. */
         public void apply(Factory f, Node n, Consumer<ItemStack> back) {
+            if (n != null && !circuit.isEmpty()) f.circuits.apply(n.pos, circuit);
             if (n instanceof Big b && b.body() != null && !size.equals(BlockPos.ZERO)) {
                 if (b.body().shape == Shape.JOINED) b.body().setReach(f, size.getX(), size.getY(), size.getZ());
                 else b.body().resize(f, new Shape.Size(size.getX(), size.getY(), size.getZ()));
@@ -212,13 +224,15 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             BlockPos.CODEC.optionalFieldOf("corner").forGetter(Blueprint::corner),
             BlockPos.CODEC.optionalFieldOf("size", BlockPos.ZERO).forGetter(Blueprint::size),
             Entry.CODEC.sizeLimitedListOf(MAX_BLOCKS).optionalFieldOf("blocks", List.of()).forGetter(Blueprint::blocks),
-            Codec.intRange(0, 3).optionalFieldOf("turns", 0).forGetter(Blueprint::turns)).apply(i, Blueprint::new));
+            Codec.intRange(0, 3).optionalFieldOf("turns", 0).forGetter(Blueprint::turns),
+            Wire.CODEC.sizeLimitedListOf(MAX_BLOCKS * 4).optionalFieldOf("wires", List.of()).forGetter(Blueprint::wires)).apply(i, Blueprint::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, Blueprint> STREAM = StreamCodec.composite(
             ByteBufCodecs.optional(BlockPos.STREAM_CODEC), Blueprint::corner, BlockPos.STREAM_CODEC, Blueprint::size,
-            Entry.STREAM.apply(ByteBufCodecs.list(MAX_BLOCKS)), Blueprint::blocks, ByteBufCodecs.VAR_INT, Blueprint::turns, Blueprint::new);
+            Entry.STREAM.apply(ByteBufCodecs.list(MAX_BLOCKS)), Blueprint::blocks, ByteBufCodecs.VAR_INT, Blueprint::turns,
+            Wire.STREAM.apply(ByteBufCodecs.list(MAX_BLOCKS * 4)), Blueprint::wires, Blueprint::new);
 
     public Blueprint turned() {
-        return new Blueprint(corner, size, blocks, (turns + 1) & 3);
+        return new Blueprint(corner, size, blocks, (turns + 1) & 3, wires);
     }
 
     // ---- Copying ----
@@ -264,7 +278,17 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 }
             }
         }
-        return new Blueprint(Optional.empty(), max.subtract(min).offset(1, 1, 1), List.copyOf(blocks), 0);
+        List<Wire> wires = new ArrayList<>();
+        for (ferroworks.core.circuit.Circuits.Wire w : f.circuits.wires()) {
+            BlockPos from = BlockPos.of(w.a()), to = BlockPos.of(w.b());
+            if (!inside(from, min, max) || !inside(to, min, max)) continue;
+            wires.add(new Wire(from.subtract(min), to.subtract(min), w.sideA() | w.sideB() << 1 | w.color() << 2));
+        }
+        return new Blueprint(Optional.empty(), max.subtract(min).offset(1, 1, 1), List.copyOf(blocks), 0, List.copyOf(wires));
+    }
+
+    private static boolean inside(BlockPos p, BlockPos min, BlockPos max) {
+        return p.getX() >= min.getX() && p.getX() <= max.getX() && p.getY() >= min.getY() && p.getY() <= max.getY() && p.getZ() >= min.getZ() && p.getZ() <= max.getZ();
     }
 
     // ---- Larger machines ----
@@ -293,7 +317,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 }
             }
         }
-        return new Blueprint(Optional.empty(), new BlockPos(3, 3, 3), blocks, 0);
+        return new Blueprint(Optional.empty(), new BlockPos(3, 3, 3), blocks, 0, List.of());
     }
 
     /** What belongs in the eight corners. The bottom ones at the front come first, because inserters reach them best. */
@@ -368,7 +392,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         }
         // From the bottom up on every side, whichever way the machine looks.
         blocks.sort(Comparator.comparingInt(e -> e.offset.getY()));
-        return new Blueprint(Optional.empty(), new BlockPos((int) box.getXsize(), (int) box.getYsize(), (int) box.getZsize()), blocks, 0);
+        return new Blueprint(Optional.empty(), new BlockPos((int) box.getXsize(), (int) box.getYsize(), (int) box.getZsize()), blocks, 0, List.of());
     }
 
     /** Whether this block can be one of five that this control block joins. */
@@ -411,7 +435,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             BlockState wanted = pos.equals(control) ? asBuilt(s) : s != null ? s : more.setValue(MachineBlock.FACING, front ? ahead : ahead.getOpposite());
             blocks.add(new Entry(pos.subtract(min), wanted, pos.equals(control) ? Settings.APART : Settings.NONE));
         });
-        return new Blueprint(Optional.empty(), new BlockPos(2, 2, 2), blocks, 0);
+        return new Blueprint(Optional.empty(), new BlockPos(2, 2, 2), blocks, 0, List.of());
     }
 
     private static BlockPos other(BlockPos min, BlockPos control, Direction.Axis axis) {

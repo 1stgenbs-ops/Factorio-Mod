@@ -100,7 +100,7 @@ public final class BookItem extends BlueprintItem {
     /** The open page. */
     public static Blueprint print(ItemStack s) {
         Book b = of(s);
-        return b.isBlank() ? new Blueprint(b.corner, BlockPos.ZERO, List.of(), 0) : b.pages.get(b.at).print;
+        return b.isBlank() ? new Blueprint(b.corner, BlockPos.ZERO, List.of(), 0, List.of()) : b.pages.get(b.at).print;
     }
 
     /** Changes the open page. Something on the blank page becomes a new one, and an empty blueprint takes the page out. */

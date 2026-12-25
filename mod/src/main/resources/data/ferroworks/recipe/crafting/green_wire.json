@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "tag": "c:wires/copper",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:circuit",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:green_wire",
+      "count": 2
+    }
+  ]
+}

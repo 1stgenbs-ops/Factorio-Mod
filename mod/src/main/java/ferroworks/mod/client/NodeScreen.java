@@ -53,6 +53,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     private RecipeList list;
     /** Only for chests that robots use. */
     private RobotPanel robots;
+    private CircuitPanel circuits;
     /** Only above long lists. */
     private EditBox search;
 
@@ -89,6 +90,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     protected void init() {
         super.init();
         menu.cardsShown = (open || isBeacon()) && menu.proto.slots() > 0;
+        if (menu.showsCircuits() && circuits == null) circuits = new CircuitPanel(menu, font);
         // The list of upgrades must fit on the screen, too.
         if (menu.cardsShown || menu.role() != null) leftPos = Math.max(2, Math.min(leftPos, width - imageWidth - SIDE - 4));
         if (menu.role() != null) {
@@ -953,6 +955,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         int x = leftPos, y = topPos;
         cards(g, mouseX, mouseY);
         if (robots != null) robots.render(g, mouseX, mouseY);
+        if (circuits != null) {
+            circuits.place(x + imageWidth + 4, y);
+            circuits.render(g, mouseX, mouseY);
+        }
         panel(g, x, y, imageWidth, imageHeight);
         energy(g);
         ports(g, mouseX, mouseY);
@@ -1063,6 +1069,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (search != null && !search.isMouseOver(mouseX, mouseY)) setFocused(null);
+        if (circuits != null && circuits.click(mouseX, mouseY, button)) return true;
         if (robots != null) {
             if (super.getChildAt(mouseX, mouseY).isEmpty()) {
                 robots.commit();
@@ -1110,6 +1117,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
         if (list != null && list.scroll(mouseX, mouseY, dy) || robots != null && robots.scroll(mouseX, mouseY, dy)) return true;
+        if (circuits != null && circuits.scroll(mouseX, mouseY, dy)) return true;
         if (menu.proto.kind() != Kind.CHEST || dy == 0) return super.mouseScrolled(mouseX, mouseY, dx, dy);
         changeLimit(dy > 0 ? 1 : -1);
         return true;

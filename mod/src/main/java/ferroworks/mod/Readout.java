@@ -1,6 +1,9 @@
 package ferroworks.mod;
 
 import ferroworks.core.Factory;
+import ferroworks.core.circuit.Circuits;
+import ferroworks.core.circuit.Signals;
+import ferroworks.core.node.Combinator;
 import ferroworks.core.Research;
 import ferroworks.core.Stack;
 import ferroworks.core.fluid.Box;
@@ -44,11 +47,13 @@ import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.research.Technology;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 /** Tells players in words how a machine is doing. */

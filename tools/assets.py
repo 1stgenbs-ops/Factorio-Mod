@@ -58,6 +58,7 @@ MACHINES = {
     "reactor_casing": "Shielded Casing", "nuclear_reactor": "Nuclear Reactor Control", "fuel_channel": "Fuel Channel", "control_rod": "Control Rod",
     "heat_pipe": "Heat Pipe", "heat_exchanger": "Heat Exchanger", "concrete_casing": "Concrete Casing",
     "cooling_tower": "Cooling Tower Control", "cooling_fins": "Cooling Fins", "centrifuge": "Centrifuge",
+    "constant_combinator": "Constant Combinator", "arithmetic_combinator": "Arithmetic Combinator", "decider_combinator": "Decider Combinator",
 } | late.MACHINES | robots.MACHINES | large_machines.MACHINES | giants.MACHINES
 FLOORS = {"concrete": "Concrete", "hazard_concrete": "Hazard Concrete", "refined_concrete": "Refined Concrete", "refined_hazard_concrete": "Refined Hazard Concrete"}
 GROUND = {"ash": "Ash", "ash_rock": "Ash Rock", "rust_soil": "Rust Soil", "rust_rock": "Iron-Stained Rock", "tar": "Tar"}
@@ -124,6 +125,8 @@ TECHNOLOGIES = {
     "faster_labs": ("Faster Labs", ["lab_speed_2"], 1, 1, 400, 30, [], 15, 1),
     "stronger_turrets": ("Stronger Turrets", ["piercing_rounds", "blue_science"], 1, 1, 200, 30, [], 0, 1),
     "laser_turrets": ("Laser Turrets", ["gun_turrets", "batteries", "advanced_circuits"], 1, 1, 150, 30, ["laser_turret"], 0, 1),
+    "circuit_network": ("Circuit Network", ["advanced_circuits"], 1, 1, 150, 30,
+                        ["red_wire", "green_wire", "constant_combinator", "arithmetic_combinator", "decider_combinator"], 0, 1),
     "flamethrower_turrets": ("Flamethrower Turrets", ["gun_turrets", "flamethrower", "engines"], 1, 1, 100, 30, ["flamethrower_turret"], 0, 1),
 } | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
@@ -134,7 +137,7 @@ LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin", "uranium": "raw_uranium"}
 ITEMS = {
     "pollution_meter": "Pollution Meter", "repair_kit": "Repair Kit", "magazine": "Magazine", "piercing_magazine": "Piercing Magazine",
-    "blueprint": "Blueprint", "red_science": "Red Science Pack", "green_science": "Green Science Pack", "blue_science": "Blue Science Pack", "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
+    "blueprint": "Blueprint", "red_wire": "Red Wire", "green_wire": "Green Wire", "red_science": "Red Science Pack", "green_science": "Green Science Pack", "blue_science": "Blue Science Pack", "raw_tin": "Raw Tin", "stone_brick": "Furnace Brick", "iron_plate": "Iron Plate", "copper_plate": "Copper Plate",
     "tin_plate": "Tin Plate", "bronze_plate": "Bronze Plate", "steel_plate": "Steel Plate", "iron_gear": "Iron Gear",
     "iron_stick": "Iron Stick", "copper_cable": "Copper Wire", "circuit": "Electronic Circuit",
     "plastic": "Plastic Bar", "sulfur": "Sulfur", "solid_fuel": "Solid Fuel", "advanced_circuit": "Advanced Circuit", "engine_unit": "Engine Unit",
@@ -1337,6 +1340,56 @@ def defence():
     item_model("wall", "wall")
 
 
+def circuits():
+    """Circuit wires and combinators: dark steel boxes with a screen and status lights."""
+    steel = (62, 67, 76)
+    body = look.frame(steel, 77, 2)
+    save(body, "block/combinator")
+    top = look.frame((52, 57, 66), 78, 1, rivets=False)
+    save(top, "block/combinator_top")
+    for name, c in (("combinator_screen", (30, 60, 70)), ("combinator_red", (217, 59, 59)), ("combinator_green", (53, 184, 75)),
+                    ("combinator_led_off", (40, 44, 50)), ("combinator_led", (250, 210, 70)), ("combinator_arrow", (200, 206, 214))):
+        img = Image.new("RGBA", (16, 16), c + (255,))
+        d = ImageDraw.Draw(img)
+        if name == "combinator_screen":
+            for y in range(3, 14, 3):
+                d.line((2, y, 13, y), (70, 190, 200))
+        save(img, "block/" + name)
+    for kind, mark in (("constant_combinator", "combinator_led"), ("arithmetic_combinator", "combinator_red"), ("decider_combinator", "combinator_green")):
+        for suffix, led in (("", "combinator_led_off"), ("_on", "combinator_led")):
+            els = [box((1, 0, 1), (15, 3, 15), {"up": "top", "*": "base"}),
+                   box((2, 3, 2), (14, 10, 14), {"up": "top", "north": "screen", "*": "base"}),
+                   # Input at the back, output at the front.
+                   box((6, 3, 14), (10, 6, 15.5), mark),
+                   box((6, 3, 0.5), (10, 6, 2), "arrow"),
+                   look.glow(box((12, 10, 3), (13.5, 11, 4.5), led)) if suffix else box((12, 10, 3), (13.5, 11, 4.5), led),
+                   box((3, 10, 4), (8, 11, 12), "screen")]
+            model("block/" + kind + suffix, {"base": "combinator", "top": "combinator_top", "screen": "combinator_screen", "arrow": "combinator_arrow",
+                                             "led": led, mark: mark}, els)
+        variants(kind, {"active=false": kind, "active=true": kind + "_on"})
+        item_model(kind, kind)
+    for name, c in (("red_wire", (217, 59, 59)), ("green_wire", (53, 184, 75))):
+        img = Image.new("RGBA", (16, 16))
+        d = ImageDraw.Draw(img)
+        dark = tuple(int(v * 0.55) for v in c)
+        # A coil of wire with two ends.
+        d.ellipse((2, 3, 13, 14), dark + (255,), (20, 22, 26, 255))
+        d.ellipse((4, 5, 11, 12), c + (255,), dark + (255,))
+        d.ellipse((6, 7, 9, 10), (0, 0, 0, 0))
+        d.line((12, 4, 15, 1), c + (255,), 2)
+        d.line((1, 13, 3, 15), dark + (255,), 2)
+        save(img, "item/" + name)
+        item_model(name)
+
+
+def circuit_recipes():
+    by_hand("red_wire", 2, {"copper_cable": 1, "minecraft:redstone": 1})
+    by_hand("green_wire", 2, {"copper_cable": 1, "circuit": 1})
+    table_recipe("constant_combinator", 1, [" C ", "CRC", "SSS"], C="circuit", R="minecraft:redstone", S="steel_plate")
+    table_recipe("arithmetic_combinator", 1, [" C ", "CAC", "SSS"], C="circuit", A="advanced_circuit", S="steel_plate")
+    table_recipe("decider_combinator", 1, [" C ", "CAC", "SSS"], C="circuit", A="advanced_circuit", S="steel_plate")
+
+
 def special_turrets():
     """Laser turrets and flamethrower turrets: a base, a ring that turns, and the part that shoots is drawn by the game."""
     steel = (70, 76, 86)
@@ -1942,12 +1995,33 @@ def language():
         "help.robot_arm": "Two of them, on both sides of the track, make a station of an assembly line",
         "help.battery_bank": "Stores power like many accumulators. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place",
         "help.battery_cell": "Fills a battery bank. Each one is as good as an accumulator, and only full layers count"}.items()}
+    t |= {f"message.{ID}.{k}": v for k, v in {
+        "help.wire": "Right-click one block, then another, to join them with this wire, or to take the wire away. Sneak and right-click to take away all wires of this colour",
+        "wire.start": "Now right-click the other block", "wire.start.in": "Input side: now right-click the other block", "wire.start.out": "Output side: now right-click the other block",
+        "wire.joined": "Wire joined", "wire.removed": "Wire taken away", "wire.cancel": "No wire", "wire.far": "Too far for a wire",
+        "wire.cannot": "Circuit wires do not join this block", "wire.cut": "Took away %s wires", "wire.none": "No wires of this colour here",
+        "circuit.title": "Circuit Network", "circuit.on": "On", "circuit.off": "Off", "circuit.input": "If", "circuit.output": "Out",
+        "circuit.number": "Number", "circuit.signal": "Signal", "circuit.count": "Count", "circuit.one": "1",
+        "circuit.choose": "Choose", "circuit.pick": "Choose a signal", "circuit.clear": "Clear",
+        "circuit.condition.on": "Circuit condition: on", "circuit.condition.off": "Circuit condition: off",
+        "circuit.enabled": "Circuit condition met", "circuit.disabled": "Switched off by the circuit",
+        "circuit.signals.in": "Input signals", "circuit.signals.out": "Output signals", "circuit.signals.none": "None", "circuit.signals.more": "and %s more",
+        "circuit.red": "Red circuit wire", "circuit.green": "Green circuit wire", "circuit.both": "Red and green circuit wires",
+        "circuit.in": "In: %s", "circuit.out": "Out: %s", "circuit.signals": "Signals: %s",
+        "signal.each": "Each", "signal.anything": "Anything", "signal.everything": "Everything",
+        "help.constant_combinator": "Gives out the signals that you set, on the red and green wires joined to it",
+        "help.arithmetic_combinator": "Takes signals in at the back and gives the result of +, -, *, /, %, shifts or logic out at the front, one tick later",
+        "help.decider_combinator": "Takes signals in at the back and, when the condition is met, gives out 1 or the input count at the front, one tick later"}.items()}
+    t |= {"status." + ID + ".disabled": "Switched off by the circuit"}
     t |= {f"jei.{ID}.info.{k}": v for k, v in {
         "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Mining one by hand gives one item and leaves the block where it is. "
                    "A drill on a deposit keeps taking ore out of it, hundreds of items from each block. Uranium cannot be mined by hand: it needs a drill and sulfuric acid.",
         "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
                  "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
                  "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",
+        "circuit": "Red and green wires carry signals: item and fluid counts from chests and tanks, the charge of accumulators, and whatever combinators give out. "
+                   "Right-click two blocks with a wire to join them, and again to take the wire away. Poles pass signals on. Arithmetic and decider combinators take signals in at the back "
+                   "and give them out at the front, one tick later. Inserters, pumps, drills and crafting machines can be switched on and off by a circuit condition.",
         "wrench": "Larger machines are built out of single blocks and form by themselves when the last block is in place. The multiblock inspector is optional: right-click to show or hide a hologram of missing and wrong blocks, "
                   "or to hear what is missing and where. A machine that loses a block stands still until the block is back. "
                   "Copies made with a blueprint need no wrench."}.items()}
@@ -2010,7 +2084,7 @@ def machine_recipe(file, category, seconds, ingredients, result, count=1):
 # What players can make at a crafting table: how many come out, and what goes in. Assemblers ask for the same.
 BY_HAND = {}
 # The seconds that an assembler takes for them.
-SECONDS = {"iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
+SECONDS = {"constant_combinator": 1, "arithmetic_combinator": 1, "decider_combinator": 1, "red_wire": 0.5, "green_wire": 0.5, "iron_gear": 0.5, "iron_stick": 0.5, "copper_cable": 0.5, "circuit": 0.5, "pipe": 0.5, "transport_belt": 0.5, "underground_belt": 1, "splitter": 1,
            "burner_inserter": 0.5, "inserter": 0.5, "long_inserter": 0.5, "wooden_chest": 0.5, "iron_chest": 0.5, "stone_furnace": 0.5, "burner_drill": 2, "electric_drill": 2,
            "alloy_kiln": 2, "assembler": 0.5, "lab": 2, "red_science": 5, "alloy_frame": 1, "blueprint": 1, "assembly_hall": 5, "boiler": 0.5, "steam_engine": 0.5,
            "offshore_pump": 0.5, "small_pole": 0.5, "magazine": 1, "gun_turret": 8, "laser_turret": 10, "flamethrower_turret": 10, "wall": 0.5, "repair_kit": 0.5, "pollution_meter": 2, **combat.SECONDS, **robots.SECONDS, **large_machines.SECONDS}
@@ -2165,6 +2239,7 @@ def recipes():
     table_recipe("laser_turret", 1, ["BAB", "SCS", "SSS"], B="battery", A="advanced_circuit", S="steel_plate", C="circuit")
     table_recipe("flamethrower_turret", 1, ["GPG", "SES", "SPS"], G=g, P="pipe", S="steel_plate", E="engine_unit")
     table_recipe("wall", 1, ["BBB", "BB "], B="stone_brick")
+    circuit_recipes()
     table_recipe("repair_kit", 1, ["CGC"], C=c, G=g)
     table_recipe("pollution_meter", 1, [" S ", "PCP", " P "], S="iron_stick", P=p, C=c)
     table_recipe("red_science", 1, ["G", "P"], G=g, P="copper_plate")
@@ -2405,7 +2480,7 @@ def test_rooms():
 if __name__ == "__main__":
     for d in (ASSETS, DATA):
         shutil.rmtree(d, ignore_errors=True)
-    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, special_turrets, deposits, items, sounds, language, recipes, technologies, guide, tags_and_loot, enemies, links, worldgen, test_rooms):
+    for step in (belts, inserters, chests, machines, big_machines, nuclear, big_machines_2, sun_and_batteries, wild_ground, cards, oil, pipe_fluid, pipes, coupler, defence, special_turrets, circuits, deposits, items, sounds, language, recipes, technologies, guide, tags_and_loot, enemies, links, worldgen, test_rooms):
         step()
     small_machines.write_all(sys.modules[__name__])
     enemies_look.write_all(sys.modules[__name__])

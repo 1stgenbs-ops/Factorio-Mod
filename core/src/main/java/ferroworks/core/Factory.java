@@ -19,7 +19,9 @@ import ferroworks.core.node.Beacon;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
+import ferroworks.core.circuit.Circuits;
 import ferroworks.core.node.Chest;
+import ferroworks.core.node.Combinator;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
 import ferroworks.core.node.Frame;
@@ -129,6 +131,8 @@ public final class Factory {
 
     public final Pollution pollution = new Pollution();
     public final Fleet fleet = new Fleet(this);
+    /** Red and green circuit wires, and the signals on them. */
+    public final Circuits circuits = new Circuits(this);
 
     private final Map<Long, Node> cells = new HashMap<>();
     private final Map<Long, Node> byId = new HashMap<>();
@@ -297,6 +301,7 @@ public final class Factory {
             case BATTERY -> new Battery(id, p, pos, dir);
             case BEACON -> new Beacon(this, id, p, pos, dir);
             case ROBOPORT -> new Roboport(this, id, p, pos, dir);
+            case COMBINATOR -> new Combinator(id, p, pos, dir);
         };
     }
 
@@ -455,6 +460,7 @@ public final class Factory {
     public void remove(Node n, Node.ItemSink sink) {
         if (byId.remove(n.id) == null) return;
         n.drops(this, sink);
+        circuits.removed(n.pos);
         cells.remove(n.pos);
         nodes.remove(n);
         switch (n) {
@@ -514,6 +520,8 @@ public final class Factory {
     public Node swap(Node old, Proto p, Dir dir, boolean exit, Node.ItemSink sink) {
         prepareSave();
         belts.lines();
+        List<Circuits.Wire> kept = List.copyOf(circuits.wiresAt(old.pos));
+        String setting = circuits.describe(old.pos);
         Node now = create(nextId++, p, old.pos, dir, exit);
         now.damage = Math.min(old.damage, p.health() - 1);
         if (now instanceof BeltNode b) {
@@ -528,6 +536,10 @@ public final class Factory {
             remove(old, (item, n) -> {});
         }
         add(now);
+        if (Circuits.connects(now)) {
+            for (Circuits.Wire w : kept) circuits.connect(w.a(), w.sideA(), w.b(), w.sideB(), w.color());
+            if (now.proto == old.proto || Circuits.controlled(now) && Circuits.controlled(old)) circuits.apply(now.pos, setting);
+        }
         return now;
     }
 
@@ -621,6 +633,7 @@ public final class Factory {
     /** One Minecraft tick, a twentieth of a second. */
     public void tick() {
         flush();
+        circuits.tick();
         for (PowerNet net : nets) net.solve(sun);
         for (int i = 0, n = fluidTickers.size(); i < n; i++) fluidTickers.get(i).tick(this);
         for (int i = 0, n = drills.size(); i < n; i++) drills.get(i).tick(this);

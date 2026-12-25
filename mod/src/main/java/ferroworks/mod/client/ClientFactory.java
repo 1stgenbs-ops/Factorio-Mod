@@ -166,6 +166,23 @@ final class ClientFactory implements ClientHooks.Receiver {
         return null;
     }
 
+    /** Circuit wires to draw: a, b, and side and colour bits. */
+    public long[] circuitWires = new long[0];
+    public int circuitRevision;
+    /** What the open machine window last heard about circuits. */
+    public Packets.CircuitState circuitState;
+
+    @Override
+    public void circuitWires(Packets.CircuitWires p) {
+        circuitWires = p.wires();
+        circuitRevision++;
+    }
+
+    @Override
+    public void circuitState(Packets.CircuitState p) {
+        circuitState = p;
+    }
+
     @Override
     public void meter(Packets.Meter p) {
         Minecraft.getInstance().setScreen(new MeterScreen(p));

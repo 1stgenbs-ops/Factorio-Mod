@@ -106,7 +106,7 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON, ROBOPORT -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON, ROBOPORT, COMBINATOR -> b.add(ACTIVE);
             case BATTERY -> b.add(BUILDING.get().isControl() ? ACTIVE : CHARGE);
             case PIPE, HEAT_PIPE -> {
                 for (Direction d : Direction.values()) b.add(side(d));
@@ -222,7 +222,7 @@ public class MachineBlock extends Block {
         Direction ahead = c.getHorizontalDirection();
         // Machines with a front turn it to the player; belts, arms and drills work away from them.
         boolean front = proto.isControl() || switch (proto.kind()) {
-            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, BATTERY -> true;
+            case CHEST, CRAFTER, FURNACE, BOILER, ENGINE, LAB, BATTERY, COMBINATOR -> true;
             default -> false;
         };
         BlockState s = defaultBlockState().setValue(FACING, front ? ahead.getOpposite() : ahead);

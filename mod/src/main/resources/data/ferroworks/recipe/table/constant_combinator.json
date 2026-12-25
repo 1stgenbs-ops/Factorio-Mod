@@ -1,0 +1,24 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "CRC",
+    "SSS"
+  ],
+  "key": {
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "result": {
+    "id": "ferroworks:constant_combinator",
+    "count": 1
+  }
+}

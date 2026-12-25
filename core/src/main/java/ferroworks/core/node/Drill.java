@@ -265,6 +265,10 @@ public final class Drill extends Machine implements Big {
 
     @Override
     public void tick(Factory f) {
+        if (!f.circuits.enabled(this)) {
+            rest(Status.DISABLED);
+            return;
+        }
         if (body != null && !body.complete()) {
             rest(Status.INCOMPLETE);
             return;

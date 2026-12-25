@@ -40,7 +40,7 @@ public enum Reason {
     NO_POLE(Mood.STUCK), NO_POWER(Mood.STUCK), LOW_POWER(Mood.STUCK), NO_FUEL(Mood.STUCK), NO_RECIPE(Mood.STUCK), NO_RESEARCH(Mood.STUCK),
     NO_CARDS(Mood.STUCK), NO_AMMO(Mood.STUCK), NO_WATER(Mood.STUCK), NO_STEAM(Mood.STUCK), NO_ORE(Mood.STUCK), NO_OIL(Mood.STUCK), NO_ACID(Mood.STUCK),
     NO_SOURCE(Mood.STUCK), NO_TARGET(Mood.STUCK), NO_RESOURCES(Mood.STUCK), INCOMPLETE(Mood.STUCK), NOT_JOINED(Mood.STUCK), NOTHING_IN_REACH(Mood.STUCK), NO_INPUT_BLOCK(Mood.STUCK),
-    NO_OUTPUT_BLOCK(Mood.STUCK), OVERHEATED(Mood.STUCK), TOO_COLD(Mood.STUCK);
+    NO_OUTPUT_BLOCK(Mood.STUCK), OVERHEATED(Mood.STUCK), TOO_COLD(Mood.STUCK), DISABLED(Mood.WAITS);
 
     /** Whether a machine works, waits for something that may come by itself, or needs the player. */
     public enum Mood {
@@ -170,6 +170,7 @@ public enum Reason {
             case OVERHEATED -> OVERHEATED;
             case TOO_COLD -> TOO_COLD;
             case NO_SUN -> NO_SUN;
+            case DISABLED -> DISABLED;
         };
     }
 }

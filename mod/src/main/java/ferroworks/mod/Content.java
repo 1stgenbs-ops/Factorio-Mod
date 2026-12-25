@@ -122,6 +122,9 @@ public final class Content {
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
 
     /** Makes one machine out of the blocks around a control block. */
+    /** Red and green circuit wires. */
+    public static final DeferredItem<ferroworks.mod.block.WireItem> RED_WIRE = ITEMS.register("red_wire", () -> new ferroworks.mod.block.WireItem(new Item.Properties().stacksTo(16), 0)),
+            GREEN_WIRE = ITEMS.register("green_wire", () -> new ferroworks.mod.block.WireItem(new Item.Properties().stacksTo(16), 1));
     public static final DeferredItem<JoiningItem> JOINING_WRENCH = ITEMS.register("joining_wrench", () -> new JoiningItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<RepairItem> REPAIR_KIT = ITEMS.register("repair_kit", () -> new RepairItem(new Item.Properties().durability(30)));
 
@@ -192,6 +195,8 @@ public final class Content {
         TAB.add(ITEMS.register("pollution_meter", () -> new MeterItem(new Item.Properties().stacksTo(1))));
         TAB.add(REPAIR_KIT);
         TAB.add(JOINING_WRENCH);
+        TAB.add(RED_WIRE);
+        TAB.add(GREEN_WIRE);
         TAB.addAll(PACKS);
         AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
@@ -326,6 +331,9 @@ public final class Content {
         machine(Proto.turret("laser_turret", 12, 24).category(Turret.LASER).power(800_000, 24_000).health(1000));
         machine(Proto.turret("flamethrower_turret", 6, 12).category(Turret.FLAME).health(1400));
         machine(Proto.wall("wall").health(350));
+        machine(Proto.combinator("constant_combinator", "").health(150));
+        machine(Proto.combinator("arithmetic_combinator", ferroworks.core.node.Combinator.ARITHMETIC).health(150));
+        machine(Proto.combinator("decider_combinator", ferroworks.core.node.Combinator.DECIDER).health(150));
         for (Role role : Role.values()) machine(Proto.chest(Robots.chest(role), 48, role).health(350));
         // Areas of 50 and 110 blocks across. The four pads together give 2 MW.
         machine(Proto.roboport("roboport", 25, 55, 2_100_000).health(500));
@@ -447,6 +455,7 @@ public final class Content {
             case INNER -> 15;
             case HEAT_PIPE, LAB, CRAFTER -> 6;
             case BEACON -> 9;
+            case COMBINATOR -> 5;
             default -> 0;
         };
     }

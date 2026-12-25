@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "ferroworks:circuit",
+      "count": 3
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 1
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:constant_combinator",
+      "count": 1
+    }
+  ]
+}

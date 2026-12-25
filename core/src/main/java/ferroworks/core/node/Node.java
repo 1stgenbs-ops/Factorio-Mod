@@ -28,7 +28,9 @@ public abstract class Node {
         /** Solar panels at night or under a roof. */
         NO_SUN,
         /** A beacon without upgrade cards. */
-        NO_CARDS }
+        NO_CARDS,
+        /** Switched off by a circuit condition. */
+        DISABLED }
 
     public final long id;
     public final Proto proto;

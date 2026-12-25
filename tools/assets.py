@@ -1626,6 +1626,7 @@ TROUBLES = {
     "no_recipe": ("No recipe", "Choose what it should make"),
     "no_research": ("No research chosen", "Press %s and choose one"),
     "no_cards": ("No cards inside", "Put in speed or efficiency cards"),
+    "nothing_in_reach": ("No machine in reach", "Place it near some with upgrades"),
     "no_ammo": ("No magazines", "Put in some, or use an inserter"),
     "no_water": ("No water", "Connect an offshore pump"),
     "no_steam": ("No steam", "Connect a boiler that works"),
@@ -2092,7 +2093,7 @@ GUIDE = {
     "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
     "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),
     "nuclear_reactor": ("Handle With Care", "Complete a nuclear reactor", "nuclear_reactor", "blue_science"),
-}
+} | late.GUIDE
 
 
 def guide():
@@ -2106,7 +2107,7 @@ def guide():
         show = {"icon": {"id": name(icon)}, "title": {"translate": f"advancement.{ID}.{k}"}, "description": {"translate": f"advancement.{ID}.{k}.about"}}
         if before is None:
             show |= {"background": f"{ID}:textures/block/steel_casing.png", "show_toast": False, "announce_to_chat": False}
-        elif k in ("big_machine", "blue_science"):
+        elif k in ("big_machine", "blue_science", "yellow_science"):
             show["frame"] = "goal"
         elif k == "nuclear_reactor":
             show["frame"] = "challenge"

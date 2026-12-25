@@ -233,11 +233,13 @@ final class ResearchScreen extends Screen {
         Component tip = null;
         for (int i = 0; i < t.packs().length; i++) {
             if (t.packs()[i] == 0) continue;
-            ItemStack s = new ItemStack(Content.PACKS.get(i).get());
-            under = item(g, s, x, y + 12, mouseX, mouseY, under);
-            String n = "× " + t.packs()[i] * r.units(t);
-            g.drawString(font, n, x + 18, y + 16, 0xFFFFFF);
-            x += 26 + font.width(n);
+            under = item(g, new ItemStack(Content.PACKS.get(i).get()), x, y + 12, mouseX, mouseY, under);
+            x += 14;
+            // Packs of which it takes the same number share it.
+            int next = i + 1;
+            while (next < t.packs().length && t.packs()[next] == 0) next++;
+            if (next < t.packs().length && t.packs()[next] == t.packs()[i]) continue;
+            x = g.drawString(font, "× " + t.packs()[i] * r.units(t), x + 4, y + 16, 0xFFFFFF) + 8;
         }
         if (!r.isOver(t)) g.drawString(font, time(t), x, y + 16, 0xB0B0B0);
         x = label(g, "gives", 8, y + 38);

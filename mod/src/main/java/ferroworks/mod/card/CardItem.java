@@ -45,7 +45,7 @@ public class CardItem extends Item {
             level.playSound(null, c.getClickedPos(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6F, 1.6F);
             say(player, "card.put", put, m.cards.total(), m.cardSlots());
         } else {
-            say(player, "card.full", m.cards.total(), m.cardSlots());
+            say(player, m.proto.takes(card) ? "card.full" : "beacon.no_extra", m.cards.total(), m.cardSlots());
         }
         return InteractionResult.CONSUME;
     }
@@ -60,7 +60,10 @@ public class CardItem extends Item {
         line(lines, "power", card.power(), card.power() < 0);
         line(lines, "pollution", card.pollution(), card.pollution() < 0);
         line(lines, "extra", card.extra(), true);
-        if (card.extra() > 0) lines.add(Component.translatable("message.ferroworks.card.parts").withStyle(ChatFormatting.GRAY));
+        if (card.extra() > 0) {
+            lines.add(Component.translatable("message.ferroworks.card.parts").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("message.ferroworks.beacon.no_extra").withStyle(ChatFormatting.GRAY));
+        }
         lines.add(Component.translatable("message.ferroworks.card.help").withStyle(ChatFormatting.GRAY));
     }
 

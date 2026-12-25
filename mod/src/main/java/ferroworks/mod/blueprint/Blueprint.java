@@ -150,7 +150,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 int item = item(f, name), more = wanted;
                 for (int i = 0; i < m.cards.kinds(); i++) if (m.cards.item(i) == item) more -= m.cards.count(i);
                 more = Math.min(more, m.cardSlots() - m.cards.total());
-                if (more > 0 && f.catalog.cards.containsKey(item)) m.addCards(f, item, take.applyAsInt(Content.item(f.catalog, item), more));
+                if (more > 0 && f.catalog.cards.containsKey(item) && m.proto.takes(f.catalog.cards.get(item))) m.addCards(f, item, take.applyAsInt(Content.item(f.catalog, item), more));
             });
         }
     }

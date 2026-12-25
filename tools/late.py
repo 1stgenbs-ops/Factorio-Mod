@@ -43,13 +43,23 @@ MADE = [
 ]
 
 
+# The same columns as in assets.py.
+GUIDE = {
+    "purple_science": ("Heavy Industry", "Research Purple Science and make the pack out of rails, an electric furnace and a productivity card", "purple_science", "blue_science",
+                       "have", "purple_science"),
+    "beacon": ("Signal Boost", "Research Beacons, place one among your machines and put speed cards in it", "beacon", "purple_science", "place", "beacon"),
+    "assembler_3": ("Top Gear", "Research Automation 3 and place an Assembler Mk 3. It is two and a half times as fast as the first one", "assembler_3", "purple_science", "place", "assembler_3"),
+    "yellow_science": ("Golden Age", "Research Yellow Science and make the pack out of light structures, processing units and flying robot frames", "yellow_science", "blue_science",
+                       "have", "yellow_science"),
+}
+
+
 def language(id):
     t = {f"message.{id}.{k}": v for k, v in {
         "help.assembler_3": "Takes one fluid at the back, for recipes that need it. Has room for four upgrade cards",
         "help.beacon": "Shares its cards with all machines up to 3 blocks away, at one and a half times their strength. Several beacons add up, but each one adds less",
         "help.train_rail": "Goes into purple science packs. Trains come later",
-        "beacon.shares": "Shares with %s machines", "beacon.shares.one": "Shares with one machine", "beacon.shares.none": "No machine with room for cards in reach",
-        "beacon.reach": "Reaches %s blocks", "beacon.gives": "Cards count %s%% in one beacon", "beacon.felt": "From %s beacons", "beacon.felt.one": "From one beacon",
+        "beacon.shares": "Shares with %s machines", "beacon.shares.one": "Shares with one machine", "beacon.felt": "Beacons in reach",
         "beacon.no_extra": "Beacons cannot share productivity cards", "fact.beacon": "Shares its cards up to %s blocks away",
         "upgrades.gives": "Each machine gets"}.items()}
     return t | {f"message.{id}.card.short.{k}_card_{i}": f"{_TITLES[k]} {i}" for k in KINDS for i in (2, 3)}

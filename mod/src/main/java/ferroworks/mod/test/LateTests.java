@@ -149,12 +149,13 @@ public final class LateTests {
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
         for (var pack : Content.PACKS) p.getInventory().add(new ItemStack(pack.get(), 7));
         NodeMenu menu = new NodeMenu(1, p.getInventory(), factory(h), lab);
-        h.assertTrue(menu.layout.size() == 5, "five slots");
-        for (int i = 0; i < 5; i++) for (Slot s : menu.slots) if (s.index >= 5 && s.hasItem()) menu.quickMoveStack(p, s.index);
-        for (int i = 0; i < 5; i++) h.assertTrue(lab.count(i) == 7, "all packs of kind " + i);
+        h.assertTrue(menu.layout.size() == Content.PACKS.size() && Content.PACKS.size() == 6, "a slot for each of the six packs");
+        int own = menu.layout.size();
+        for (int i = 0; i < own; i++) for (Slot s : menu.slots) if (s.index >= own && s.hasItem()) menu.quickMoveStack(p, s.index);
+        for (int i = 0; i < own; i++) h.assertTrue(lab.count(i) == 7, "all packs of kind " + i);
         Research r = factory(h).research;
-        h.assertTrue(Arrays.equals(r.tech("ferroworks:lab_speed_6").packs(), new int[] {1, 1, 1, 1, 1}), "all five");
-        h.assertTrue(Arrays.equals(r.tech("ferroworks:beacons").packs(), new int[] {1, 1, 1, 1, 0}), "without yellow");
+        h.assertTrue(Arrays.equals(r.tech("ferroworks:lab_speed_6").packs(), new int[] {1, 1, 1, 1, 1, 0}), "all five");
+        h.assertTrue(Arrays.equals(r.tech("ferroworks:beacons").packs(), new int[] {1, 1, 1, 1, 0, 0}), "without yellow");
         h.succeed();
     }
 }

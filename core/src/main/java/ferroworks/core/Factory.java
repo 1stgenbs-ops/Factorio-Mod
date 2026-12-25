@@ -32,6 +32,7 @@ import ferroworks.core.node.Node;
 import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
+import ferroworks.core.node.RocketSilo;
 import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.FlameTurret;
 import ferroworks.core.node.Turret;
@@ -85,6 +86,39 @@ public final class Factory {
 
         /** A reactor got so hot that it melts. Only happens with {@link Factory#meltdown}. */
         default void melted(Reactor r) {}
+
+        /** A rocket silo has started its launch sequence. */
+        default void rocketStarted(RocketSilo silo) {}
+
+        /** A rocket has left the world. With a satellite it brought space science packs. */
+        default void rocketLanded(RocketSilo silo, boolean satellite, boolean first) {}
+    }
+
+    /** Rockets launched by all rocket silos of this dimension. */
+    private int rocketsLaunched;
+
+    public int rocketsLaunched() {
+        return rocketsLaunched;
+    }
+
+    public void restoreRockets(int n) {
+        rocketsLaunched = n;
+    }
+
+    public void rocketStarted(RocketSilo silo) {
+        watcher.rocketStarted(silo);
+    }
+
+    public void rocketLanded(RocketSilo silo, boolean satellite) {
+        boolean first = rocketsLaunched == 0;
+        rocketsLaunched++;
+        watcher.rocketLanded(silo, satellite, first);
+    }
+
+    private final List<RocketSilo> silos = new ArrayList<>();
+
+    public List<RocketSilo> silos() {
+        return Collections.unmodifiableList(silos);
     }
 
     public Watcher watcher = i -> {};
@@ -315,6 +349,7 @@ public final class Factory {
             case RAIL -> new Rail(id, p, pos, dir);
             case TRAIN_STOP -> new TrainStop(id, p, pos, dir);
             case RAIL_SIGNAL -> new RailSignal(id, p, pos, dir);
+            case ROCKET_SILO -> new RocketSilo(this, id, p, pos, dir);
             case LOCOMOTIVE, CARGO_WAGON, FLUID_WAGON -> throw new IllegalArgumentException(p.name() + " is placed on rails");
         };
     }
@@ -335,6 +370,7 @@ public final class Factory {
             case Port p -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.add(d);
             case Lab l -> labs.add(l);
+            case RocketSilo s -> silos.add(s);
             case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
             case Coupler c -> couplers.add(c);
@@ -464,7 +500,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars, beacons)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, silos, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars, beacons)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
         bodies.sort(Comparator.comparingLong(b -> b.control.id));
@@ -501,6 +537,7 @@ public final class Factory {
             case Port p -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.remove(d);
             case Lab l -> labs.remove(l);
+            case RocketSilo s -> silos.remove(s);
             case Turret t -> turrets.remove(t);
             case Pole p -> poles.remove(p);
             case Coupler c -> couplers.remove(c);
@@ -661,6 +698,7 @@ public final class Factory {
         for (int i = 0, n = drills.size(); i < n; i++) drills.get(i).tick(this);
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
         for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
+        for (int i = 0, n = silos.size(); i < n; i++) silos.get(i).tick(this);
         for (int i = 0, n = beacons.size(); i < n; i++) beacons.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
         for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);

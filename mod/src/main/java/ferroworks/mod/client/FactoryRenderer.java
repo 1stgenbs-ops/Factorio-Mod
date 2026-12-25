@@ -123,6 +123,7 @@ final class FactoryRenderer {
         BigRenderer.render(this, view);
         RobotRenderer.render(this, view);
         TrainRenderer.render(this, view);
+        SiloRocketRenderer.render(this, view);
         Collection<PowerNet> nets = f.nets();
         if (nets != lastNets) {
             lastNets = nets;

@@ -384,6 +384,11 @@ public final class Circuits {
                 f.railway.circuitOutputs(n, (signal, count) -> {
                     for (int color = 0; color < 2; color++) add(net(pos, color, IN), signal, count);
                 });
+            } else if (n instanceof ferroworks.core.node.RocketSilo silo) {
+                for (int color = 0; color < 2; color++) {
+                    add(net(pos, color, IN), Signals.VIRTUAL + "r", silo.percent());
+                    add(net(pos, color, IN), Signals.VIRTUAL + "l", silo.launched());
+                }
             } else if (n instanceof Battery b) {
                 long capacity = b.capacity();
                 int percent = capacity <= 0 ? 0 : (int) (b.charge() * 100 / capacity);

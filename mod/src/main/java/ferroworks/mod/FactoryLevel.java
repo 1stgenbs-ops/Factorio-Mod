@@ -195,6 +195,24 @@ public final class FactoryLevel {
                     if (b.shape == Shape.REACTOR) Guide.NUCLEAR_REACTOR.reach(level, middle, NEAR);
                 }
             }
+
+            @Override
+            public void rocketStarted(ferroworks.core.node.RocketSilo silo) {
+                BlockPos middle = BlockPos.containing(Bodies.box(silo.body()).getCenter());
+                level.playSound(null, middle, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 3.0F, 0.5F);
+                level.playSound(null, middle, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 4.0F, 0.5F);
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH, middle.getX() + 0.5, middle.getY() + 1, middle.getZ() + 0.5, 3, 0.5, 0.5, 0.5, 0);
+            }
+
+            @Override
+            public void rocketLanded(ferroworks.core.node.RocketSilo silo, boolean satellite, boolean first) {
+                BlockPos middle = BlockPos.containing(Bodies.box(silo.body()).getCenter());
+                level.playSound(null, middle, SoundEvents.FIREWORK_ROCKET_BLAST_FAR, SoundSource.BLOCKS, 4.0F, 0.8F);
+                if (satellite) level.playSound(null, middle, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.2F);
+                if (!first) return;
+                Component text = Component.translatable("message.ferroworks.silo.victory").withStyle(ChatFormatting.GOLD);
+                for (ServerPlayer p : level.players()) if (p.blockPosition().distSqr(middle) < 256 * 256) p.sendSystemMessage(text);
+            }
         };
         factory.outside = new Factory.Outside() {
             @Override
@@ -842,6 +860,40 @@ public final class FactoryLevel {
         });
     }
 
+    private Packets.Rockets sentRockets;
+
+    /** Tells clients which rocket silos hold a finished rocket or are launching one. */
+    private void syncRockets() {
+        if (level.players().isEmpty()) return;
+        List<Packets.Rockets.Info> list = new ArrayList<>();
+        for (ferroworks.core.node.RocketSilo s : factory.silos()) {
+            if (!s.body().complete() || !(s.ready() || s.launching())) continue;
+            ferroworks.core.Dir front = s.dir, right = front.right();
+            // The middle of the launch bay: two blocks behind the control block, on the floor of the bay.
+            long middle = ferroworks.core.Pos.add(s.pos, -front.dx * 2, 1, -front.dz * 2);
+            list.add(new Packets.Rockets.Info(s.pos, middle, s.launching() ? s.launchTicks() : -1, right.dx, right.dz));
+        }
+        Packets.Rockets now = new Packets.Rockets(list);
+        if (!now.equals(sentRockets)) {
+            sentRockets = now;
+            PacketDistributor.sendToPlayersInDimension(level, now);
+        }
+    }
+
+    /** Smoke, flames and a rumble while a rocket rises. */
+    private void rocketEffects() {
+        for (ferroworks.core.node.RocketSilo s : factory.silos()) {
+            if (!s.launching() || !loaded.contains(chunk(s))) continue;
+            ferroworks.core.Dir front = s.dir;
+            BlockPos middle = BlockPos.of(ferroworks.core.Pos.add(s.pos, -front.dx * 2, 1, -front.dz * 2));
+            double x = middle.getX() + 0.5, y = middle.getY() + 0.2, z = middle.getZ() + 0.5;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, x, y, z, 6, 1.2, 0.2, 1.2, 0.01);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, x, y, z, 8, 0.6, 0.2, 0.6, 0.02);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, x, y, z, 4, 1.0, 0.2, 1.0, 0.01);
+            if (s.launchTicks() % 10 == 0) level.playSound(null, middle, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.BLOCKS, 3.0F, 0.4F);
+        }
+    }
+
     private long sentCircuits = -1;
     private Packets.Trains sentTrains;
 
@@ -940,6 +992,8 @@ public final class FactoryLevel {
     private void sync() {
         robots.sync();
         syncTrains();
+        syncRockets();
+        rocketEffects();
         Set<Long> chunks = new LinkedHashSet<>(gone.keySet());
         chunks.addAll(added.keySet());
         for (long c : chunks) {

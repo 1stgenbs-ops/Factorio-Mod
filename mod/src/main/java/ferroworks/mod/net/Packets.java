@@ -104,6 +104,7 @@ public final class Packets {
         });
         r.playToClient(TrainState.TYPE, TrainState.CODEC, (p, c) -> ClientHooks.receiver.trainState(p));
         r.playToClient(Trains.TYPE, Trains.CODEC, (p, c) -> ClientHooks.receiver.trains(p));
+        r.playToClient(Rockets.TYPE, Rockets.CODEC, (p, c) -> ClientHooks.receiver.rockets(p));
     }
 
     private static int itemOut(Catalog c, int id) {
@@ -274,6 +275,39 @@ public final class Packets {
 
         @Override
         public Type<Trains> type() {
+            return TYPE;
+        }
+    }
+
+    /** Rocket silos with a finished rocket in the launch bay, or a rocket on its way up. */
+    public record Rockets(List<Info> silos) implements CustomPacketPayload {
+        /**
+         * @param middle the middle of the floor of the launch bay
+         * @param ticks  ticks since the launch started, or -1 while the rocket waits
+         * @param rx, rz the direction to the right of the front
+         */
+        public record Info(long silo, long middle, int ticks, int rx, int rz) {}
+
+        public static final Type<Rockets> TYPE = new Type<>(Ferroworks.id("rockets"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Rockets> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.silos.size());
+            for (Info i : p.silos) {
+                b.writeLong(i.silo);
+                b.writeLong(i.middle);
+                b.writeVarInt(i.ticks + 1);
+                b.writeByte(i.rx + 1);
+                b.writeByte(i.rz + 1);
+            }
+        }, b -> {
+            List<Info> silos = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                silos.add(new Info(b.readLong(), b.readLong(), b.readVarInt() - 1, b.readByte() - 1, b.readByte() - 1));
+            }
+            return new Rockets(silos);
+        });
+
+        @Override
+        public Type<Rockets> type() {
             return TYPE;
         }
     }

@@ -94,6 +94,7 @@ public final class JeiCompat implements IModPlugin {
         for (String item : List.of("red_wire", "green_wire", "constant_combinator", "arithmetic_combinator", "decider_combinator")) info(r, item, "circuit");
         for (String item : List.of("rail", "train_stop", "locomotive", "cargo_wagon", "fluid_wagon")) info(r, item, "railway");
         info(r, "rail_signal", "rail_signal");
+        for (String item : List.of("rocket_silo", "rocket_control_unit", "satellite", "space_science_pack")) info(r, item, "rocket_silo");
     }
 
     private static void info(IRecipeRegistration r, String item, String text) {

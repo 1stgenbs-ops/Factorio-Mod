@@ -53,7 +53,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         /** Rails, train stops and rail signals. */
         RAIL, TRAIN_STOP, RAIL_SIGNAL,
         /** Rolling stock, which is no block but stands on rails. */
-        LOCOMOTIVE, CARGO_WAGON, FLUID_WAGON
+        LOCOMOTIVE, CARGO_WAGON, FLUID_WAGON,
+        /** The control block of a rocket silo. */
+        ROCKET_SILO
     }
 
     private Proto(String name, Kind kind, int watts, int drain, boolean burner, int speed, int reach, int supply, String category, int pollution) {
@@ -302,6 +304,15 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
      */
     public static Proto rolling(String name, Kind kind, int slots) {
         return new Proto(name, kind, 0, 0, kind == Kind.LOCOMOTIVE, 0, 0, slots, "", 0);
+    }
+
+    /**
+     * The control block of a rocket silo.
+     *
+     * @param watts power use while it builds rocket parts or prepares a launch
+     */
+    public static Proto rocketSilo(String name, int watts) {
+        return new Proto(name, Kind.ROCKET_SILO, watts, watts / 40, false, 0, 0, 0, "", 0).shape(Shape.SILO);
     }
 
     /** An underground pipe. @param reach blocks to the other end */

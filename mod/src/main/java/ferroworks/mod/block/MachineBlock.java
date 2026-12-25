@@ -106,7 +106,7 @@ public class MachineBlock extends Block {
         switch (BUILDING.get().kind()) {
             case BELT -> b.add(SHAPE);
             case UNDERGROUND, COUPLER -> b.add(EXIT);
-            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON, ROBOPORT, COMBINATOR -> b.add(ACTIVE);
+            case CRAFTER, FURNACE, DRILL, BOILER, ENGINE, LAB, PUMPJACK, TURBINE, REACTOR, COOLER, EXCHANGER, MOVER, BEACON, ROBOPORT, COMBINATOR, ROCKET_SILO -> b.add(ACTIVE);
             case BATTERY -> b.add(BUILDING.get().isControl() ? ACTIVE : CHARGE);
             case RAIL -> {
                 for (Direction d : Direction.Plane.HORIZONTAL) b.add(side(d));

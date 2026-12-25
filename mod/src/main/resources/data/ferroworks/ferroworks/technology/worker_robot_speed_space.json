@@ -1,0 +1,20 @@
+{
+  "icon": "ferroworks:construction_robot",
+  "requires": [
+    "ferroworks:rocket_silo",
+    "ferroworks:robot_speed_5"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:purple_science": 1,
+    "ferroworks:yellow_science": 1,
+    "ferroworks:space_science_pack": 1
+  },
+  "units": 1000,
+  "seconds": 60,
+  "unlocks": [],
+  "endless": true,
+  "robot_speed": 20
+}

@@ -38,7 +38,7 @@ import java.util.zip.CRC32;
  */
 public class RegionStore {
     private static final int MAGIC = 0x46455257;
-    public static final int VERSION = 13;
+    public static final int VERSION = 14;
     private static final int SHIFT = 9;
     private static final String MANIFEST = "manifest.bin", FALLBACK = "manifest.old.bin";
 
@@ -141,6 +141,7 @@ public class RegionStore {
         f.fleet.save(out);
         f.circuits.save(out);
         f.railway.save(out);
+        out.writeInt(f.rocketsLaunched());
         out.writeInt(crc(bytes.toByteArray()));
         return bytes.toByteArray();
     }
@@ -207,6 +208,7 @@ public class RegionStore {
             if (l.version >= 8) f.fleet.load(l.fleet);
             f.circuits.load(l.fleet, l.version);
             f.railway.load(l.fleet, l.version);
+            if (l.version >= 14) f.restoreRockets(l.fleet.readInt());
             current = l.entries;
             // Never reuse a name that a damaged newer save may have taken.
             generation = Math.max(l.generation, highestOnDisk());

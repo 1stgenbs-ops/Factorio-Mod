@@ -62,6 +62,7 @@ public final class NodeContainer implements Container {
         if (node instanceof Turret t) return stack(t.item, t.count);
         if (node instanceof Roboport p) return stack(p.item[slot], p.count[slot]);
         if (node instanceof Lab l) return stack(f.catalog.packs[slot], l.count(slot));
+        if (node instanceof ferroworks.core.node.RocketSilo s) return stack(s.itemOf(slot), s.count(slot));
         if (node instanceof Reactor r) return slot == 0 ? stack(f.catalog.fuelCell, r.cells()) : stack(f.catalog.usedCell, r.used());
         if (slot == layout.fuel()) return stack(burner().item, burner().count);
         Crafter c = (Crafter) node;
@@ -84,6 +85,8 @@ public final class NodeContainer implements Container {
             p.set(slot, item, count);
         } else if (node instanceof Lab l) {
             l.set(slot, count);
+        } else if (node instanceof ferroworks.core.node.RocketSilo silo) {
+            silo.set(slot, count == 0 ? silo.itemOf(slot) : item, count);
         } else if (node instanceof Reactor r) {
             if (slot == 0) r.setCells(count);
             else r.setUsed(count);
@@ -120,6 +123,7 @@ public final class NodeContainer implements Container {
         if (node instanceof Turret) return f.catalog.ammo(item) > 0;
         if (node instanceof Roboport p) return p.fits(slot, item);
         if (node instanceof Lab) return f.catalog.packs[slot] == item;
+        if (node instanceof ferroworks.core.node.RocketSilo silo) return slot < layout.in() && silo.itemOf(slot) == item;
         if (node instanceof Reactor) return slot == 0 && item == f.catalog.fuelCell;
         if (slot == layout.fuel()) return f.catalog.fuel(item) > 0;
         return slot < layout.in() && ((Crafter) node).allows(slot, item);

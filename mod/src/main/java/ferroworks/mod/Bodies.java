@@ -117,6 +117,7 @@ public final class Bodies {
         if (shape == Shape.TANK) return text("worth.tank", String.format(Locale.ROOT, "%,d", (long) units * control.supply()));
         if (shape == Shape.JOINED) return text("worth.joined", units, member(control));
         if (shape == Shape.HALL) return text("worth.hall", units);
+        if (shape == Shape.SILO) return text("worth.silo");
         return text("worth." + shape.name().toLowerCase(Locale.ROOT), switch (shape) {
             case TURBINE -> units * 2;
             case REACTOR -> units * REACTOR_MEGAWATTS;

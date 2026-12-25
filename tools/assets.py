@@ -22,6 +22,7 @@ import giants
 import large_machines
 import late
 import trains
+import rockets
 import look
 import robots
 import small_machines
@@ -60,7 +61,7 @@ MACHINES = {
     "heat_pipe": "Heat Pipe", "heat_exchanger": "Heat Exchanger", "concrete_casing": "Concrete Casing",
     "cooling_tower": "Cooling Tower Control", "cooling_fins": "Cooling Fins", "centrifuge": "Centrifuge",
     "constant_combinator": "Constant Combinator", "arithmetic_combinator": "Arithmetic Combinator", "decider_combinator": "Decider Combinator",
-} | late.MACHINES | robots.MACHINES | large_machines.MACHINES | giants.MACHINES
+} | late.MACHINES | robots.MACHINES | large_machines.MACHINES | giants.MACHINES | rockets.MACHINES
 FLOORS = {"concrete": "Concrete", "hazard_concrete": "Hazard Concrete", "refined_concrete": "Refined Concrete", "refined_hazard_concrete": "Refined Hazard Concrete"}
 GROUND = {"ash": "Ash", "ash_rock": "Ash Rock", "rust_soil": "Rust Soil", "rust_rock": "Iron-Stained Rock", "tar": "Tar"}
 # title and what is in it, besides an empty one
@@ -129,11 +130,11 @@ TECHNOLOGIES = {
     "circuit_network": ("Circuit Network", ["advanced_circuits"], 1, 1, 150, 30,
                         ["red_wire", "green_wire", "constant_combinator", "arithmetic_combinator", "decider_combinator"], 0, 1),
     "flamethrower_turrets": ("Flamethrower Turrets", ["gun_turrets", "flamethrower", "engines"], 1, 1, 100, 30, ["flamethrower_turret"], 0, 1),
-} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES
+} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES | rockets.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20, "richer_mines": 0}
 # What stands for a technology that only gives recipes.
-ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"} | robots.ICONS | late.ICONS
+ICONS = {"advanced_oil": "oil_refinery", "lubricant": "lubricant_barrel", "stronger_turrets": "gun_turret", "enrichment": "uranium_235", "fuel_recycling": "used_fuel_cell"} | robots.ICONS | late.ICONS | rockets.ICONS
 LOCKED = {item for t in TECHNOLOGIES.values() for item in t[6]}
 DEPOSITS = {"iron": "raw_iron", "copper": "raw_copper", "coal": "coal", "stone": "cobblestone", "tin": "raw_tin", "uranium": "raw_uranium"}
 ITEMS = {
@@ -145,7 +146,7 @@ ITEMS = {
     "battery": "Battery", "processing_unit": "Processing Unit", "electric_engine_unit": "Electric Engine Unit", "barrel": "Empty Barrel",
     "raw_uranium": "Raw Uranium", "uranium_235": "Uranium-235", "uranium_238": "Uranium-238", "fuel_cell": "Uranium Fuel Cell", "used_fuel_cell": "Used Fuel Cell",
     "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
-} | combat.ITEMS | robots.ITEMS | late.ITEMS | large_machines.ITEMS
+} | combat.ITEMS | robots.ITEMS | late.ITEMS | large_machines.ITEMS | rockets.ITEMS
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
           "heavy_oil": ("Heavy Oil", (178, 74, 34)), "light_oil": ("Light Oil", (232, 180, 62)), "petroleum_gas": ("Petroleum Gas", (150, 84, 190)), "hot_steam": ("Superheated Steam", (246, 251, 255)),
@@ -1839,7 +1840,7 @@ def language():
     t |= {f"message.{ID}.direction.{d}": d.replace("_", "-") for d in ("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west")}
     for k, (title, about, *_) in GUIDE.items():
         t |= {f"advancement.{ID}.{k}": title, f"advancement.{ID}.{k}.about": about}
-    t |= combat.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID) | giants.language(ID)
+    t |= combat.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID) | giants.language(ID) | rockets.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
     t |= {f"message.{ID}.warning": "Skitters are coming from the %s",
           f"message.{ID}.attack": "Under attack: %s, %s blocks to the %s, at %s, %s, %s", f"message.{ID}.attack.here": "Under attack: %s, right here",
@@ -2061,7 +2062,7 @@ def ingredient(item, count=None):
 # Productivity cards help with parts of other things, but not with machines or with plates from ingots, which could go in circles.
 PARTS = {"iron_gear", "iron_stick", "copper_cable", "circuit", "plastic", "sulfur", "advanced_circuit", "engine_unit", "red_science",
          "green_science", "blue_science", "solid_fuel", "fuel_cell",
-         "battery", "processing_unit", "electric_engine_unit"} | robots.PARTS | late.PARTS
+         "battery", "processing_unit", "electric_engine_unit"} | robots.PARTS | late.PARTS | rockets.PARTS
 
 
 def fluid_recipe(file, category, seconds, ingredients, fluids, results, fluid_results, part=True, chances=None):
@@ -2126,7 +2127,7 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
-        *combat.MADE, *robots.MADE, *late.MADE, *large_machines.MADE, *giants.MADE,
+        *combat.MADE, *robots.MADE, *late.MADE, *large_machines.MADE, *giants.MADE, *rockets.MADE,
         *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
         ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
         ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
@@ -2263,11 +2264,11 @@ def assembler_recipes():
 
 def technologies():
     for file, (_, requires, red, green, units, seconds, unlocks, lab_speed, *more) in TECHNOLOGIES.items():
-        blue, recipes, purple, yellow = more + [0, [], 0, 0][len(more):]
-        science = {name(k): n for k, n in (("red_science", red), ("green_science", green), ("blue_science", blue), ("purple_science", purple), ("yellow_science", yellow)) if n}
+        blue, recipes, purple, yellow, *space = more + [0, [], 0, 0][len(more):]
+        science = {name(k): n for k, n in (("red_science", red), ("green_science", green), ("blue_science", blue), ("purple_science", purple), ("yellow_science", yellow), ("space_science_pack", space[0] if space else 0)) if n}
         write(DATA / ID / f"{ID}/technology/{file}.json", {
             "icon": name(ICONS.get(file) or (unlocks[0] if unlocks else "lab")), "requires": [name(r) for r in requires], "science": science, "units": units,
-            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"mining": late.MINING[file]} if file in late.MINING else {}) | ({"endless": True} if file in ENDLESS else {}) | ({"turret_damage": ENDLESS[file]} if ENDLESS.get(file) else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"robot_speed": robots.SPEED[file]} if file in robots.SPEED else {}) | ({"robot_cargo": robots.CARGO[file]} if file in robots.CARGO else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
+            "seconds": seconds, "unlocks": [name(u) for u in unlocks]} | ({"mining": (late.MINING | rockets.MINING)[file]} if file in late.MINING or file in rockets.MINING else {}) | ({"endless": True} if file in ENDLESS or file in rockets.MINING or file in rockets.SPEED or file in rockets.DAMAGE else {}) | ({"turret_damage": (ENDLESS | rockets.DAMAGE)[file]} if ENDLESS.get(file) or file in rockets.DAMAGE else {}) | ({"lab_speed": lab_speed} if lab_speed else {}) | ({"robot_speed": (robots.SPEED | rockets.SPEED)[file]} if file in robots.SPEED or file in rockets.SPEED else {}) | ({"robot_cargo": robots.CARGO[file]} if file in robots.CARGO else {}) | ({"recipes": [name(r) for r in recipes]} if recipes else {}))
 
 
 # The guide in the advancements: title, what to do, icon, what comes before, and how it is reached. "place" and "have" are followed
@@ -2487,6 +2488,7 @@ if __name__ == "__main__":
     late.write_all(sys.modules[__name__])
     large_machines.write_all(sys.modules[__name__])
     trains.write_all(sys.modules[__name__])
+    rockets.write_all(sys.modules[__name__])
     giants.write_all(sys.modules[__name__])
     assembler_recipes()
     bridges.write_all(sys.modules[__name__])

@@ -44,6 +44,8 @@ public final class ClientHooks {
 
         void trains(Packets.Trains p);
 
+        void rockets(Packets.Rockets p);
+
         void circuitState(Packets.CircuitState p);
 
         void research(Packets.ResearchState p, RegistryAccess registries);

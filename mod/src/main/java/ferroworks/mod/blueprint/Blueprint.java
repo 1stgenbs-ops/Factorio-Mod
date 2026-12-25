@@ -468,8 +468,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             if (back) return piped ? "input_block" : "";
             return shape == Shape.ENGINE ? "" : x == 0 ? "output_block" : "input_block";
         }
-        if (shape == Shape.JOINED || shape == Shape.HALL) {
+        if (shape == Shape.JOINED || shape == Shape.HALL || shape == Shape.SILO) {
             if (shape == Shape.JOINED) return x == 0 && y == 0 && z == 0 ? "input_block" : x == 0 && y == 1 && z == 1 ? "output_block" : "";
+            if (shape == Shape.SILO) return y == 1 && z == 0 && x == 1 ? "input_block" : y == 1 && z == s.depth() - 1 && x == s.width() - 2 ? "output_block" : "";
             return y == 1 && z == 0 && x == 0 ? "input_block" : y == 1 && z == 0 && x == s.width() - 1 ? "output_block" : "";
         }
         boolean in = switch (shape) {

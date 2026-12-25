@@ -34,6 +34,12 @@ public enum Shape {
     JOINED(new Size(2, 2, 2)),
     /** An assembly hall of 3 x 3 x 3, the footprint of an assembling machine. Casing around an empty middle. */
     HALL(new Size(3, 3, 3)),
+    /**
+     * A rocket silo of 5 x 4 x 5, the grand centerpiece of the endgame. Casing, glass or ports on the walls, the control
+     * block at the bottom in the middle of the front, and an open launch bay in the middle of the roof, where the rocket
+     * stands and from where it rises.
+     */
+    SILO(new Size(5, 4, 5)),
     /** Cubes with one core. */
     CENTRIFUGE(Cell.ROTOR), OVEN(Cell.HEATER), MIXER(Cell.STIRRER), STUDY(Cell.LENS), MINE(Cell.BIT), WELL(Cell.PLUNGER), BOILER(Cell.FIREBOX), EXCHANGER(Cell.TUBES),
     /** A crankshaft from the front to the back. */
@@ -151,6 +157,7 @@ public enum Shape {
     public Cell cell(Size s, int x, int y, int z) {
         if (z == 0 && y == 0 && x == s.width / 2) return Cell.CONTROL;
         if (this == JOINED) return Cell.WALL;
+        if (this == SILO && y == s.height - 1 && x > 0 && x < s.width - 1 && z > 0 && z < s.depth - 1) return Cell.OPEN;
         if (this == COOLER) return round(s, x, y, z);
         if (this == GIANT) return giant(x == s.width / 2, y, z);
         int sides = (x == 0 || x == s.width - 1 ? 1 : 0) + (y == 0 || y == s.height - 1 ? 1 : 0) + (z == 0 || z == s.depth - 1 ? 1 : 0);
@@ -254,6 +261,7 @@ public enum Shape {
             case REACTOR -> (n + neighbours(full, (s.width - 3) / 2)) * fuel(s);
             case JOINED -> MEMBERS;
             case HALL -> 18;
+            case SILO -> 1;
             case ENGINE -> ENGINES;
             case GIANT -> GIANTS;
             default -> CUBE;

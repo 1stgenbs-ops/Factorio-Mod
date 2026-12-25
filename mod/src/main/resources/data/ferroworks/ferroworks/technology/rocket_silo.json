@@ -1,0 +1,23 @@
+{
+  "icon": "ferroworks:rocket_silo",
+  "requires": [
+    "ferroworks:yellow_science",
+    "ferroworks:rocket_fuel",
+    "ferroworks:concrete",
+    "ferroworks:electric_engines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:purple_science": 1,
+    "ferroworks:yellow_science": 1
+  },
+  "units": 500,
+  "seconds": 60,
+  "unlocks": [
+    "ferroworks:rocket_silo",
+    "ferroworks:rocket_control_unit",
+    "ferroworks:satellite"
+  ]
+}

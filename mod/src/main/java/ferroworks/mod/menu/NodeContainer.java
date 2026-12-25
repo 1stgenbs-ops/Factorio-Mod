@@ -10,6 +10,7 @@ import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Turret;
+import ferroworks.core.robot.Roboport;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import net.minecraft.core.BlockPos;
@@ -33,7 +34,7 @@ public final class NodeContainer implements Container {
 
     /** True for slots that automation may empty. */
     public boolean isOutput(int slot) {
-        return node instanceof Chest || slot >= layout.in() && slot < layout.in() + layout.out();
+        return node instanceof Chest || node instanceof Roboport || slot >= layout.in() && slot < layout.in() + layout.out();
     }
 
     private Burner burner() {
@@ -59,6 +60,7 @@ public final class NodeContainer implements Container {
     public ItemStack getItem(int slot) {
         if (node instanceof Chest c) return stack(c.item[slot], c.count[slot]);
         if (node instanceof Turret t) return stack(t.item, t.count);
+        if (node instanceof Roboport p) return stack(p.item[slot], p.count[slot]);
         if (node instanceof Lab l) return stack(f.catalog.packs[slot], l.count(slot));
         if (node instanceof Reactor r) return slot == 0 ? stack(f.catalog.fuelCell, r.cells()) : stack(f.catalog.usedCell, r.used());
         if (slot == layout.fuel()) return stack(burner().item, burner().count);
@@ -78,6 +80,8 @@ public final class NodeContainer implements Container {
             c.set(slot, item, count);
         } else if (node instanceof Turret t) {
             t.set(item, count);
+        } else if (node instanceof Roboport p) {
+            p.set(slot, item, count);
         } else if (node instanceof Lab l) {
             l.set(slot, count);
         } else if (node instanceof Reactor r) {
@@ -114,6 +118,7 @@ public final class NodeContainer implements Container {
         int item = Content.id(f.catalog, s.getItem());
         if (node instanceof Chest) return true;
         if (node instanceof Turret) return f.catalog.ammo(item) > 0;
+        if (node instanceof Roboport p) return p.fits(slot, item);
         if (node instanceof Lab) return f.catalog.packs[slot] == item;
         if (node instanceof Reactor) return slot == 0 && item == f.catalog.fuelCell;
         if (slot == layout.fuel()) return f.catalog.fuel(item) > 0;

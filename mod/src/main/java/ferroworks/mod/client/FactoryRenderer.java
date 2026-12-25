@@ -116,6 +116,7 @@ final class FactoryRenderer {
         for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal, armour);
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
         BigRenderer.render(this, view);
+        RobotRenderer.render(this, view);
         Collection<PowerNet> nets = f.nets();
         if (nets != lastNets) {
             lastNets = nets;
@@ -268,6 +269,14 @@ final class FactoryRenderer {
             for (int i = q * 20, end = i + 20; i < end; i += 5) vertex(ax + c[i], ay + c[i + 1], az + c[i + 2], c[i + 3], c[i + 4], light, 1);
         }
         tint = before;
+    }
+
+    /** An item in the air, whose bottom is at this place. */
+    void carried(int item, float x, float y, float z, int light) {
+        ax = x;
+        ay = y;
+        az = z;
+        thing(item, light);
     }
 
     /** An item lying flat, always the same way up. */

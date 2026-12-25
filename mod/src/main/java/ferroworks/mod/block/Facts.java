@@ -52,12 +52,16 @@ final class Facts {
             case ENGINE -> add(to, "makes", power(p.watts()));
             case TURRET -> add(to, "reach", p.reach());
             case BEACON -> add(to, "beacon", p.reach());
+            case ROBOPORT -> {
+                add(to, "carries", 1 + 2 * p.reach(), 1 + 2 * p.reach());
+                add(to, "builds", 1 + 2 * p.supply(), 1 + 2 * p.supply());
+            }
             case TANK -> add(to, "holds", String.format(Locale.ROOT, "%,d", p.supply()));
             case PUMP -> add(to, "fluid", "1,200");
             default -> {}
         }
         boolean uses = switch (p.kind()) {
-            case INSERTER, CRAFTER, FURNACE, DRILL, LAB, PUMPJACK, BOILER, BEACON -> true;
+            case INSERTER, CRAFTER, FURNACE, DRILL, LAB, PUMPJACK, BOILER, BEACON, ROBOPORT -> true;
             default -> false;
         };
         if (uses && p.watts() > 0) add(to, p.burner() ? "burns" : "uses", power(p.watts()));

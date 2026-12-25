@@ -18,6 +18,7 @@ import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Port;
+import ferroworks.core.robot.LogisticChest;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import ferroworks.mod.block.MachineBlock;
@@ -30,7 +31,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.ToIntBiFunction;
 
 /**
@@ -72,17 +73,29 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
      * @param first what a splitter does first, as in {@link Belt#first}
      * @param size  width, height and depth of a big machine, or zero
      * @param cards how many upgrade cards there are of each kind
+     * @param asks  what a logistic chest asks for
+     * @param rules what else robots do for a logistic chest: 1 to bring from buffer chests, 2 to carry away the rest
      */
-    public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards) {
-        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of());
-        static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
+    public record Settings(String recipe, String filter, String fluid, int limit, int first, BlockPos size, Map<String, Integer> cards, List<Ask> asks, int rules) {
+        /** One item that a logistic chest asks for. */
+        public record Ask(String item, int count) {
+            static final Codec<Ask> CODEC = RecordCodecBuilder.create(i -> i.group(
+                    Codec.STRING.fieldOf("item").forGetter(Ask::item), Codec.INT.fieldOf("count").forGetter(Ask::count)).apply(i, Ask::new));
+            static final StreamCodec<ByteBuf, List<Ask>> STREAM = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Ask::item, ByteBufCodecs.VAR_INT, Ask::count, Ask::new)
+                    .apply(ByteBufCodecs.list(LogisticChest.REQUESTS));
+        }
+
+        public static final Settings NONE = new Settings("", "", "", -1, 0, BlockPos.ZERO, Map.of(), List.of(), 0);
+        public static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.optionalFieldOf("recipe", "").forGetter(Settings::recipe),
                 Codec.STRING.optionalFieldOf("filter", "").forGetter(Settings::filter),
                 Codec.STRING.optionalFieldOf("fluid", "").forGetter(Settings::fluid),
                 Codec.INT.optionalFieldOf("limit", -1).forGetter(Settings::limit),
                 Codec.INT.optionalFieldOf("first", 0).forGetter(Settings::first),
                 BlockPos.CODEC.optionalFieldOf("size", BlockPos.ZERO).forGetter(Settings::size),
-                Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cards", Map.of()).forGetter(Settings::cards)).apply(i, Settings::new));
+                Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cards", Map.of()).forGetter(Settings::cards),
+                Ask.CODEC.sizeLimitedListOf(LogisticChest.REQUESTS).optionalFieldOf("asks", List.of()).forGetter(Settings::asks),
+                Codec.INT.optionalFieldOf("rules", 0).forGetter(Settings::rules)).apply(i, Settings::new));
         private static final StreamCodec<ByteBuf, Map<String, Integer>> CARDS = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT, 64);
         static final StreamCodec<RegistryFriendlyByteBuf, Settings> STREAM = StreamCodec.of((b, s) -> {
             b.writeUtf(s.recipe);
@@ -92,7 +105,9 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             b.writeVarInt(s.first);
             b.writeBlockPos(s.size);
             CARDS.encode(b, s.cards);
-        }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b)));
+            Ask.STREAM.encode(b, s.asks);
+            b.writeByte(s.rules);
+        }, b -> new Settings(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readBlockPos(), CARDS.decode(b), Ask.STREAM.decode(b), b.readByte()));
 
         public static Settings of(Factory f, Node n) {
             if (n == null) return NONE;
@@ -104,17 +119,23 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             if (n instanceof Big b && b.body() != null) size = new BlockPos(b.body().size().width(), b.body().size().height(), b.body().size().depth());
             Map<String, Integer> cards = new HashMap<>();
             if (n instanceof Machine m) for (int i = 0; i < m.cards.kinds(); i++) cards.put(f.catalog.items.name(m.cards.item(i)), m.cards.count(i));
-            Settings s = new Settings(recipe, filter, fluid, limit, first, size, Map.copyOf(cards));
+            List<Ask> asks = new ArrayList<>();
+            int rules = 0;
+            if (n instanceof LogisticChest c) {
+                for (int i = 0; i < LogisticChest.REQUESTS; i++) if (c.wants(i) != 0) asks.add(new Ask(f.catalog.items.name(c.wants(i)), c.amount(i)));
+                rules = (c.fromBuffers() ? 1 : 0) | (c.clears() ? 2 : 0);
+            }
+            Settings s = new Settings(recipe, filter, fluid, limit, first, size, Map.copyOf(cards), List.copyOf(asks), rules);
             return s.equals(NONE) ? NONE : s;
         }
 
         /** The same for another machine, which keeps its own size. */
         public Settings anySize() {
-            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards);
+            return new Settings(recipe, filter, fluid, limit, first, BlockPos.ZERO, cards, asks, rules);
         }
 
-        /** Sets up a machine, except for its cards. Items that have to leave it because the recipe changes go to the player. */
-        public void apply(Factory f, Node n, Player player) {
+        /** Sets up a machine, except for its cards. Items that have to leave it because the recipe changes go to {@code back}. */
+        public void apply(Factory f, Node n, Consumer<ItemStack> back) {
             if (n instanceof Big b && b.body() != null && !size.equals(BlockPos.ZERO)) {
                 b.body().resize(f, new Shape.Size(size.getX(), size.getY(), size.getZ()));
             }
@@ -123,19 +144,28 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 case Crafter c when !c.isFurnace() -> {
                     Recipe r = f.catalog.recipes.get(recipe);
                     if (r != null && f.unlocked(r) && r.category().equals(c.proto.category())) {
-                        c.setRecipe(r, (item, count) -> Content.stacks(f.catalog, item, count, player.getInventory()::placeItemBackInInventory));
+                        c.setRecipe(r, (item, count) -> Content.stacks(f.catalog, item, count, back));
                     }
+                }
+                case LogisticChest c -> {
+                    limit(c);
+                    c.setFilter(filter.isEmpty() ? 0 : item(f, filter));
+                    for (int i = 0; i < LogisticChest.REQUESTS; i++) c.request(i, i < asks.size() ? item(f, asks.get(i).item) : 0, i < asks.size() ? asks.get(i).count : 0);
+                    c.setFromBuffers((rules & 1) != 0);
+                    c.setClears((rules & 2) != 0);
                 }
                 case Filtered i -> {
                     i.setFilter(filter.isEmpty() ? 0 : item(f, filter));
                     if (n instanceof BeltNode b) b.belt.setFirst(first);
                 }
-                case Chest c -> {
-                    c.limit = limit < 0 ? c.item.length : Math.min(limit, c.item.length);
-                    c.changed();
-                }
+                case Chest c -> limit(c);
                 case null, default -> {}
             }
+        }
+
+        private void limit(Chest c) {
+            c.limit = limit < 0 ? c.item.length : Math.min(limit, c.item.length);
+            c.changed();
         }
 
         private static int item(Factory f, String name) {
@@ -188,7 +218,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             BlockStateProperties.INVERTED, MachineBlock.EXIT);
 
     /** The state to build in a copy, or null for what cannot be copied, such as air, fluids, doors and beds. */
-    private static BlockState asBuilt(BlockState s) {
+    public static BlockState asBuilt(BlockState s) {
         if (s.isAir() || s.getBlock().asItem() == Items.AIR || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 || s.hasProperty(BlockStateProperties.BED_PART)) return null;
         BlockState r = s.getBlock().defaultBlockState();
@@ -478,7 +508,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     }
 
     /** What one block costs. */
-    static ItemStack cost(BlockState s) {
+    public static ItemStack cost(BlockState s) {
         Item item = s.getBlock().asItem();
         boolean two = s.hasProperty(BlockStateProperties.SLAB_TYPE) && s.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.DOUBLE;
         return new ItemStack(item, two ? 2 : 1);

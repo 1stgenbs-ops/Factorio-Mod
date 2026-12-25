@@ -19,11 +19,15 @@ import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.power.Battery;
+import ferroworks.core.robot.Flight;
+import ferroworks.core.robot.Order;
+import ferroworks.core.robot.Robot;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.block.Handling;
-import ferroworks.mod.blueprint.BlueprintItem;
+import ferroworks.mod.robot.AreaItem;
+import ferroworks.mod.robot.BookItem;
 import ferroworks.mod.research.ResearchData;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -36,6 +40,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
@@ -52,17 +58,27 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("7");
+        PayloadRegistrar r = event.registrar("8");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack s = c.player().getItemInHand(hand);
-                if (!(s.getItem() instanceof BlueprintItem)) continue;
-                BlueprintItem.set(s, BlueprintItem.get(s).turned());
+                if (!(s.getItem() instanceof AreaItem item)) continue;
+                item.turn(s, c.player());
                 return;
             }
         });
+        r.playToServer(Leaf.TYPE, Leaf.CODEC, (p, c) -> {
+            for (InteractionHand hand : InteractionHand.values()) {
+                ItemStack s = c.player().getItemInHand(hand);
+                if (!(s.getItem() instanceof BookItem)) continue;
+                BookItem.leaf(s, p.by, c.player());
+                return;
+            }
+        });
+        r.playToClient(Flights.TYPE, Flights.CODEC, (p, c) -> ClientHooks.receiver.flights(p));
+        r.playToClient(Orders.TYPE, Orders.CODEC, (p, c) -> ClientHooks.receiver.orders(p));
         r.playToServer(Act.TYPE, Act.CODEC, (p, c) -> {
             if (c.player() instanceof ServerPlayer player) Handling.act(player, p.pos, p.deed);
         });
@@ -253,6 +269,93 @@ public final class Packets {
 
         @Override
         public Type<Turn> type() {
+            return TYPE;
+        }
+    }
+
+    /** The player opens another page of the book in their hand. */
+    public record Leaf(int by) implements CustomPacketPayload {
+        public static final Type<Leaf> TYPE = new Type<>(Ferroworks.id("leaf"));
+        static final StreamCodec<ByteBuf, Leaf> CODEC = ByteBufCodecs.VAR_INT.map(Leaf::new, Leaf::by);
+
+        @Override
+        public Type<Leaf> type() {
+            return TYPE;
+        }
+    }
+
+    /** Robots that have set out for another place or came into view, and ids of those that are gone. */
+    public record Flights(List<Info> flew, long[] gone) implements CustomPacketPayload {
+        /**
+         * @param load   what it carries, or 0
+         * @param flight with a start that is counted from now
+         */
+        public record Info(long id, boolean builder, boolean charging, int load, Flight flight) {}
+
+        /** Parts of a block and of a tick that are worth telling. */
+        private static final double FINE = 32, TIME = 8;
+        public static final Type<Flights> TYPE = new Type<>(Ferroworks.id("flights"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Flights> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.flew.size());
+            for (Info i : p.flew) {
+                b.writeVarLong(i.id);
+                b.writeByte((i.builder ? 1 : 0) | (i.charging ? 2 : 0));
+                b.writeVarInt(i.load);
+                Flight f = i.flight;
+                for (double d : new double[]{f.x0(), f.y0(), f.z0(), f.x1(), f.y1(), f.z1(), f.top()}) b.writeInt((int) Math.round(d * FINE));
+                b.writeInt((int) Math.round(f.start() * TIME));
+                b.writeVarInt(f.ticks());
+            }
+            b.writeLongArray(p.gone);
+        }, b -> {
+            List<Info> flew = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                long id = b.readVarLong();
+                int flags = b.readByte(), load = b.readVarInt();
+                double[] d = new double[7];
+                for (int i = 0; i < d.length; i++) d[i] = b.readInt() / FINE;
+                flew.add(new Info(id, (flags & 1) != 0, (flags & 2) != 0, load, new Flight(d[0], d[1], d[2], d[3], d[4], d[5], d[6], b.readInt() / TIME, b.readVarInt())));
+            }
+            return new Flights(flew, b.readLongArray());
+        });
+
+        public static Info of(Factory f, Robot r) {
+            Flight w = r.flight();
+            // Whoever has arrived long ago only needs to know where.
+            double start = Math.max(w.start() - f.time(), -100_000);
+            return new Info(r.id, r.builder, r.charging(), r.load() == null ? 0 : itemOut(f.catalog, r.load().item()),
+                    new Flight(w.x0(), w.y0(), w.z0(), w.x1(), w.y1(), w.z1(), w.top(), start, w.ticks()));
+        }
+
+        @Override
+        public Type<Flights> type() {
+            return TYPE;
+        }
+    }
+
+    /** Orders for construction robots that came into view or were given, and the places of those that are over. */
+    public record Orders(List<Info> added, long[] gone) implements CustomPacketPayload {
+        /** @param state what shall be there, or what is there when it shall be taken away */
+        public record Info(long pos, Order.Kind kind, BlockState state) {}
+
+        public static final Type<Orders> TYPE = new Type<>(Ferroworks.id("orders"));
+        private static final StreamCodec<ByteBuf, BlockState> STATE = ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY);
+        static final StreamCodec<RegistryFriendlyByteBuf, Orders> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.added.size());
+            for (Info i : p.added) {
+                b.writeLong(i.pos);
+                b.writeByte(i.kind.ordinal());
+                STATE.encode(b, i.state);
+            }
+            b.writeLongArray(p.gone);
+        }, b -> {
+            List<Info> added = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) added.add(new Info(b.readLong(), Order.Kind.values()[b.readByte()], STATE.decode(b)));
+            return new Orders(added, b.readLongArray());
+        });
+
+        @Override
+        public Type<Orders> type() {
             return TYPE;
         }
     }

@@ -23,16 +23,22 @@ import ferroworks.core.node.Body;
 import ferroworks.core.node.Chest;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
+import ferroworks.core.node.Filtered;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.power.Battery;
+import ferroworks.core.robot.Fleet;
+import ferroworks.core.robot.LogisticChest;
+import ferroworks.core.robot.Roboport;
+import ferroworks.core.robot.RobotNet;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
 import ferroworks.mod.MachineRecipe;
 import ferroworks.mod.Reason;
 import ferroworks.mod.card.CardItem;
+import ferroworks.mod.robot.RobotItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -56,6 +62,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /** One menu for everything that holds items or can be set: chests, furnaces, assemblers, inserters and whatever burns fuel. */
 public final class NodeMenu extends AbstractContainerMenu {
@@ -93,12 +100,30 @@ public final class NodeMenu extends AbstractContainerMenu {
     /** Two numbers for each gauge: which of {@link Content#FLUIDS} belongs in it, from 1, and how full it is in thousandths. */
     public static final int FLUIDS = BEACONS + 1;
 
+    /**
+     * Only for logistic chests, which have no gauges: the items that the chest asks for, how many of each, its rules
+     * (1 to take from buffer chests, 2 to have other things carried away) and 1 when a roboport reaches it.
+     */
+    public static final int WANTS = FLUIDS, AMOUNTS = WANTS + LogisticChest.REQUESTS, RULES = AMOUNTS + LogisticChest.REQUESTS, SERVED = RULES + 1;
+    /**
+     * Only for roboports: how full its own battery is in thousandths, robots that charge here and that wait for it, then for
+     * the whole network robots with nothing to do and all robots, of both kinds, its roboports, chests and orders, and two
+     * problems: an item that is missing for an order, and 1 when there is no room to store things.
+     */
+    public static final int STORED = FLUIDS, CHARGES = STORED + 1, QUEUE = STORED + 2, CARRIERS_FREE = STORED + 3, CARRIERS = STORED + 4, BUILDERS_FREE = STORED + 5,
+            BUILDERS = STORED + 6, PORTS = STORED + 7, CHESTS = STORED + 8, JOBS = STORED + 9, LACKS = STORED + 10, CROWDED = STORED + 11;
+
     /** Buttons that change the size of a big machine, pour a tank out and take cards out. Lower ones choose recipes. */
     private static final int SIZE_BUTTON = 1 << 20, EMPTY_BUTTON = SIZE_BUTTON + 100, CARD_BUTTON = SIZE_BUTTON + 200;
     /** Buttons of reactors. The last one is the first of 101 that hold the rods at a height in percent. */
     public static final int AUTO_BUTTON = SIZE_BUTTON + 300, RESTART_BUTTON = AUTO_BUTTON + 1, ROD_BUTTON = AUTO_BUTTON + 10;
     /** The first of the buttons that make an inserter move only one item. The registry number of the item is added to it. */
-    public static final int FILTER_BUTTON = SIZE_BUTTON + (1 << 17);
+    private static final int FILTER_BUTTON = SIZE_BUTTON + (1 << 17);
+    /**
+     * Buttons of logistic chests: which item one of the requests is for, how many of it, and the first of two switches.
+     * The place of the request comes above the lowest bits, which hold the item or the number.
+     */
+    private static final int REQUEST_BUTTON = 1 << 24, AMOUNT_BUTTON = 1 << 25, RULE_BUTTON = 1 << 26, ITEM_BITS = 18, AMOUNT_BITS = 14;
     /** Where the slot for cards is, to the right of the window. */
     public static final int CARD_Y = 20;
     /** Height of the lines about the size of a big machine. */
@@ -131,6 +156,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case REACTOR -> new Layout(1, 1, -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
                 case TURRET -> new Layout(1, 0, -1);
+                case ROBOPORT -> new Layout(Roboport.ROBOTS + Roboport.KITS, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
                 default -> new Layout(0, 0, p.burner() ? 0 : -1);
             };
@@ -182,12 +208,22 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     public static boolean hasMenu(Proto p) {
         return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
-                || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.shape() != null || p.slots() > 0 || p.burner();
+                || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.kind() == Kind.ROBOPORT || p.shape() != null || p.slots() > 0 || p.burner();
     }
 
     /** Machines whose window has a large picture and a few lines about it: the ore below, what is moved, or the beacon itself. */
     public static boolean tells(Proto p) {
         return p.kind() == Kind.BEACON || p.kind() == Kind.DRILL || p.kind() == Kind.PUMPJACK || p.kind() == Kind.INSERTER;
+    }
+
+    /** True for a chest that robots use. */
+    public static boolean isLogistic(Proto p) {
+        return p.kind() == Kind.CHEST && !p.category().isEmpty();
+    }
+
+    /** What robots do with a chest, or null for any other machine. */
+    public LogisticChest.Role role() {
+        return isLogistic(proto) ? LogisticChest.Role.valueOf(proto.category().toUpperCase(Locale.ROOT)) : null;
     }
 
     /** False for a recipe with more fluids than the machine has openings. */
@@ -227,7 +263,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         layout = Layout.of(proto);
         gauges = Gauges.of(proto);
         container = node == null ? new SimpleContainer(layout.size()) : new NodeContainer(factory, node);
-        data = node == null ? new SimpleContainerData(FLUIDS + 2 * gauges.size()) : new NodeData();
+        data = node == null ? new SimpleContainerData(numbers()) : new NodeData();
         recipes = level.getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable() && hasRoom(proto, h.value()))
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
@@ -253,6 +289,10 @@ public final class NodeMenu extends AbstractContainerMenu {
             top = 18 + (layout.in + 8) / 9 * 18 + 18;
             for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, 8 + i % 9 * 18, 18 + i / 9 * 18));
             barX = sideX = 0;
+        } else if (proto.kind() == Kind.ROBOPORT) {
+            top = ROBOTS_Y + 100;
+            for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, ROBOTS_X + i % Roboport.ROBOTS * 18, ROBOTS_Y + i / Roboport.ROBOTS * 20));
+            barX = sideX = 0;
         } else {
             top = big ? 84 + STRIP : 96;
             barX = sideX = 72;
@@ -272,10 +312,56 @@ public final class NodeMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
 
+    /** Where the first slot of a roboport is. */
+    public static final int ROBOTS_X = 43, ROBOTS_Y = 18;
+
+    private int numbers() {
+        return FLUIDS + (isLogistic(proto) ? SERVED + 1 - WANTS : proto.kind() == Kind.ROBOPORT ? CROWDED + 1 - STORED : 2 * gauges.size());
+    }
+
     /** Numbers for the screen, read from the machine whenever the menu is sent. */
     private final class NodeData implements ContainerData {
+        /** Counting robots takes some time, so this is only done once in a tick. */
+        private Fleet.Crew carriers = NOBODY, builders = NOBODY;
+        private int jobs;
+        private long counted = -1;
+        private static final Fleet.Crew NOBODY = new Fleet.Crew(0, 0);
+
+        private int chest(LogisticChest c, int i) {
+            if (i < AMOUNTS) return c.wants(i - WANTS) == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(factory.catalog, c.wants(i - WANTS)));
+            if (i < RULES) return c.amount(i - AMOUNTS);
+            return i == RULES ? (c.fromBuffers() ? 1 : 0) | (c.clears() ? 2 : 0) : c.served() ? 1 : 0;
+        }
+
+        private int port(Roboport p, int i) {
+            RobotNet n = p.robotNet();
+            if (i == STORED) return (int) (p.energy() * 1000 / Roboport.BUFFER);
+            if (i == CHARGES) return p.charging();
+            if (i == QUEUE) return p.waiting();
+            if (n == null) return 0;
+            if (counted != factory.time()) {
+                counted = factory.time();
+                carriers = factory.fleet.crew(n, false);
+                builders = factory.fleet.crew(n, true);
+                jobs = factory.fleet.orders(n);
+            }
+            return switch (i) {
+                case CARRIERS_FREE -> carriers.free();
+                case CARRIERS -> carriers.all();
+                case BUILDERS_FREE -> builders.free();
+                case BUILDERS -> builders.all();
+                case PORTS -> n.ports.size();
+                case CHESTS -> n.chests.size();
+                case JOBS -> Math.min(jobs, Short.MAX_VALUE);
+                case LACKS -> n.lacks(factory.time()) == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(factory.catalog, n.lacks(factory.time())));
+                default -> n.isFull(factory.time()) ? 1 : 0;
+            };
+        }
+
         @Override
         public int get(int i) {
+            if (i >= FLUIDS && node instanceof LogisticChest c) return chest(c, i);
+            if (i >= FLUIDS && node instanceof Roboport p) return port(p, i);
             return switch (i) {
                 case PROGRESS -> node instanceof Battery b && b.capacity() > 0 ? (int) (b.charge() * 1000 / b.capacity()) : node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left()
                         : node instanceof Cooler c && c.most() > 0 ? (int) (c.cooled() * 1000 / c.most()) : 0;
@@ -317,7 +403,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
 
         private int what() {
-            int item = node instanceof Drill d ? d.ore() : node instanceof Inserter i ? i.filter() : 0;
+            int item = node instanceof Drill d ? d.ore() : node instanceof Inserter i ? i.filter() : node instanceof LogisticChest c ? c.filter() : 0;
             return item == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(factory.catalog, item));
         }
 
@@ -397,7 +483,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         @Override
         public int getCount() {
-            return FLUIDS + 2 * gauges.size();
+            return numbers();
         }
     }
 
@@ -418,6 +504,11 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     public Component status() {
         return reason().text(data.get(ABOUT) & 0xFFFF);
+    }
+
+    /** The item that a logistic chest asks for in this place, or air. */
+    public Item wants(int i) {
+        return BuiltInRegistries.ITEM.byId(data.get(WANTS + i) & 0xFFFF);
     }
 
     /** The item that the window tells about, or air. */
@@ -517,9 +608,49 @@ public final class NodeMenu extends AbstractContainerMenu {
         return EMPTY_BUTTON;
     }
 
+    /** Makes an inserter move, or robots bring, only this item. Air stands for anything. */
+    public static int filterButton(Item item) {
+        return FILTER_BUTTON + BuiltInRegistries.ITEM.getId(item);
+    }
+
+    /** Asks for this item, one stack of it if the chest did not ask for it before. Air clears the place. */
+    public static int requestButton(int place, Item item) {
+        return REQUEST_BUTTON + (place << ITEM_BITS) + BuiltInRegistries.ITEM.getId(item);
+    }
+
+    public static int amountButton(int place, int amount) {
+        return AMOUNT_BUTTON + (place << AMOUNT_BITS) + amount;
+    }
+
+    /** @param rule 0 to take from buffer chests, 1 to have other things carried away */
+    public static int ruleButton(int rule) {
+        return RULE_BUTTON + rule;
+    }
+
+    /** One of the buttons of a logistic chest. */
+    private boolean order(LogisticChest c, int button) {
+        if (button == RULE_BUTTON) {
+            c.setFromBuffers(!c.fromBuffers());
+        } else if (button == RULE_BUTTON + 1) {
+            c.setClears(!c.clears());
+        } else if (button < AMOUNT_BUTTON) {
+            int place = button - REQUEST_BUTTON >> ITEM_BITS, number = button & (1 << ITEM_BITS) - 1;
+            if (place >= LogisticChest.REQUESTS || number >= BuiltInRegistries.ITEM.size()) return false;
+            Item item = BuiltInRegistries.ITEM.byId(number);
+            int id = Content.id(factory.catalog, item);
+            if (id == 0 || id != c.wants(place)) c.request(place, id, item.getDefaultMaxStackSize());
+        } else {
+            int place = button - AMOUNT_BUTTON >> AMOUNT_BITS;
+            if (button >= RULE_BUTTON || place >= LogisticChest.REQUESTS || c.wants(place) == 0) return false;
+            c.request(place, c.wants(place), button & (1 << AMOUNT_BITS) - 1);
+        }
+        return true;
+    }
+
     private boolean special(Player player, int button) {
+        if (button >= REQUEST_BUTTON) return node instanceof LogisticChest c && c.role.asks() && order(c, button);
         if (button >= FILTER_BUTTON) {
-            if (!(node instanceof Inserter i) || button - FILTER_BUTTON >= BuiltInRegistries.ITEM.size()) return false;
+            if (!(node instanceof Filtered i) || button - FILTER_BUTTON >= BuiltInRegistries.ITEM.size()) return false;
             i.setFilter(Content.id(factory.catalog, BuiltInRegistries.ITEM.byId(button - FILTER_BUTTON)));
             return true;
         }
@@ -652,6 +783,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (slot == layout.fuel) return s.getBurnTime(null) > 0;
             if (proto.kind() == Kind.CHEST) return true;
             if (proto.kind() == Kind.TURRET) return Content.AMMO.keySet().stream().anyMatch(s::is);
+            if (proto.kind() == Kind.ROBOPORT) return slot < Roboport.ROBOTS ? s.getItem() instanceof RobotItem : s.is(Content.REPAIR_KIT);
             if (proto.kind() == Kind.LAB) return s.is(Content.PACKS.get(slot));
             if (proto.kind() == Kind.REACTOR) return s.is(Content.FUEL_CELL);
             if (proto.kind() == Kind.CRAFTER) {

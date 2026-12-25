@@ -44,6 +44,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -115,23 +116,34 @@ public final class JeiCompat implements IModPlugin {
                 return s.sides();
             }
         });
-        // Items can be dragged from the list into the filter of an inserter.
+        // Items can be dragged from the list into the filter of an inserter and into the requests of a logistic chest.
         r.addGhostIngredientHandler(NodeScreen.class, new IGhostIngredientHandler<>() {
             @Override
             public <I> List<Target<I>> getTargetsTyped(NodeScreen s, ITypedIngredient<I> what, boolean start) {
                 ItemStack stack = what.getItemStack().orElse(ItemStack.EMPTY);
-                if (s.filterArea() == null || stack.isEmpty()) return List.of();
-                return List.of(new Target<>() {
+                List<Target<I>> to = new ArrayList<>();
+                if (stack.isEmpty()) return to;
+                if (s.filterArea() != null) to.add(target(s.filterArea(), () -> s.setFilter(stack.getItem())));
+                List<Rect2i> places = s.places();
+                for (int i = 0; i < places.size(); i++) {
+                    int place = i;
+                    to.add(target(places.get(i), () -> s.put(place, stack.getItem())));
+                }
+                return to;
+            }
+
+            private static <I> Target<I> target(Rect2i area, Runnable then) {
+                return new Target<>() {
                     @Override
                     public Rect2i getArea() {
-                        return s.filterArea();
+                        return area;
                     }
 
                     @Override
                     public void accept(I dropped) {
-                        s.setFilter(stack.getItem());
+                        then.run();
                     }
-                });
+                };
             }
 
             @Override

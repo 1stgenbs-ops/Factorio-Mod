@@ -409,5 +409,22 @@
         "pitch": 0.6
       }
     ]
+  },
+  "machine.roboport": {
+    "subtitle": "subtitles.ferroworks.machine.roboport",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event",
+        "volume": 0.22,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block.respawn_anchor.charge",
+        "type": "event",
+        "volume": 0.06,
+        "pitch": 1.8
+      }
+    ]
   }
 }

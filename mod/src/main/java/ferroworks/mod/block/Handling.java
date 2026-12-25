@@ -153,7 +153,7 @@ public final class Handling {
             return;
         }
         FactoryLevel home = FactoryLevel.get(level);
-        c.settings.apply(home.factory, n, p);
+        c.settings.apply(home.factory, n, p.getInventory()::placeItemBackInInventory);
         home.factory.nets();
         int[] missing = {0};
         c.settings.applyCards(home.factory, n, (item, wanted) -> {

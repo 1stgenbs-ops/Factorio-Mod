@@ -1,0 +1,20 @@
+{
+  "icon": "ferroworks:requester_chest",
+  "requires": [
+    "ferroworks:logistic_robots",
+    "ferroworks:yellow_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:yellow_science": 1
+  },
+  "units": 500,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:requester_chest",
+    "ferroworks:buffer_chest",
+    "ferroworks:active_provider_chest"
+  ]
+}

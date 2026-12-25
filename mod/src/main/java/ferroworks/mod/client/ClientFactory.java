@@ -11,6 +11,8 @@ import ferroworks.core.node.Body;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Turret;
+import ferroworks.core.robot.Flight;
+import ferroworks.core.robot.Roboport;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
@@ -70,6 +72,46 @@ final class ClientFactory implements ClientHooks.Receiver {
     /** Those that are complete. Chunks are drawn on other threads, so neither the list nor what is in it ever changes. */
     private volatile List<Body> formed = List.of();
     long ticks;
+
+    /** A robot in the air. */
+    static final class Bot {
+        final Packets.Flights.Info info;
+        /** With a start in ticks of this client. */
+        final Flight flight;
+        /** Where it looks to. */
+        float yaw;
+
+        Bot(Packets.Flights.Info info, Flight flight, float yaw) {
+            this.info = info;
+            this.flight = flight;
+            this.yaw = yaw;
+        }
+    }
+
+    final Map<Long, Bot> robots = new LinkedHashMap<>();
+    /** What construction robots shall do, by chunk and place. */
+    final Map<Long, Map<Long, Packets.Orders.Info>> orders = new LinkedHashMap<>();
+    final Set<Roboport> roboports = new LinkedHashSet<>();
+
+    @Override
+    public void flights(Packets.Flights p) {
+        for (long id : p.gone()) robots.remove(id);
+        for (Packets.Flights.Info i : p.flew()) {
+            Flight f = i.flight();
+            Bot was = robots.get(i.id());
+            robots.put(i.id(), new Bot(i, new Flight(f.x0(), f.y0(), f.z0(), f.x1(), f.y1(), f.z1(), f.top(), f.start() + ticks, f.ticks()),
+                    was == null ? (float) Math.atan2(f.z1() - f.z0(), f.x1() - f.x0()) : was.yaw));
+        }
+    }
+
+    @Override
+    public void orders(Packets.Orders p) {
+        for (long pos : p.gone()) {
+            Map<Long, Packets.Orders.Info> there = orders.get(chunk(pos));
+            if (there != null && there.remove(pos) != null && there.isEmpty()) orders.remove(chunk(pos));
+        }
+        for (Packets.Orders.Info i : p.added()) orders.computeIfAbsent(chunk(i.pos()), k -> new LinkedHashMap<>()).put(i.pos(), i);
+    }
 
     @Override
     public void aims(Packets.Aims p) {
@@ -143,11 +185,18 @@ final class ClientFactory implements ClientHooks.Receiver {
         pumpjacks.clear();
         aims.clear();
         big.clear();
+        robots.clear();
+        orders.clear();
+        roboports.clear();
         reform();
     }
 
     private static long chunk(Node n) {
-        return ChunkPos.asLong(Pos.x(n.pos) >> 4, Pos.z(n.pos) >> 4);
+        return chunk(n.pos);
+    }
+
+    private static long chunk(long pos) {
+        return ChunkPos.asLong(Pos.x(pos) >> 4, Pos.z(pos) >> 4);
     }
 
     @Override
@@ -162,6 +211,7 @@ final class ClientFactory implements ClientHooks.Receiver {
             byChunk.computeIfAbsent(chunk(n), k -> new LinkedHashSet<>()).add(n);
             if (n instanceof Turret t) turrets.add(t);
             if (n instanceof Pumpjack j) pumpjacks.add(j);
+            if (n instanceof Roboport r) roboports.add(r);
             if (n instanceof Inserter arm) {
                 arm.show(i.held(), i.phase());
                 inserters.add(arm);
@@ -191,6 +241,7 @@ final class ClientFactory implements ClientHooks.Receiver {
         if (n instanceof Inserter arm) inserters.remove(arm);
         if (n instanceof BeltNode b) splitters.remove(b);
         if (n instanceof Pumpjack j) pumpjacks.remove(j);
+        if (n instanceof Roboport r) roboports.remove(r);
         if (n instanceof Turret t) {
             turrets.remove(t);
             aims.remove(t);
@@ -198,6 +249,7 @@ final class ClientFactory implements ClientHooks.Receiver {
     }
 
     void unload(ChunkPos pos) {
+        orders.remove(pos.toLong());
         Set<Node> there = byChunk.remove(pos.toLong());
         if (there != null) for (Node n : there) forget(n);
     }

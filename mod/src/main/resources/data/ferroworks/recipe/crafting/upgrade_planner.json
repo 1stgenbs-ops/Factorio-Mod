@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "minecraft:paper",
+      "count": 2
+    },
+    {
+      "tag": "c:dyes/green",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:upgrade_planner",
+      "count": 1
+    }
+  ]
+}

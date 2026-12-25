@@ -6,6 +6,7 @@ import ferroworks.core.Dir;
 import ferroworks.core.Proto;
 import ferroworks.core.Proto.Kind;
 import ferroworks.core.Shape;
+import ferroworks.core.robot.LogisticChest.Role;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Worm;
@@ -118,6 +119,8 @@ public final class Content {
             b -> b.persistent(Blueprint.CODEC).networkSynchronized(Blueprint.STREAM).cacheEncoding());
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
 
+    public static final DeferredItem<RepairItem> REPAIR_KIT = ITEMS.register("repair_kit", () -> new RepairItem(new Item.Properties().durability(30)));
+
     /** All science packs, in the order of the slots in a lab. New ones go at the end. */
     public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"),
             ITEMS.registerSimpleItem("blue_science"), ITEMS.registerSimpleItem("purple_science"), ITEMS.registerSimpleItem("yellow_science"));
@@ -183,7 +186,7 @@ public final class Content {
         }
         TAB.add(BLUEPRINT);
         TAB.add(ITEMS.register("pollution_meter", () -> new MeterItem(new Item.Properties().stacksTo(1))));
-        TAB.add(ITEMS.register("repair_kit", () -> new RepairItem(new Item.Properties().durability(30))));
+        TAB.add(REPAIR_KIT);
         TAB.addAll(PACKS);
         AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
@@ -289,6 +292,9 @@ public final class Content {
         machine(Proto.coupler("power_coupler", 10_000_000).health(200));
         machine(Proto.turret("gun_turret", 2, 18).health(400));
         machine(Proto.wall("wall").health(350));
+        for (Role role : Role.values()) machine(Proto.chest(Robots.chest(role), 48, role).health(350));
+        // Areas of 50 and 110 blocks across. The four pads together give 2 MW.
+        machine(Proto.roboport("roboport", 25, 55, 2_100_000).health(500));
         TAB.add(ITEMS.registerSimpleBlockItem(NEST));
         TAB.add(ITEMS.registerSimpleBlockItem(NEST_CRUST));
         skitter(Species.SMALL, 0.7F, 0.5F, 0x4E4234);
@@ -372,7 +378,7 @@ public final class Content {
 
     static {
         for (String name : List.of("furnace", "electric_furnace", "boiler", "drill", "steam_engine", "oil_refinery", "chemical_plant", "centrifuge",
-                "assembler", "lab", "pumpjack", "fluid_pump")) {
+                "assembler", "lab", "pumpjack", "fluid_pump", "roboport")) {
             MACHINE_SOUNDS.put(name, SOUNDS.register("machine." + name, () -> SoundEvent.createVariableRangeEvent(Ferroworks.id("machine." + name))));
         }
         for (String kind : List.of("skitter", "spitter", "worm")) {
@@ -465,6 +471,10 @@ public final class Content {
         c.usedCell = id(c, USED_CELL.get());
         AMMO.forEach((item, damage) -> c.ammo(id(c, item.get()), damage));
         CARDS.forEach((item, card) -> c.cards.put(id(c, item.get()), card));
+        c.logisticRobot = id(c, Robots.LOGISTIC.get());
+        c.constructionRobot = id(c, Robots.CONSTRUCTION.get());
+        c.repairKit = id(c, REPAIR_KIT.get());
+        c.kitPoints = REPAIR_KIT.get().points();
         return c;
     }
 

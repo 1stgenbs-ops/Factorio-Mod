@@ -25,6 +25,13 @@ dependencies {
         runtimeOnly "maven.modrinth:mezzconfig:$mezzconfig_version"
         runtimeOnly "maven.modrinth:jade:$jade_version"
     }
+    // To test the connections to them: ./gradlew :mod:runGameTestServer -PwithTechMods
+    if (project.hasProperty('withTechMods')) {
+        runtimeOnly "maven.modrinth:mekanism:$mekanism_version"
+        runtimeOnly "maven.modrinth:ae2:$ae2_version"
+        runtimeOnly "maven.modrinth:guideme:$guideme_version"
+        runtimeOnly "maven.modrinth:create:$create_version"
+    }
 }
 
 neoForge {

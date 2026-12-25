@@ -29,6 +29,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
@@ -394,7 +396,8 @@ public final class FactoryTests {
     public static void allRecipesAreLoaded(GameTestHelper h) {
         var recipes = factory(h).catalog.recipes;
         h.assertTrue(recipes.containsKey("ferroworks:alloying/bronze_plate"), "bronze is missing");
-        h.assertTrue(!recipes.containsKey("ferroworks:crafting/tin_plate_from_ingot"), "nobody has tin ingots here");
+        boolean tin = BuiltInRegistries.ITEM.getTag(ItemTags.create(ResourceLocation.parse("c:ingots/tin"))).isPresent();
+        h.assertTrue(recipes.containsKey("ferroworks:crafting/tin_plate_from_ingot") == tin, "a recipe for ingots only when another mod has them");
         h.assertTrue(factory(h).catalog.fuel(id(h, Items.COAL)) == 4_000_000, "coal holds 4 MJ");
         h.assertTrue(factory(h).catalog.fuel(id(h, ours("solid_fuel"))) == 12_000_000, "solid fuel holds 12 MJ");
         h.assertTrue(recipes.get("ferroworks:oil_processing/advanced_oil_processing").fluidOut().length == 3, "three fluids come out");

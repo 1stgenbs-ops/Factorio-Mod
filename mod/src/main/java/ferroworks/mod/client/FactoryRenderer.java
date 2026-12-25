@@ -12,6 +12,9 @@ import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Pole;
+import ferroworks.core.node.Crafter;
+import ferroworks.core.node.FlameTurret;
+import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.Turret;
 import ferroworks.core.power.PowerNet;
 import ferroworks.mod.Ferroworks;
@@ -114,6 +117,8 @@ final class FactoryRenderer {
         TextureAtlasSprite in = atlas("block/splitter_in"), away = atlas("block/splitter_out");
         for (BeltNode b : ClientFactory.INSTANCE.splitters) if (visible(b.pos, 1.5, ARM_RANGE, view)) splitter(b, in, away);
         for (Turret t : ClientFactory.INSTANCE.turrets) if (visible(t.pos, 2, WIRE_RANGE, view)) turret(t, metal, armour);
+        TextureAtlasSprite rotor = atlas("block/centrifuge_rotor");
+        for (Crafter c : ClientFactory.INSTANCE.centrifuges) if (visible(c.pos, 2, ARM_RANGE, view)) centrifuge(c, rotor);
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
         BigRenderer.render(this, view);
         RobotRenderer.render(this, view);
@@ -388,6 +393,10 @@ final class FactoryRenderer {
 
     /** Two barrels that point at the enemy, and a short flash of light while it fires. */
     private void turret(Turret t, TextureAtlasSprite metal, TextureAtlasSprite armour) {
+        if (t instanceof LaserTurret || t instanceof FlameTurret) {
+            special(t, metal, armour);
+            return;
+        }
         ClientFactory.Aim a = ClientFactory.INSTANCE.aims.get(t);
         float dx = t.dir.dx, dy = 0, dz = t.dir.dz, far = 0;
         double x0 = Pos.x(t.pos) + 0.5, y0 = Pos.y(t.pos) + HEAD, z0 = Pos.z(t.pos) + 0.5;
@@ -432,6 +441,74 @@ final class FactoryRenderer {
         beam(x + dx * 0.55F, y + nod + 0.12F, z + dz * 0.55F, x + dx * 0.45F, y + nod - 0.2F, z + dz * 0.45F, 0.1F, metal, light);
         beam(x + dx * 0.46F, y + nod - 0.15F, z + dz * 0.46F, x + dx * 0.46F, y - 1, z + dz * 0.46F, 0.025F, metal, light);
         beam(x - dx * 0.5F, y - nod, z - dz * 0.5F, x - dx * 0.35F, y - 0.75F, z - dz * 0.35F, 0.04F, metal, light);
+    }
+
+
+    /** Where a turret aims, as a unit vector, and how far the enemy is. */
+    private float[] aim(Turret t) {
+        ClientFactory.Aim a = ClientFactory.INSTANCE.aims.get(t);
+        float dx = t.dir.dx, dy = 0, dz = t.dir.dz, far = 0;
+        if (a != null) {
+            Entity e = a.entity == 0 ? null : level.getEntity(a.entity);
+            Vec3 at = e == null ? a.at : e.getPosition(1 - rest).add(0, e.getBbHeight() / 2, 0);
+            Vec3 way = at.subtract(Pos.x(t.pos) + 0.5, Pos.y(t.pos) + HEAD, Pos.z(t.pos) + 0.5);
+            far = (float) way.length();
+            way = way.normalize();
+            dx = (float) way.x;
+            dy = (float) way.y;
+            dz = (float) way.z;
+        }
+        return new float[]{dx, dy, dz, far, a == null ? 99 : ClientFactory.INSTANCE.ticks - a.shot};
+    }
+
+    /** A laser turret has one emitter with a lens, a flamethrower turret a nozzle, and both turn towards the enemy. */
+    private void special(Turret t, TextureAtlasSprite metal, TextureAtlasSprite armour) {
+        boolean laser = t instanceof LaserTurret;
+        float[] a = aim(t);
+        float dx = a[0], dy = a[1], dz = a[2], far = a[3], age = a[4];
+        double x0 = Pos.x(t.pos) + 0.5, y0 = Pos.y(t.pos) + HEAD, z0 = Pos.z(t.pos) + 0.5;
+        int light = light(t.pos);
+        float x = (float) (x0 - cx), y = (float) (y0 - cy), z = (float) (z0 - cz);
+        BlockState state = level.getBlockState(BlockPos.of(t.pos));
+        boolean on = state.hasProperty(MachineBlock.ACTIVE) && state.getValue(MachineBlock.ACTIVE);
+        beam(x, y - HEAD + 0.5F, z, x, y - 0.05F, z, 0.13F, metal, light);
+        if (laser) {
+            beam(x - dx * 0.3F, y - dy * 0.3F, z - dz * 0.3F, x + dx * 0.45F, y + dy * 0.45F, z + dz * 0.45F, 0.17F, armour, light);
+            // The lens glows while the capacitor holds a shot.
+            beam(x + dx * 0.45F, y + dy * 0.45F, z + dz * 0.45F, x + dx * 0.52F, y + dy * 0.52F, z + dz * 0.52F, 0.11F,
+                    atlas(on ? "block/laser_lens" : "block/laser_lens_off"), on ? LightTexture.FULL_BRIGHT : light);
+            if (age <= 3 && far > 0) {
+                beam(x + dx * 0.52F, y + dy * 0.52F, z + dz * 0.52F, x + dx * far, y + dy * far, z + dz * far, 0.035F,
+                        atlas("block/laser_beam"), LightTexture.FULL_BRIGHT);
+            }
+        } else {
+            beam(x - dx * 0.25F, y - dy * 0.25F, z - dz * 0.25F, x + dx * 0.4F, y + dy * 0.4F, z + dz * 0.4F, 0.14F, armour, light);
+            beam(x + dx * 0.4F, y + dy * 0.4F, z + dz * 0.4F, x + dx * 0.62F, y + dy * 0.62F, z + dz * 0.62F, 0.09F, metal, light);
+            // The pilot flame burns while there is oil.
+            if (on) beam(x + dx * 0.62F, y + dy * 0.62F - 0.06F, z + dz * 0.62F, x + dx * 0.7F, y + dy * 0.7F + 0.08F, z + dz * 0.7F, 0.04F,
+                    atlas("block/pilot_flame"), LightTexture.FULL_BRIGHT);
+            if (age <= 4 && far > 0) {
+                for (int k = 1; k <= 3; k++) {
+                    float from = 0.7F + (far - 0.7F) * (k - 1) / 3, to = 0.7F + (far - 0.7F) * k / 3;
+                    beam(x + dx * from, y + dy * from, z + dz * from, x + dx * to, y + dy * to, z + dz * to, 0.05F + 0.07F * k,
+                            atlas("block/pilot_flame"), LightTexture.FULL_BRIGHT);
+                }
+            }
+        }
+    }
+
+    /** The hub on the lid of a centrifuge turns while it works, and slows to a stop when it rests. */
+    private void centrifuge(Crafter c, TextureAtlasSprite rotor) {
+        BlockState s = level.getBlockState(BlockPos.of(c.pos));
+        boolean on = s.hasProperty(MachineBlock.ACTIVE) && s.getValue(MachineBlock.ACTIVE);
+        float time = ClientFactory.INSTANCE.ticks + 1 - rest;
+        float angle = on ? time * 0.45F : 0;
+        float x = (float) (Pos.x(c.pos) - cx) + 0.5F, y = (float) (Pos.y(c.pos) - cy) + 1.0F, z = (float) (Pos.z(c.pos) - cz) + 0.5F;
+        int light = light(Pos.add(c.pos, 0, 1, 0));
+        float cs = Mth.cos(angle), sn = Mth.sin(angle);
+        beam(x - cs * 0.3F, y, z - sn * 0.3F, x + cs * 0.3F, y, z + sn * 0.3F, 0.05F, rotor, light);
+        beam(x + sn * 0.2F, y, z - cs * 0.2F, x - sn * 0.2F, y, z + cs * 0.2F, 0.05F, rotor, light);
+        beam(x, y - 0.06F, z, x, y + 0.08F, z, 0.08F, rotor, light);
     }
 
     // ---- Wires ----

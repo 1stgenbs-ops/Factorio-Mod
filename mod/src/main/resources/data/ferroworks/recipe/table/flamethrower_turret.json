@@ -1,0 +1,27 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "GPG",
+    "SES",
+    "SPS"
+  ],
+  "key": {
+    "G": {
+      "tag": "c:gears/iron"
+    },
+    "P": {
+      "item": "ferroworks:pipe"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    },
+    "E": {
+      "item": "ferroworks:engine_unit"
+    }
+  },
+  "result": {
+    "id": "ferroworks:flamethrower_turret",
+    "count": 1
+  }
+}

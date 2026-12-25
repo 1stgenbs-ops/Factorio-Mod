@@ -15,6 +15,8 @@ import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Heat;
 import ferroworks.core.fluid.Reactor;
+import ferroworks.core.node.FlameTurret;
+import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.BeltNode;
 import ferroworks.core.node.Big;
 import ferroworks.core.node.Body;
@@ -699,6 +701,9 @@ public final class FactoryLevel {
             // Furnaces that are joined burn while the whole machine works.
             Node worker = n.master() instanceof Crafter c && c.proto.shape() == Shape.JOINED ? c : n;
             boolean on = worker.status == Node.Status.WORKING || worker.status == Node.Status.LOW_POWER;
+            // A laser turret glows while its capacitor holds a shot, a flamethrower turret while it has oil.
+            if (n instanceof LaserTurret laser) on = laser.charge() >= LaserTurret.SHOT;
+            if (n instanceof FlameTurret flame) on = flame.status != Node.Status.NO_FUEL;
             if (fuel) on = ((Part) n).control() instanceof Reactor r && r.made() > 0;
             if (heat) {
                 factory.segments();

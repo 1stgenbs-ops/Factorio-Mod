@@ -66,6 +66,16 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
     }
 
+    /** Gives it another category, such as the kind of a turret. */
+    public Proto category(String category) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
+    }
+
+    /** Sets how much power it uses while it works and while it waits. */
+    public Proto power(int watts, int drain) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
+    }
+
     /** Makes it the control block of a big machine. */
     public Proto shape(Shape shape) {
         return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);

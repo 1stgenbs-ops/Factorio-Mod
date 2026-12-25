@@ -117,6 +117,10 @@ public class MachineBlock extends Block {
             case INNER -> {
                 if (BUILDING.get().category().equals(Shape.Cell.FUEL.name())) b.add(ACTIVE);
             }
+            // Laser turrets glow while they are charged, flamethrower turrets while they have oil.
+            case TURRET -> {
+                if (!BUILDING.get().category().isEmpty()) b.add(ACTIVE);
+            }
             default -> {}
         }
     }

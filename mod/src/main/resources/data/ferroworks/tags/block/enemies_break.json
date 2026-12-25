@@ -13,9 +13,15 @@
     "#minecraft:beds",
     "#c:glass_blocks",
     "#c:glass_panes",
-    "#c:chests",
     "#c:player_workstations/crafting_tables",
     "#c:player_workstations/furnaces",
-    "#c:barrels"
+    "ferroworks:wooden_chest",
+    "ferroworks:iron_chest",
+    "ferroworks:steel_chest",
+    "ferroworks:passive_provider_chest",
+    "ferroworks:active_provider_chest",
+    "ferroworks:logistic_storage_chest",
+    "ferroworks:buffer_chest",
+    "ferroworks:requester_chest"
   ]
 }

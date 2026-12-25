@@ -836,6 +836,19 @@ def models(a):
             els.append(glow(a.box((6, 16.5, 6), (10, 16.9, 10), "glow", ("up", "north", "south", "east", "west"))))
         rebuild(a, f"block/centrifuge{on}", t, els, t["front"])
 
+    # Oil refinery: the block of tanks gets cut corners and steel corner posts, and keeps its columns and pipes on top.
+    for on in ("", "_on"):
+        path = a.ASSETS / "models" / "block" / f"oil_refinery{on}.json"
+        m = json.loads(path.read_text())
+        t = dict(m["textures"])
+        t["frame"] = tex("machine_frame")
+        body = {"north": "north", "south": "south", "east": "east", "west": "west", "up": "up", "down": "down", "*": "north"}
+        els = octagon(a, 1, 15, 3, body)
+        els += [a.box((0, 0, 0), (16, 1, 16), "frame"), a.box((1, 15, 1), (15, 16, 16), "frame")]
+        els += [a.box((x, 1, z), (x + 2, 15, z + 2), "frame") for x, z in ((0.5, 0.5), (13.5, 0.5), (0.5, 13.5), (13.5, 13.5))]
+        els += m["elements"][1:]
+        rebuild(a, f"block/oil_refinery{on}", {k: v for k, v in t.items() if k != "particle"}, els, t["particle"])
+
     # Storage tank: an upright tank with cut corners, two steel bands and a sight glass.
     t = {"all": tex("storage_tank"), "frame": tex("machine_frame"), "glass": tex("sight_glass")}
     els = octagon(a, 0, 16, 3, "all")

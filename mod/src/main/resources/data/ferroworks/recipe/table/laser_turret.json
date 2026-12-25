@@ -1,0 +1,27 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "BAB",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "B": {
+      "item": "ferroworks:battery"
+    },
+    "A": {
+      "item": "ferroworks:advanced_circuit"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    },
+    "C": {
+      "item": "ferroworks:circuit"
+    }
+  },
+  "result": {
+    "id": "ferroworks:laser_turret",
+    "count": 1
+  }
+}

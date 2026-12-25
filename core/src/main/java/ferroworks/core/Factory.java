@@ -32,6 +32,7 @@ import ferroworks.core.node.Node;
 import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
+import ferroworks.core.node.RocketSilo;
 import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.FlameTurret;
 import ferroworks.core.node.Turret;
@@ -40,6 +41,10 @@ import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
 import ferroworks.core.power.PowerNet;
 import ferroworks.core.power.Solar;
+import ferroworks.core.rail.Rail;
+import ferroworks.core.rail.RailSignal;
+import ferroworks.core.rail.Railway;
+import ferroworks.core.rail.TrainStop;
 import ferroworks.core.robot.Fleet;
 import ferroworks.core.robot.LogisticChest;
 import ferroworks.core.robot.Roboport;
@@ -81,6 +86,39 @@ public final class Factory {
 
         /** A reactor got so hot that it melts. Only happens with {@link Factory#meltdown}. */
         default void melted(Reactor r) {}
+
+        /** A rocket silo has started its launch sequence. */
+        default void rocketStarted(RocketSilo silo) {}
+
+        /** A rocket has left the world. With a satellite it brought space science packs. */
+        default void rocketLanded(RocketSilo silo, boolean satellite, boolean first) {}
+    }
+
+    /** Rockets launched by all rocket silos of this dimension. */
+    private int rocketsLaunched;
+
+    public int rocketsLaunched() {
+        return rocketsLaunched;
+    }
+
+    public void restoreRockets(int n) {
+        rocketsLaunched = n;
+    }
+
+    public void rocketStarted(RocketSilo silo) {
+        watcher.rocketStarted(silo);
+    }
+
+    public void rocketLanded(RocketSilo silo, boolean satellite) {
+        boolean first = rocketsLaunched == 0;
+        rocketsLaunched++;
+        watcher.rocketLanded(silo, satellite, first);
+    }
+
+    private final List<RocketSilo> silos = new ArrayList<>();
+
+    public List<RocketSilo> silos() {
+        return Collections.unmodifiableList(silos);
     }
 
     public Watcher watcher = i -> {};
@@ -133,6 +171,8 @@ public final class Factory {
     public final Fleet fleet = new Fleet(this);
     /** Red and green circuit wires, and the signals on them. */
     public final Circuits circuits = new Circuits(this);
+    /** Rails, train stops, rail signals and rolling stock. */
+    public final Railway railway = new Railway(this);
 
     private final Map<Long, Node> cells = new HashMap<>();
     private final Map<Long, Node> byId = new HashMap<>();
@@ -197,6 +237,10 @@ public final class Factory {
     /** What a machine that touches this side of a cell gives items to and takes them from, or null. */
     public Node partner(long pos, Dir side) {
         Node n = cells.get(pos);
+        if (n instanceof Rail) {
+            ferroworks.core.rail.RollingStock wagon = railway.parkedCargo(pos);
+            return wagon == null ? n : wagon;
+        }
         return n == null ? outside.at(pos, side) : n.shut() ? null : n;
     }
 
@@ -302,6 +346,11 @@ public final class Factory {
             case BEACON -> new Beacon(this, id, p, pos, dir);
             case ROBOPORT -> new Roboport(this, id, p, pos, dir);
             case COMBINATOR -> new Combinator(id, p, pos, dir);
+            case RAIL -> new Rail(id, p, pos, dir);
+            case TRAIN_STOP -> new TrainStop(id, p, pos, dir);
+            case RAIL_SIGNAL -> new RailSignal(id, p, pos, dir);
+            case ROCKET_SILO -> new RocketSilo(this, id, p, pos, dir);
+            case LOCOMOTIVE, CARGO_WAGON, FLUID_WAGON -> throw new IllegalArgumentException(p.name() + " is placed on rails");
         };
     }
 
@@ -321,6 +370,7 @@ public final class Factory {
             case Port p -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.add(d);
             case Lab l -> labs.add(l);
+            case RocketSilo s -> silos.add(s);
             case Turret t -> turrets.add(t);
             case Pole p -> poles.add(p);
             case Coupler c -> couplers.add(c);
@@ -344,6 +394,7 @@ public final class Factory {
         powerDirty |= matters(n);
         beaconsDirty |= n.proto.slots() > 0;
         fleet.came(n);
+        railway.came(n);
         touchAround(n);
     }
 
@@ -449,7 +500,7 @@ public final class Factory {
 
     /** Puts nodes in id order. Needed once after loading, because regions are read one after the other. */
     public void sort() {
-        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars, beacons)) {
+        for (List<? extends Node> l : List.of(nodes, drills, crafters, controls, labs, silos, turrets, inserters, fluidNodes, fluidTickers, poles, couplers, solars, beacons)) {
             l.sort(Comparator.comparingLong(n -> n.id));
         }
         bodies.sort(Comparator.comparingLong(b -> b.control.id));
@@ -460,6 +511,12 @@ public final class Factory {
     public void remove(Node n, Node.ItemSink sink) {
         if (byId.remove(n.id) == null) return;
         n.drops(this, sink);
+        if (n instanceof Rail) {
+            ferroworks.core.rail.RollingStock car = railway.onRail(n.pos);
+            if (car != null) {
+                railway.remove(car, sink);
+            }
+        }
         circuits.removed(n.pos);
         cells.remove(n.pos);
         nodes.remove(n);
@@ -480,6 +537,7 @@ public final class Factory {
             case Port p -> hallsDirty |= !controls.isEmpty();
             case Drill d -> drills.remove(d);
             case Lab l -> labs.remove(l);
+            case RocketSilo s -> silos.remove(s);
             case Turret t -> turrets.remove(t);
             case Pole p -> poles.remove(p);
             case Coupler c -> couplers.remove(c);
@@ -509,6 +567,7 @@ public final class Factory {
         powerDirty |= matters(n);
         beaconsDirty |= n.proto.slots() > 0;
         fleet.went(n);
+        railway.went(n);
         relink.remove(n);
         touchAround(n);
     }
@@ -639,12 +698,14 @@ public final class Factory {
         for (int i = 0, n = drills.size(); i < n; i++) drills.get(i).tick(this);
         for (int i = 0, n = crafters.size(); i < n; i++) crafters.get(i).tick(this);
         for (int i = 0, n = labs.size(); i < n; i++) labs.get(i).tick(this);
+        for (int i = 0, n = silos.size(); i < n; i++) silos.get(i).tick(this);
         for (int i = 0, n = beacons.size(); i < n; i++) beacons.get(i).tick(this);
         for (int i = 0, n = inserters.size(); i < n; i++) inserters.get(i).tick(this);
         for (int i = 0, n = turrets.size(); i < n; i++) turrets.get(i).tick(this);
         belts.tick();
         pollution.tick(nodes, time);
         fleet.tick();
+        railway.tick();
         time++;
     }
 }

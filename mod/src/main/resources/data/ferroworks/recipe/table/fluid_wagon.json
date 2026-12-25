@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "PPP",
+    "W W"
+  ],
+  "key": {
+    "P": {
+      "item": "ferroworks:pipe"
+    },
+    "W": {
+      "tag": "c:gears/iron"
+    }
+  },
+  "result": {
+    "id": "ferroworks:fluid_wagon",
+    "count": 1
+  }
+}

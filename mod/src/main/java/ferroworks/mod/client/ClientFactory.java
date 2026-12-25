@@ -96,6 +96,27 @@ final class ClientFactory implements ClientHooks.Receiver {
     final Map<Long, Map<Long, Packets.Orders.Info>> orders = new LinkedHashMap<>();
     final Set<Roboport> roboports = new LinkedHashSet<>();
 
+    public Packets.Trains trains = new Packets.Trains(java.util.List.of());
+    public Packets.Rockets rockets = new Packets.Rockets(java.util.List.of());
+
+    @Override
+    public void rockets(Packets.Rockets p) {
+        rockets = p;
+    }
+    /** When the last train positions came, in client ticks. */
+    public long trainsAt;
+
+    @Override
+    public void trains(Packets.Trains p) {
+        trains = p;
+        trainsAt = ticks;
+    }
+
+    @Override
+    public void trainState(Packets.TrainState p) {
+        TrainScreen.state = p;
+    }
+
     @Override
     public void flights(Packets.Flights p) {
         for (long id : p.gone()) robots.remove(id);

@@ -1,0 +1,33 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 30,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:concrete",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:rocket_silo",
+      "count": 1
+    }
+  ]
+}

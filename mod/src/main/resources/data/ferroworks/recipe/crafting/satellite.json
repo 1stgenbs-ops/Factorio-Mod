@@ -1,0 +1,34 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 30,
+  "ingredients": [
+    {
+      "item": "ferroworks:light_structure",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:solar_panel",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:accumulator",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:rocket_fuel",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:satellite",
+      "count": 1
+    }
+  ],
+  "part": true
+}

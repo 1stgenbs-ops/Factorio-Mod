@@ -11,6 +11,9 @@ _TITLES = {"speed": "Speed", "efficiency": "Efficiency", "productivity": "Produc
 # The same columns as in assets.py. The last two are purple and yellow packs.
 TECHNOLOGIES = {
     "train_rails": ("Train Rails", ["logistics_2", "engines"], 1, 1, 75, 30, ["train_rail"], 0),
+    "railway": ("Railway", ["train_rails", "steel_processing", "logistics_2"], 1, 1, 100, 30,
+                 ["rail", "train_stop", "locomotive", "cargo_wagon", "fluid_wagon"], 0, 1),
+    "automated_rail_transportation": ("Automated Rail Transportation", ["railway", "circuit_network"], 1, 1, 150, 30, ["rail_signal"], 0, 1),
     "light_structures": ("Light Structures", ["steel_furnaces", "blue_science"], 1, 1, 300, 45, ["light_structure"], 0, 1),
     "rocket_fuel": ("Rocket Fuel", ["advanced_oil"], 1, 1, 300, 45, ["rocket_fuel"], 0, 1),
     "purple_science": ("Purple Science", ["productivity_cards", "electric_smelting", "train_rails"], 1, 1, 100, 30, ["purple_science"], 0, 1),
@@ -65,7 +68,7 @@ def language(id):
     t = {f"message.{id}.{k}": v for k, v in {
         "help.assembler_3": "Takes one fluid at the back, for recipes that need it. Has room for four upgrade cards",
         "help.beacon": "Shares its cards with all machines up to 3 blocks away, at one and a half times their strength. Several beacons add up, but each one adds less",
-        "help.train_rail": "Goes into purple science packs. Trains come later",
+        "help.train_rail": "Goes into rails and purple science packs",
         "beacon.shares": "Serves %s machines", "beacon.shares.one": "Serves one machine", "beacon.felt": "Beacons in reach",
         "beacon.no_extra": "Beacons cannot share productivity cards", "fact.beacon": "Shares its cards up to %s blocks away",
         "research.mining": "Drills and pumpjacks get %s%% more", "upgrades.gives": "Each machine gets"}.items()}

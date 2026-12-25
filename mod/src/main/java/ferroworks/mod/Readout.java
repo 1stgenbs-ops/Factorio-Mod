@@ -64,6 +64,8 @@ public final class Readout {
     static Component line(Factory f, Node n) {
         f.nets();
         return switch (n) {
+            case ferroworks.core.rail.RailSignal rs -> Component.translatable(rs.green ? "message.ferroworks.train.signal_green" : "message.ferroworks.train.signal_red");
+            case ferroworks.core.rail.TrainStop ts -> Component.literal(ts.name().isEmpty() ? "?" : ts.name());
             case Pole p when p.net != null -> power(p);
             case Coupler c -> coupler(c);
             case Battery b -> battery(b);
@@ -202,6 +204,13 @@ public final class Readout {
         if (n instanceof Filtered i && i.filter() != 0) lines.add(text(n instanceof BeltNode ? "splitter.only" : "only", item(f, i.filter())));
         if (n instanceof Crafter c && c.recipe() != null) lines.add(text("makes_item", c.recipe().out().length > 0 ? item(f, c.recipe().out()[0].item())
                 : MachineRecipe.Fluid.title(f.catalog.fluids.name(c.recipe().fluidOut()[0].item()))));
+        if (n instanceof ferroworks.core.node.RocketSilo silo) {
+            lines.add(text(silo.launching() ? "silo.launching" : silo.ready() ? "silo.ready" : "silo.progress", silo.percent()));
+            lines.add(text("silo.parts", silo.parts(), ferroworks.core.node.RocketSilo.PARTS));
+            if (silo.hasSatellite()) lines.add(text("silo.satellite"));
+            if (silo.autoLaunch()) lines.add(text("silo.auto_on"));
+            lines.add(text("silo.launched", silo.launched()));
+        }
         if (n instanceof Lab) {
             Research.Tech tech = ResearchData.get(level.getServer()).research.current();
             if (tech != null) lines.add(text("researches", Technology.title(ResearchData.get(level.getServer()).research, tech)));

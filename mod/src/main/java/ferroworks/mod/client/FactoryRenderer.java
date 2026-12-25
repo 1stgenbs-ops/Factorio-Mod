@@ -122,6 +122,8 @@ final class FactoryRenderer {
         for (Pumpjack p : ClientFactory.INSTANCE.pumpjacks) if (visible(p.pos, 3, WIRE_RANGE, view)) pumpjack(p, metal);
         BigRenderer.render(this, view);
         RobotRenderer.render(this, view);
+        TrainRenderer.render(this, view);
+        SiloRocketRenderer.render(this, view);
         Collection<PowerNet> nets = f.nets();
         if (nets != lastNets) {
             lastNets = nets;

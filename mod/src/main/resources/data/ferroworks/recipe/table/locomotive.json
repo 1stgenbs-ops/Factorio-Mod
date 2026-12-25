@@ -1,0 +1,24 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "SES",
+    "WWW"
+  ],
+  "key": {
+    "S": {
+      "tag": "c:plates/steel"
+    },
+    "E": {
+      "item": "ferroworks:engine_unit"
+    },
+    "W": {
+      "tag": "c:gears/iron"
+    }
+  },
+  "result": {
+    "id": "ferroworks:locomotive",
+    "count": 1
+  }
+}

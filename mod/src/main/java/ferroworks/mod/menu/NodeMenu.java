@@ -129,6 +129,9 @@ public final class NodeMenu extends AbstractContainerMenu {
      * The place of the request comes above the lowest bits, which hold the item or the number.
      */
     private static final int REQUEST_BUTTON = 1 << 24, AMOUNT_BUTTON = 1 << 25, RULE_BUTTON = 1 << 26, ITEM_BITS = 18, AMOUNT_BITS = 14;
+    /** What goes into the four slots of a rocket silo that take items. */
+    public static final String[] SILO_ITEMS = {"light_structure", "rocket_fuel", "rocket_control_unit", "satellite"};
+
     /** Where the slot for cards is, to the right of the window. */
     public static final int CARD_Y = 20;
     /** Height of the lines about the size of a big machine. */
@@ -163,6 +166,8 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case TURRET -> new Layout(p.category().isEmpty() ? 1 : 0, 0, -1);
                 case ROBOPORT -> new Layout(Roboport.ROBOTS + Roboport.KITS, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
+                // Three ingredients and the payload, then the space science packs.
+                case ROCKET_SILO -> new Layout(4, 1, -1);
                 default -> new Layout(0, 0, p.burner() ? 0 : -1);
             };
         }
@@ -218,7 +223,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     public static boolean hasMenu(Proto p) {
         return p.kind() == Kind.CHEST || p.kind() == Kind.CRAFTER || p.kind() == Kind.FURNACE || p.kind() == Kind.LAB || p.kind() == Kind.TURRET
                 || p.kind() == Kind.INSERTER || p.kind() == Kind.DRILL || p.kind() == Kind.ROBOPORT || p.shape() != null || p.slots() > 0 || p.burner()
-                || p.kind() == Kind.COMBINATOR || p.kind() == Kind.PUMP || p.kind() == Kind.MOVER || p.kind() == Kind.TANK || p.kind() == Kind.BATTERY;
+                || p.kind() == Kind.COMBINATOR || p.kind() == Kind.ROCKET_SILO || p.kind() == Kind.PUMP || p.kind() == Kind.MOVER || p.kind() == Kind.TANK || p.kind() == Kind.BATTERY;
     }
 
     /** Machines whose window has a large picture and a few lines about it: the ore below, what is moved, or the beacon itself. */
@@ -379,14 +384,15 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (i >= FLUIDS && node instanceof LogisticChest c) return chest(c, i);
             if (i >= FLUIDS && node instanceof Roboport p) return port(p, i);
             return switch (i) {
-                case PROGRESS -> node instanceof Battery b && b.capacity() > 0 ? (int) (b.charge() * 1000 / b.capacity()) : node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left()
+                case PROGRESS -> node instanceof ferroworks.core.node.RocketSilo s ? s.progress() : node instanceof Battery b && b.capacity() > 0 ? (int) (b.charge() * 1000 / b.capacity()) : node instanceof Crafter c ? c.progress() : node instanceof Lab l ? l.left()
                         : node instanceof Cooler c && c.most() > 0 ? (int) (c.cooled() * 1000 / c.most()) : 0;
                 case FUEL -> node instanceof Machine m && m.burner != null && m.burner.energyMax > 0
                         ? (int) (m.burner.energy * 1000 / m.burner.energyMax) : 0;
                 case STATUS -> Reason.of(factory, node).why().ordinal();
                 case ABOUT -> Reason.of(factory, node).what();
                 case RECIPE -> node instanceof Crafter c ? recipeIndex(c.recipe()) + 1 : 0;
-                case LIMIT -> node instanceof Chest c ? c.limit : 0;
+                case LIMIT -> node instanceof ferroworks.core.node.RocketSilo s ? (s.autoLaunch() ? 1 : 0) | (s.ready() ? 2 : 0) | (s.launching() ? 4 : 0) | (s.hasSatellite() ? 8 : 0)
+                        : node instanceof Chest c ? c.limit : 0;
                 case LARGE, RATE, USES, STRENGTH, LEFT -> (int) (Math.min(wide(i), MOST) >> 15);
                 case LARGE + 1, RATE + 1, USES + 1, STRENGTH + 1, LEFT + 1 -> (int) (Math.min(wide(i - 1), MOST) & 0x7FFF);
                 case WHAT -> what();
@@ -436,6 +442,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case Turbine t -> t.output * 20 / 1000;
                 case Battery b -> b.charge() / 1000;
                 case Reactor r -> r.made() * 20 / 1000;
+                case ferroworks.core.node.RocketSilo s -> s.launched();
                 case Cooler c -> c.cooled() * 20 / FluidNode.UNIT;
                 default -> 0;
             };
@@ -631,6 +638,9 @@ public final class NodeMenu extends AbstractContainerMenu {
         return SIZE_BUTTON + axis * 4 + (more ? 1 : 0) + (fast ? 2 : 0);
     }
 
+    /** Buttons of a rocket silo: launch the finished rocket, and switch launching by itself with a satellite on or off. */
+    public static final int LAUNCH_BUTTON = SIZE_BUTTON + 400, AUTO_LAUNCH_BUTTON = LAUNCH_BUTTON + 1;
+
     public static int emptyButton() {
         return EMPTY_BUTTON;
     }
@@ -798,6 +808,11 @@ public final class NodeMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int button) {
         if (button >= SIZE_BUTTON) return special(player, button);
+        if (node instanceof ferroworks.core.node.RocketSilo s && (button == LAUNCH_BUTTON || button == AUTO_LAUNCH_BUTTON)) {
+            if (button == LAUNCH_BUTTON) s.launch();
+            else s.setAutoLaunch(!s.autoLaunch());
+            return true;
+        }
         if (node instanceof Crafter c && button >= 0 && button < 3 * recipes.size()) {
             Catalog cat = factory.catalog;
             RecipeHolder<MachineRecipe> chosen = recipes.get(button % recipes.size());
@@ -879,6 +894,7 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (proto.kind() == Kind.TURRET) return Content.AMMO.keySet().stream().anyMatch(s::is);
             if (proto.kind() == Kind.ROBOPORT) return slot < Roboport.ROBOTS ? s.getItem() instanceof RobotItem : s.is(Content.REPAIR_KIT);
             if (proto.kind() == Kind.LAB) return s.is(Content.PACKS.get(slot));
+            if (proto.kind() == Kind.ROCKET_SILO) return slot < SILO_ITEMS.length && s.is(BuiltInRegistries.ITEM.get(ferroworks.mod.Ferroworks.id(SILO_ITEMS[slot])));
             if (proto.kind() == Kind.REACTOR) return s.is(Content.FUEL_CELL);
             if (proto.kind() == Kind.CRAFTER) {
                 MachineRecipe r = recipe();

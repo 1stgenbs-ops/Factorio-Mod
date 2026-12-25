@@ -1,0 +1,23 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "CPC",
+    "SSS"
+  ],
+  "key": {
+    "C": {
+      "item": "ferroworks:circuit"
+    },
+    "P": {
+      "item": "ferroworks:small_pole"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "result": {
+    "id": "ferroworks:train_stop",
+    "count": 1
+  }
+}

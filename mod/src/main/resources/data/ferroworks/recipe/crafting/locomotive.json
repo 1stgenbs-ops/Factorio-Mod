@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:engine_unit",
+      "count": 1
+    },
+    {
+      "tag": "c:gears/iron",
+      "count": 3
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:locomotive",
+      "count": 1
+    }
+  ]
+}

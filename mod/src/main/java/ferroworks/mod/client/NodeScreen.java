@@ -579,6 +579,48 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
 
     // ---- Chests ----
 
+    // ---- Rocket silo ----
+
+    private boolean isSilo() {
+        return menu.proto.kind() == Kind.ROCKET_SILO;
+    }
+
+    private static final int SILO_LAUNCH_X = 8, SILO_AUTO_X = 62, SILO_BUTTON_Y = 58, SILO_BUTTON_H = 12;
+
+    /** The button of a rocket silo under the mouse, or -1. */
+    private int siloAt(double mouseX, double mouseY) {
+        if (!isSilo()) return -1;
+        double x = mouseX - leftPos, y = mouseY - topPos - SILO_BUTTON_Y;
+        if (y < 0 || y >= SILO_BUTTON_H) return -1;
+        if (x >= SILO_LAUNCH_X && x < SILO_LAUNCH_X + 50) return NodeMenu.LAUNCH_BUTTON;
+        if (x >= SILO_AUTO_X && x < SILO_AUTO_X + 106) return NodeMenu.AUTO_LAUNCH_BUTTON;
+        return -1;
+    }
+
+    private void silo(GuiGraphics g, int mouseX, int mouseY) {
+        int x = leftPos, y = topPos, flags = menu.data.get(NodeMenu.LIMIT);
+        boolean auto = (flags & 1) != 0, ready = (flags & 2) != 0, launching = (flags & 4) != 0;
+        int under = siloAt(mouseX, mouseY);
+        String[] labels = {"silo.structures", "silo.fuel", "silo.units", "silo.payload", "silo.science"};
+        int[] at = {8, 26, 44, 80, 152};
+        for (int i = 0; i < labels.length; i++) {
+            Component label = Component.translatable("message.ferroworks." + labels[i]);
+            g.drawString(font, label, x + at[i] + 9 - font.width(label) / 2, y + 19, FAINT, false);
+        }
+        int progress = menu.data.get(NodeMenu.PROGRESS);
+        Component built = Component.translatable(launching ? "message.ferroworks.silo.launching" : "message.ferroworks.silo.progress", progress / 10);
+        g.drawString(font, built, x + 8, y + 49, INK, false);
+        Component launched = Component.translatable("message.ferroworks.silo.launched", menu.largeNumber());
+        g.drawString(font, launched, x + imageWidth - 8 - font.width(launched), y + 49, FAINT, false);
+        bar(g, x + 8, y + 58 - 6, 160, progress, launching ? 0xFFFF9800 : ready ? 0xFF7CFC6A : 0xFF4CAF50);
+        button(g, x + SILO_LAUNCH_X, y + SILO_BUTTON_Y, 50, SILO_BUTTON_H, under == NodeMenu.LAUNCH_BUTTON);
+        Component launch = Component.translatable("message.ferroworks.silo.launch");
+        g.drawString(font, launch, x + SILO_LAUNCH_X + 25 - font.width(launch) / 2, y + SILO_BUTTON_Y + 2, ready ? 0xFFE4E8EC : 0xFF7A848E, false);
+        button(g, x + SILO_AUTO_X, y + SILO_BUTTON_Y, 106, SILO_BUTTON_H, under == NodeMenu.AUTO_LAUNCH_BUTTON || auto);
+        Component autoText = Component.translatable(auto ? "message.ferroworks.silo.auto_on" : "message.ferroworks.silo.auto_off");
+        g.drawString(font, autoText, x + SILO_AUTO_X + 53 - font.width(autoText) / 2, y + SILO_BUTTON_Y + 2, auto ? 0xFF7CFC6A : 0xFFE4E8EC, false);
+    }
+
     /** The buttons for the slots that automation may fill: 0 for one less, 1 for one more, -1 for neither. */
     private int limitAt(double mouseX, double mouseY) {
         double x = mouseX - leftPos - imageWidth + 32, y = mouseY - topPos - menu.top + 14;
@@ -974,6 +1016,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (menu.proto.shape() == Shape.COOLER) bar(g, x + 62, y + 33, 88, menu.data.get(NodeMenu.PROGRESS), 0xFFB8D8F0);
         if (menu.proto.shape() == Shape.EXCHANGER) bar(g, x + 62, y + 33, 88, menu.data.get(NodeMenu.DEGREES) * 1000 / MOST_DEGREES, menu.data.get(NodeMenu.DEGREES) >= 500 ? 0xFFFF9800 : 0xFF4FA3E0);
         if (menu.proto.shape() == Shape.REACTOR) core(g, mouseX, mouseY);
+        if (isSilo()) silo(g, mouseX, mouseY);
         if (NodeMenu.tells(menu.proto)) showItem(g, mouseX, mouseY);
         if (menu.proto.kind() == Kind.CHEST) limitButtons(g, mouseX, mouseY);
         if (isPort()) bar(g, x + 8, y + BATTERY_Y, 160, menu.data.get(NodeMenu.STORED), 0xFF59D8F0);
@@ -1081,6 +1124,11 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             open = !open;
             click();
             rebuildWidgets();
+            return true;
+        }
+        int siloButton = siloAt(mouseX, mouseY);
+        if (siloButton >= 0) {
+            press(siloButton);
             return true;
         }
         int rods = rodsAt(mouseX, mouseY, hasShiftDown());

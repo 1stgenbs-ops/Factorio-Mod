@@ -99,6 +99,12 @@ public final class Packets {
         r.playToServer(CircuitEdit.TYPE, CircuitEdit.CODEC, (p, c) -> {
             if (c.player() instanceof ServerPlayer player && player.containerMenu instanceof ferroworks.mod.menu.NodeMenu menu) menu.circuitEdit(player, p);
         });
+        r.playToServer(TrainEdit.TYPE, TrainEdit.CODEC, (p, c) -> {
+            if (c.player() instanceof ServerPlayer player && player.containerMenu instanceof ferroworks.mod.menu.TrainMenu menu) menu.edit(player, p);
+        });
+        r.playToClient(TrainState.TYPE, TrainState.CODEC, (p, c) -> ClientHooks.receiver.trainState(p));
+        r.playToClient(Trains.TYPE, Trains.CODEC, (p, c) -> ClientHooks.receiver.trains(p));
+        r.playToClient(Rockets.TYPE, Rockets.CODEC, (p, c) -> ClientHooks.receiver.rockets(p));
     }
 
     private static int itemOut(Catalog c, int id) {
@@ -188,6 +194,120 @@ public final class Packets {
 
         @Override
         public Type<CircuitEdit> type() {
+            return TYPE;
+        }
+    }
+
+    /** A change that the player makes in the window of a locomotive or train stop. */
+    public record TrainEdit(int action, int index, int value, String text) implements CustomPacketPayload {
+        public static final Type<TrainEdit> TYPE = new Type<>(Ferroworks.id("train_edit"));
+        static final StreamCodec<RegistryFriendlyByteBuf, TrainEdit> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.action);
+            b.writeVarInt(p.index);
+            b.writeInt(p.value);
+            b.writeUtf(p.text);
+        }, b -> new TrainEdit(b.readVarInt(), b.readVarInt(), b.readInt(), b.readUtf()));
+
+        @Override
+        public Type<TrainEdit> type() {
+            return TYPE;
+        }
+    }
+
+    /** What the open window of a locomotive or train stop shows besides its numbers: the schedule, names and status. */
+    public record TrainState(String name, String status, List<String> stops, int[] waits, int[] seconds, String train) implements CustomPacketPayload {
+        public static final Type<TrainState> TYPE = new Type<>(Ferroworks.id("train_state"));
+        static final StreamCodec<RegistryFriendlyByteBuf, TrainState> CODEC = StreamCodec.of((b, p) -> {
+            b.writeUtf(p.name);
+            b.writeUtf(p.status);
+            b.writeVarInt(p.stops.size());
+            for (int i = 0; i < p.stops.size(); i++) {
+                b.writeUtf(p.stops.get(i));
+                b.writeByte(p.waits[i]);
+                b.writeVarInt(p.seconds[i]);
+            }
+            b.writeUtf(p.train);
+        }, b -> {
+            String name = b.readUtf(), status = b.readUtf();
+            int n = b.readVarInt();
+            List<String> stops = new ArrayList<>();
+            int[] waits = new int[n], seconds = new int[n];
+            for (int i = 0; i < n; i++) {
+                stops.add(b.readUtf());
+                waits[i] = b.readByte();
+                seconds[i] = b.readVarInt();
+            }
+            return new TrainState(name, status, stops, waits, seconds, b.readUtf());
+        });
+
+        @Override
+        public Type<TrainState> type() {
+            return TYPE;
+        }
+    }
+
+    /** All rolling stock, for drawing it. Positions are in 64ths of a block. */
+    public record Trains(List<Info> cars) implements CustomPacketPayload {
+        /** @param kind 0 locomotive, 1 cargo wagon, 2 fluid wagon */
+        public record Info(long id, int kind, int x, int y, int z, int yaw, boolean moving, int fill) {}
+
+        public static final Type<Trains> TYPE = new Type<>(Ferroworks.id("trains"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Trains> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.cars.size());
+            for (Info i : p.cars) {
+                b.writeVarLong(i.id);
+                b.writeByte(i.kind | (i.moving ? 4 : 0));
+                b.writeInt(i.x);
+                b.writeInt(i.y);
+                b.writeInt(i.z);
+                b.writeShort(i.yaw);
+                b.writeByte(i.fill);
+            }
+        }, b -> {
+            List<Info> cars = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                long id = b.readVarLong();
+                int flags = b.readByte();
+                cars.add(new Info(id, flags & 3, b.readInt(), b.readInt(), b.readInt(), b.readShort(), (flags & 4) != 0, b.readByte()));
+            }
+            return new Trains(cars);
+        });
+
+        @Override
+        public Type<Trains> type() {
+            return TYPE;
+        }
+    }
+
+    /** Rocket silos with a finished rocket in the launch bay, or a rocket on its way up. */
+    public record Rockets(List<Info> silos) implements CustomPacketPayload {
+        /**
+         * @param middle the middle of the floor of the launch bay
+         * @param ticks  ticks since the launch started, or -1 while the rocket waits
+         * @param rx, rz the direction to the right of the front
+         */
+        public record Info(long silo, long middle, int ticks, int rx, int rz) {}
+
+        public static final Type<Rockets> TYPE = new Type<>(Ferroworks.id("rockets"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Rockets> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.silos.size());
+            for (Info i : p.silos) {
+                b.writeLong(i.silo);
+                b.writeLong(i.middle);
+                b.writeVarInt(i.ticks + 1);
+                b.writeByte(i.rx + 1);
+                b.writeByte(i.rz + 1);
+            }
+        }, b -> {
+            List<Info> silos = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) {
+                silos.add(new Info(b.readLong(), b.readLong(), b.readVarInt() - 1, b.readByte() - 1, b.readByte() - 1));
+            }
+            return new Rockets(silos);
+        });
+
+        @Override
+        public Type<Rockets> type() {
             return TYPE;
         }
     }

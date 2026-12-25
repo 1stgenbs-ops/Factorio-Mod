@@ -130,7 +130,8 @@ public final class Content {
 
     /** All science packs, in the order of the slots in a lab. New ones go at the end. */
     public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"),
-            ITEMS.registerSimpleItem("blue_science"), ITEMS.registerSimpleItem("purple_science"), ITEMS.registerSimpleItem("yellow_science"));
+            ITEMS.registerSimpleItem("blue_science"), ITEMS.registerSimpleItem("purple_science"), ITEMS.registerSimpleItem("yellow_science"),
+            ITEMS.registerSimpleItem("space_science_pack"));
 
     /** Magazines and the damage of each shot, in points. */
     public static final Map<DeferredItem<Item>, Integer> AMMO = new LinkedHashMap<>();
@@ -177,6 +178,11 @@ public final class Content {
         return BlockBehaviour.Properties.of().mapColor(MapColor.CRIMSON_NYLIUM).sound(SoundType.HONEY_BLOCK).noLootTable().pushReaction(PushReaction.BLOCK);
     }
 
+    /** Locomotives, cargo wagons and fluid wagons, which are put on rails and are no blocks. */
+    public static final DeferredItem<ferroworks.mod.block.RollingItem> LOCOMOTIVE = ITEMS.register("locomotive", () -> new ferroworks.mod.block.RollingItem(new Item.Properties().stacksTo(16), "locomotive")),
+            CARGO_WAGON = ITEMS.register("cargo_wagon", () -> new ferroworks.mod.block.RollingItem(new Item.Properties().stacksTo(16), "cargo_wagon")),
+            FLUID_WAGON = ITEMS.register("fluid_wagon", () -> new ferroworks.mod.block.RollingItem(new Item.Properties().stacksTo(16), "fluid_wagon"));
+
     static {
         for (String name : FLUIDS) {
             if (name.equals("water")) continue;
@@ -197,6 +203,9 @@ public final class Content {
         TAB.add(JOINING_WRENCH);
         TAB.add(RED_WIRE);
         TAB.add(GREEN_WIRE);
+        TAB.add(LOCOMOTIVE);
+        TAB.add(CARGO_WAGON);
+        TAB.add(FLUID_WAGON);
         TAB.addAll(PACKS);
         AMMO.put(ITEMS.registerSimpleItem("magazine"), 5);
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
@@ -334,6 +343,12 @@ public final class Content {
         machine(Proto.combinator("constant_combinator", "").health(150));
         machine(Proto.combinator("arithmetic_combinator", ferroworks.core.node.Combinator.ARITHMETIC).health(150));
         machine(Proto.combinator("decider_combinator", ferroworks.core.node.Combinator.DECIDER).health(150));
+        // Rails join the rails on their four sides. Locomotives and wagons are items that are put on rails.
+        machine(Proto.railway("rail", Kind.RAIL).health(200));
+        machine(Proto.railway("train_stop", Kind.TRAIN_STOP).health(250));
+        machine(Proto.railway("rail_signal", Kind.RAIL_SIGNAL).health(150));
+        // 4 MW while it builds rocket parts, a fortieth of that while it waits.
+        machine(Proto.rocketSilo("rocket_silo", 4_000_000).health(2000));
         for (Role role : Role.values()) machine(Proto.chest(Robots.chest(role), 48, role).health(350));
         // Areas of 50 and 110 blocks across. The four pads together give 2 MW.
         machine(Proto.roboport("roboport", 25, 55, 2_100_000).health(500));
@@ -352,7 +367,7 @@ public final class Content {
         TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
         TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
-                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "rocket_fuel", "train_rail", "uranium_235", "uranium_238")) {
+                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "rocket_fuel", "rocket_control_unit", "satellite", "train_rail", "uranium_235", "uranium_238")) {
             Item.Properties many = new Item.Properties().stacksTo(99);
             TAB.add(name.equals("train_rail") ? ITEMS.register(name, () -> new HintItem(many, name)) : ITEMS.registerSimpleItem(name, many));
         }
@@ -398,6 +413,7 @@ public final class Content {
     }
 
     public static final Supplier<MenuType<NodeMenu>> MENU = MENUS.register("node", () -> IMenuTypeExtension.create(NodeMenu::new));
+    public static final Supplier<MenuType<ferroworks.mod.menu.TrainMenu>> TRAIN_MENU = MENUS.register("train", () -> IMenuTypeExtension.create(ferroworks.mod.menu.TrainMenu::new));
     public static final Supplier<RecipeType<MachineRecipe>> RECIPE_TYPE = RECIPE_TYPES.register("machine", () -> RecipeType.simple(Ferroworks.id("machine")));
     public static final Supplier<RecipeSerializer<MachineRecipe>> RECIPE_SERIALIZER = SERIALIZERS.register("machine", MachineRecipe.Serializer::new);
     public static final Supplier<RecipeSerializer<ResearchedRecipe>> RESEARCHED_SERIALIZER = SERIALIZERS.register("researched", ResearchedRecipe.Serializer::new);
@@ -518,6 +534,9 @@ public final class Content {
     public static Catalog newCatalog() {
         Catalog c = new Catalog();
         for (DeferredBlock<MachineBlock> b : MACHINES.values()) c.add(b.get().proto);
+        c.add(Proto.rolling("locomotive", Kind.LOCOMOTIVE, 3).health(600));
+        c.add(Proto.rolling("cargo_wagon", Kind.CARGO_WAGON, 40).health(600));
+        c.add(Proto.rolling("fluid_wagon", Kind.FLUID_WAGON, 25).health(600));
         c.packs = PACKS.stream().mapToInt(p -> id(c, p.get())).toArray();
         c.oil = id(c, OIL_SEEP.asItem());
         c.uranium = id(c, RAW_URANIUM.get());

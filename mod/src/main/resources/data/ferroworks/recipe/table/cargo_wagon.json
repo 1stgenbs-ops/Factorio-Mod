@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:researched",
+  "category": "misc",
+  "pattern": [
+    "I I",
+    "III",
+    "W W"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "W": {
+      "tag": "c:gears/iron"
+    }
+  },
+  "result": {
+    "id": "ferroworks:cargo_wagon",
+    "count": 1
+  }
+}

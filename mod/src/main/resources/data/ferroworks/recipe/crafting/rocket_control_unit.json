@@ -1,0 +1,22 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 30,
+  "ingredients": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:speed_card",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:rocket_control_unit",
+      "count": 1
+    }
+  ],
+  "part": true
+}

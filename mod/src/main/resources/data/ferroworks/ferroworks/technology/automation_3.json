@@ -1,0 +1,20 @@
+{
+  "icon": "ferroworks:assembler_3",
+  "requires": [
+    "ferroworks:automation_2",
+    "ferroworks:speed_cards",
+    "ferroworks:electric_engines",
+    "ferroworks:purple_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:purple_science": 1
+  },
+  "units": 150,
+  "seconds": 60,
+  "unlocks": [
+    "ferroworks:assembler_3"
+  ]
+}

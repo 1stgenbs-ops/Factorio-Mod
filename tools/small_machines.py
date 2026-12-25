@@ -259,7 +259,7 @@ def drills(a):
 
 def assemblers(a):
     shade = a.shade
-    for name, c, seed in (("assembler", (88, 112, 142), 14), ("assembler_2", (82, 130, 100), 35)):
+    for name, c, seed in (("assembler", (88, 112, 142), 14), ("assembler_2", (82, 130, 100), 35), ("assembler_3", (158, 146, 84), 420)):
         side = a.panel(c, seed)
         d = ImageDraw.Draw(side)
         d.rectangle((3, 3, 12, 8), shade(c, 0.55))
@@ -288,7 +288,7 @@ def assemblers(a):
         top = a.panel(c, seed + 1)
         ImageDraw.Draw(top).rectangle((1, 1, 14, 14), (46, 50, 58), shade(c, 0.6))
         turns = [i / FRAMES for i in range(FRAMES)]
-        back = a.port(a.panel(c, seed), None) if name == "assembler_2" else side
+        back = a.port(a.panel(c, seed), None) if name != "assembler" else side
         machine(a, name, {"side": side, "front": (front(False), [front(True, t) for t in turns]), "top": top, "back": back, "gear": (wheel(), [wheel(t) for t in turns]),
                           "hub": a.noise(16, a.METAL["bronze"], 0.05, seed + 3)}, [
             a.box((0, 0, 0), (16, 15, 16), {"north": "front", "south": "back", "up": "top", "*": "side"}),

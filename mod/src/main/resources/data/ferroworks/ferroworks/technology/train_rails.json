@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:train_rail",
+  "requires": [
+    "ferroworks:logistics_2",
+    "ferroworks:engines"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 75,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:train_rail"
+  ]
+}

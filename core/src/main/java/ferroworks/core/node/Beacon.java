@@ -45,12 +45,6 @@ public final class Beacon extends Machine {
         return machines;
     }
 
-    /** Extra items would be too good to share. */
-    @Override
-    public boolean takes(Card card) {
-        return card.extra() == 0;
-    }
-
     /** Its cards do nothing to the beacon itself. */
     @Override
     protected void tune() {

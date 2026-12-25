@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:efficiency_card_3",
+  "requires": [
+    "ferroworks:efficiency_cards_2",
+    "ferroworks:purple_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:purple_science": 1
+  },
+  "units": 300,
+  "seconds": 60,
+  "unlocks": [
+    "ferroworks:efficiency_card_3"
+  ]
+}

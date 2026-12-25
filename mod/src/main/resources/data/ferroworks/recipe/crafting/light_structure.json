@@ -1,0 +1,26 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 15,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/copper",
+      "count": 20
+    },
+    {
+      "tag": "c:plates/plastic",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:light_structure",
+      "count": 1
+    }
+  ],
+  "part": true
+}

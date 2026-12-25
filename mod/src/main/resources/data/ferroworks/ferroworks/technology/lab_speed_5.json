@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:lab",
+  "requires": [
+    "ferroworks:lab_speed_4",
+    "ferroworks:purple_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:purple_science": 1
+  },
+  "units": 500,
+  "seconds": 30,
+  "unlocks": [],
+  "lab_speed": 50
+}

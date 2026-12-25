@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 0.5,
+  "ingredients": [
+    {
+      "item": "ferroworks:assembler_2",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:speed_card",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:assembler_3",
+      "count": 1
+    }
+  ]
+}

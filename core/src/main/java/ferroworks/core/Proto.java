@@ -235,6 +235,11 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, Kind.BEACON, watts, 0, false, strength, reach, 0, "", 0);
     }
 
+    /** False for cards that do not work in this machine. Extra items would be too good to share. */
+    public boolean takes(Card card) {
+        return slots > 0 && (kind != Kind.BEACON || card.extra() == 0);
+    }
+
     /** An underground pipe. @param reach blocks to the other end */
     public static Proto tunnel(String name, int reach) {
         return new Proto(name, Kind.TUNNEL, 0, 0, false, 0, reach, 0, "", 0);

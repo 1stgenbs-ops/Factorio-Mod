@@ -37,7 +37,7 @@ public enum Reason {
     /** These name a fluid. */
     MISSING_FLUID(Mood.WAITS, false), FULL_OF_FLUID(Mood.WAITS, false), NO_INPUT_FOR(Mood.STUCK, false), NO_OUTPUT_FOR(Mood.STUCK, false),
     NO_POLE(Mood.STUCK), NO_POWER(Mood.STUCK), LOW_POWER(Mood.STUCK), NO_FUEL(Mood.STUCK), NO_RECIPE(Mood.STUCK), NO_RESEARCH(Mood.STUCK),
-    NO_AMMO(Mood.STUCK), NO_WATER(Mood.STUCK), NO_STEAM(Mood.STUCK), NO_ORE(Mood.STUCK), NO_OIL(Mood.STUCK), NO_ACID(Mood.STUCK),
+    NO_CARDS(Mood.STUCK), NO_AMMO(Mood.STUCK), NO_WATER(Mood.STUCK), NO_STEAM(Mood.STUCK), NO_ORE(Mood.STUCK), NO_OIL(Mood.STUCK), NO_ACID(Mood.STUCK),
     NO_SOURCE(Mood.STUCK), NO_TARGET(Mood.STUCK), NO_RESOURCES(Mood.STUCK), INCOMPLETE(Mood.STUCK), NO_INPUT_BLOCK(Mood.STUCK),
     NO_OUTPUT_BLOCK(Mood.STUCK), OVERHEATED(Mood.STUCK), TOO_COLD(Mood.STUCK);
 
@@ -162,6 +162,7 @@ public enum Reason {
             case INCOMPLETE -> INCOMPLETE;
             case NO_RESEARCH -> NO_RESEARCH;
             case NO_AMMO -> NO_AMMO;
+            case NO_CARDS -> NO_CARDS;
             case NO_INPUT_BLOCK -> NO_INPUT_BLOCK;
             case NO_OUTPUT_BLOCK -> NO_OUTPUT_BLOCK;
             case OVERHEATED -> OVERHEATED;

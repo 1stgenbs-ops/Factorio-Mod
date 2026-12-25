@@ -1,0 +1,26 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 21,
+  "ingredients": [
+    {
+      "item": "ferroworks:light_structure",
+      "count": 3
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 2
+    },
+    {
+      "item": "ferroworks:flying_robot_frame",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:yellow_science",
+      "count": 3
+    }
+  ],
+  "part": true
+}

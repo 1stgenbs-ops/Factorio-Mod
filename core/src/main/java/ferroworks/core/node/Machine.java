@@ -62,15 +62,10 @@ public abstract class Machine extends Node {
         return proto.slots() * cardMachines();
     }
 
-    /** False for cards that do not work in this machine. */
-    public boolean takes(Card card) {
-        return true;
-    }
-
     /** Puts up to this many cards in and returns how many fitted. */
     public final int addCards(Factory f, int item, int n) {
         Card card = f.catalog.cards.get(item);
-        n = card == null || !takes(card) ? 0 : Math.min(n, cardSlots() - cards.total());
+        n = card == null || !proto.takes(card) ? 0 : Math.min(n, cardSlots() - cards.total());
         if (n <= 0) return 0;
         cards.add(item, card, n);
         tune();

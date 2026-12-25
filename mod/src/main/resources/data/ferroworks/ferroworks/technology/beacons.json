@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:beacon",
+  "requires": [
+    "ferroworks:processing_units",
+    "ferroworks:purple_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:purple_science": 1
+  },
+  "units": 75,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:beacon"
+  ]
+}

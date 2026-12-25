@@ -1,0 +1,26 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 21,
+  "ingredients": [
+    {
+      "item": "ferroworks:train_rail",
+      "count": 30
+    },
+    {
+      "item": "ferroworks:electric_furnace",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:productivity_card",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:purple_science",
+      "count": 3
+    }
+  ],
+  "part": true
+}

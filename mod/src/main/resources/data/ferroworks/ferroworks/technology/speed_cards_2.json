@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:speed_card_2",
+  "requires": [
+    "ferroworks:speed_cards",
+    "ferroworks:processing_units"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 75,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:speed_card_2"
+  ]
+}

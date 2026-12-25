@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:yellow_science",
+  "requires": [
+    "ferroworks:robotics",
+    "ferroworks:processing_units",
+    "ferroworks:light_structures"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:yellow_science"
+  ]
+}

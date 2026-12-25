@@ -120,12 +120,12 @@ public final class Content {
 
     /** All science packs, in the order of the slots in a lab. New ones go at the end. */
     public static final List<DeferredItem<Item>> PACKS = List.of(ITEMS.registerSimpleItem("red_science"), ITEMS.registerSimpleItem("green_science"),
-            ITEMS.registerSimpleItem("blue_science"));
+            ITEMS.registerSimpleItem("blue_science"), ITEMS.registerSimpleItem("purple_science"), ITEMS.registerSimpleItem("yellow_science"));
 
     /** Magazines and the damage of each shot, in points. */
     public static final Map<DeferredItem<Item>, Integer> AMMO = new LinkedHashMap<>();
 
-    /** Upgrade cards and what each of them does, in the order of the list on machine screens. New ones go at the end. */
+    /** Upgrade cards and what each of them does, in the order of the list on machine screens. */
     public static final Map<DeferredItem<CardItem>, Card> CARDS = new LinkedHashMap<>();
 
     public static final Map<Species, Supplier<EntityType<Skitter>>> SKITTERS = new EnumMap<>(Species.class);
@@ -189,8 +189,14 @@ public final class Content {
         AMMO.put(ITEMS.registerSimpleItem("piercing_magazine"), 8);
         TAB.addAll(AMMO.keySet());
         card("speed_card", new Card(20, 50, 0, 0));
+        card("speed_card_2", new Card(30, 60, 0, 0));
+        card("speed_card_3", new Card(50, 70, 0, 0));
         card("efficiency_card", new Card(0, -30, 0, 0));
+        card("efficiency_card_2", new Card(0, -40, 0, 0));
+        card("efficiency_card_3", new Card(0, -50, 0, 0));
         card("productivity_card", new Card(-5, 40, 5, 4));
+        card("productivity_card_2", new Card(-10, 60, 7, 6));
+        card("productivity_card_3", new Card(-15, 80, 10, 10));
         TAB.addAll(CARDS.keySet());
         TAB.add(RAW_TIN);
         // Belt speed is in 1/256 block per tick; 24 is 15 items per second.
@@ -219,6 +225,8 @@ public final class Content {
         machine(Proto.crafter("alloy_kiln", 1000, 90_000, true, "alloying", 2_000).health(200));
         machine(Proto.crafter("assembler", 500, 75_000, false, "crafting", 4_000).health(300));
         machine(Proto.crafter("assembler_2", 750, 150_000, false, "crafting", 3_000).health(350).slots(2)
+                .ports(List.of(Dir.SOUTH), List.of()));
+        machine(Proto.crafter("assembler_3", 1250, 375_000, false, "crafting", 2_000).health(400).slots(4)
                 .ports(List.of(Dir.SOUTH), List.of()));
         machine(Proto.frame("alloy_frame").health(350));
         // One of them serves the fastest belt, 45 items a second.
@@ -267,6 +275,7 @@ public final class Content {
                 .ports(List.of(Dir.SOUTH, Dir.DOWN), List.of(Dir.UP)));
         machine(Proto.crafter("centrifuge", 1000, 350_000, false, "centrifuging", 4_000).health(350).slots(2));
         machine(Proto.lab("lab", 1000, 60_000).health(150).slots(2));
+        machine(Proto.beacon("beacon", 1500, 3, 480_000).health(200).slots(2));
         // Wire reach is in quarter blocks.
         machine(Proto.pole("small_pole", 30, 5).health(100));
         machine(Proto.pole("medium_pole", 36, 7).health(100));
@@ -295,7 +304,7 @@ public final class Content {
         TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
         TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
-                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "uranium_235", "uranium_238")) {
+                "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "train_rail", "uranium_235", "uranium_238")) {
             TAB.add(ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(99)));
         }
         TAB.addAll(List.of(RAW_URANIUM, FUEL_CELL, USED_CELL));
@@ -395,6 +404,7 @@ public final class Content {
         return switch (p.kind()) {
             case INNER -> 15;
             case HEAT_PIPE, LAB, CRAFTER -> 6;
+            case BEACON -> 9;
             default -> 0;
         };
     }

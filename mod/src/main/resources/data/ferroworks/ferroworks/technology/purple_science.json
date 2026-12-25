@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:purple_science",
+  "requires": [
+    "ferroworks:productivity_cards",
+    "ferroworks:electric_smelting",
+    "ferroworks:train_rails"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:purple_science"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:light_structure",
+  "requires": [
+    "ferroworks:steel_furnaces",
+    "ferroworks:blue_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 300,
+  "seconds": 45,
+  "unlocks": [
+    "ferroworks:light_structure"
+  ]
+}

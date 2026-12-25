@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 60,
+  "ingredients": [
+    {
+      "item": "ferroworks:efficiency_card_2",
+      "count": 4
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:efficiency_card_3",
+      "count": 1
+    }
+  ]
+}

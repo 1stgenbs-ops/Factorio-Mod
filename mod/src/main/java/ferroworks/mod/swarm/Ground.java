@@ -121,7 +121,7 @@ final class Ground implements Terrain {
     /** How many small bites a block takes, or 0 when it is not in the way or cannot be broken. */
     private int hits(BlockPos p, BlockState s) {
         if (s.getBlock() instanceof MachineBlock m) {
-            Node n = factory.at(p.asLong());
+            Node n = factory.whole(factory.at(p.asLong()));
             return m.proto.isFlat() || n == null ? 0 : bites(n.proto.health() - n.damage);
         }
         return breakable(level, p, s) ? bites(blockHealth(level, p, s)) : 0;

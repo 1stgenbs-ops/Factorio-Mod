@@ -21,6 +21,7 @@ import ferroworks.core.node.Port;
 import ferroworks.core.robot.LogisticChest;
 import ferroworks.mod.Bodies;
 import ferroworks.mod.Content;
+import ferroworks.mod.Giants;
 import ferroworks.mod.block.MachineBlock;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -322,7 +323,6 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
 
     /** The same for a big machine of the size that the player has chosen. */
     private static Blueprint plan(BlockGetter level, Body body) {
-        if (body.shape == Shape.JOINED) return bank(level, body);
         Shape.Size size = body.size();
         AABB box = Bodies.box(body);
         BlockPos min = BlockPos.containing(box.getMinPosition());
@@ -331,7 +331,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             case REACTOR, VESSEL -> 2;
             // One for items or heat, and one for a fluid.
             case MIXER, BOILER, EXCHANGER -> 2;
-            case BANK, MINE, WELL -> 0;
+            case BANK, MINE, WELL, GIANT -> 0;
             default -> 1;
         };
         int out = switch (body.shape) {
@@ -423,8 +423,8 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
         if (cell == Cell.CONTROL) return true;
         if (!(s.getBlock() instanceof MachineBlock m)) return false;
         return switch (m.proto.kind()) {
-            case CASING, GLASS -> (cell == Cell.EDGE || cell == Cell.WALL) && body.isWall(m.proto, cell);
-            case PORT -> cell == Cell.WALL;
+            case CASING, GLASS, FRAME -> (cell == Cell.EDGE || cell == Cell.WALL) && body.isWall(m.proto, cell);
+            case PORT -> cell == Cell.WALL || cell == Cell.EDGE;
             case INNER -> m.proto.category().equals(cell.name());
             default -> false;
         };
@@ -443,6 +443,10 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
             if (y != 1 || front) return "";
             if (back) return piped ? "input_block" : "";
             return shape == Shape.ENGINE ? "" : x == 0 ? "output_block" : "input_block";
+        }
+        if (shape == Shape.JOINED || shape == Shape.HALL) {
+            if (shape == Shape.JOINED) return x == 0 && y == 0 && z == 0 ? "input_block" : x == 0 && y == 1 && z == 1 ? "output_block" : "";
+            return y == 1 && z == 0 && x == 0 ? "input_block" : y == 1 && z == 0 && x == s.width() - 1 ? "output_block" : "";
         }
         boolean in = switch (shape) {
             case FURNACE -> front && x == middle - 1;
@@ -506,7 +510,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
                 // One can look into assembly lines and small machines from above.
                 window |= (shape == Shape.LINE || shape == Shape.ENGINE || shape.core != null) && y == s.height() - 1 && x == s.width() / 2;
                 yield cell == Cell.WALL && window ? "machine_glass" : switch (shape) {
-                    case FURNACE, OVEN, BOILER -> "firebrick_casing";
+                    case FURNACE, OVEN, BOILER, JOINED -> "firebrick_casing";
                     case REACTOR -> "reactor_casing";
                     case COOLER -> "concrete_casing";
                     default -> "steel_casing";
@@ -554,7 +558,7 @@ public record Blueprint(Optional<BlockPos> corner, BlockPos size, List<Entry> bl
     /** True when a click with an empty blueprint should add the missing blocks around this control block. */
     public static boolean needsPlan(BlockGetter level, BlockPos pos) {
         BlockState s = level.getBlockState(pos);
-        if (!(s.getBlock() instanceof MachineBlock m) || !m.proto.isControl()) return false;
+        if (!(s.getBlock() instanceof MachineBlock m) || !m.proto.isControl() || Giants.is(m.proto)) return false;
         Blueprint b = plan(level, pos);
         BlockPos origin = b.origin(planTarget(level, pos));
         for (Entry e : b.blocks) if (!built(level.getBlockState(origin.offset(e.offset)), e.state)) return true;

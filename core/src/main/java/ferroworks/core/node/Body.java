@@ -43,6 +43,8 @@ public final class Body {
     private List<Crafter> members = List.of();
     /** Whether a player has joined the blocks. After that, the machine goes on by itself whenever it is whole again. */
     private boolean joined;
+    /** Furnace banks: more steel casing than firebrick. */
+    private boolean steel;
     /**
      * Only for {@link Shape#JOINED}: how far the lowest corner is from the control block on each axis, 0 or -1. Until
      * the blocks have been complete once, it is where most of them fit.
@@ -84,11 +86,16 @@ public final class Body {
         return size;
     }
 
-    /** The place in the world of a cell, see {@link Shape}. Joined blocks have no front, so they are counted along the axes. */
+    /** The place in the world of a cell, see {@link Shape}. The control block is on the front, and the machine lies behind it. */
     public long at(int x, int y, int z) {
-        if (shape == Shape.JOINED) return Pos.add(control.pos, cx + x, cy + y, cz + z);
+        return at(control.pos, control.dir, size, x, y, z);
+    }
+
+    /** The same for a machine of this size that nobody has built yet. */
+    public static long at(long control, Dir front, Shape.Size size, int x, int y, int z) {
         int across = x - size.width() / 2;
-        return Pos.add(control.pos, right.dx * across - control.dir.dx * z, y, right.dz * across - control.dir.dz * z);
+        Dir right = front.right();
+        return Pos.add(control, right.dx * across - front.dx * z, y, right.dz * across - front.dz * z);
     }
 
     /** Which of the eight places the control block has among joined blocks, as three bits. */
@@ -120,28 +127,20 @@ public final class Body {
     }
 
     private int x(long pos) {
-        if (shape == Shape.JOINED) return Pos.x(pos) - Pos.x(control.pos) - cx;
         return (Pos.x(pos) - Pos.x(control.pos)) * right.dx + (Pos.z(pos) - Pos.z(control.pos)) * right.dz + size.width() / 2;
     }
 
     private int y(long pos) {
-        return Pos.y(pos) - Pos.y(control.pos) - cy;
+        return Pos.y(pos) - Pos.y(control.pos);
     }
 
     private int z(long pos) {
-        if (shape == Shape.JOINED) return Pos.z(pos) - Pos.z(control.pos) - cz;
         return -(Pos.x(pos) - Pos.x(control.pos)) * control.dir.dx - (Pos.z(pos) - Pos.z(control.pos)) * control.dir.dz;
     }
 
     public boolean covers(long pos) {
-        // Every block around the control block may become a part of it.
-        if (isOpen()) return Math.abs(Pos.x(pos) - Pos.x(control.pos)) <= 1 && Math.abs(Pos.y(pos) - Pos.y(control.pos)) <= 1 && Math.abs(Pos.z(pos) - Pos.z(control.pos)) <= 1;
         int x = x(pos), y = y(pos), z = z(pos);
         return x >= 0 && y >= 0 && z >= 0 && x < size.width() && y < size.height() && z < size.depth();
-    }
-
-    private boolean isOpen() {
-        return shape == Shape.JOINED && !settled;
     }
 
     /** What belongs in this place, which must be covered. */
@@ -151,10 +150,21 @@ public final class Body {
 
     /** The side on which a block of a face looks out. */
     public Dir outward(long pos) {
+        List<Dir> sides = outwards(pos);
+        return sides.isEmpty() ? control.dir : sides.get(0);
+    }
+
+    /** Every side on which this block of the shell looks out. A corner looks out on three sides. */
+    public List<Dir> outwards(long pos) {
         int x = x(pos), y = y(pos), z = z(pos);
-        if (shape == Shape.JOINED) return x == 0 ? Dir.WEST : Dir.EAST;
-        return x == 0 ? right.opposite() : x == size.width() - 1 ? right : y == 0 ? Dir.DOWN : y == size.height() - 1 ? Dir.UP
-                : z == 0 ? control.dir : control.dir.opposite();
+        List<Dir> sides = new ArrayList<>();
+        if (x == 0) sides.add(right.opposite());
+        if (x == size.width() - 1) sides.add(right);
+        if (y == 0) sides.add(Dir.DOWN);
+        if (y == size.height() - 1) sides.add(Dir.UP);
+        if (z == 0) sides.add(control.dir);
+        if (z == size.depth() - 1) sides.add(control.dir.opposite());
+        return sides;
     }
 
     /** How high above the floor a block of the walls is: 0 for the lowest part of the inside, up to {@code steps} - 1. */
@@ -171,12 +181,27 @@ public final class Body {
 
     /** One of two opposite corners. */
     private long end(boolean far) {
-        if (isOpen()) return far ? Pos.add(control.pos, 1, 1, 1) : Pos.add(control.pos, -1, -1, -1);
         return far ? at(size.width() - 1, size.height() - 1, size.depth() - 1) : at(0, 0, 0);
     }
 
     private static boolean meet(int a, int b, int c, int d) {
         return Math.min(a, b) <= Math.max(c, d) && Math.min(c, d) <= Math.max(a, b);
+    }
+
+    /** Whether the block in this place came together with the control block, see {@link Shape#isWhole}. */
+    public boolean brought(long pos) {
+        return shape.isWhole() && covers(pos) && shape.brings(cell(pos));
+    }
+
+    /** All places of such blocks. */
+    public List<Long> brought() {
+        List<Long> all = new ArrayList<>();
+        for (int y = 0; y < size.height(); y++) {
+            for (int z = 0; z < size.depth(); z++) {
+                for (int x = 0; x < size.width(); x++) if (shape.brings(shape.cell(size, x, y, z))) all.add(at(x, y, z));
+            }
+        }
+        return all;
     }
 
     // ---- What it is like ----
@@ -203,8 +228,9 @@ public final class Body {
         return members;
     }
 
+    /** Always true: larger machines no longer wait to be joined. */
     public boolean joined() {
-        return joined;
+        return true;
     }
 
     public boolean hasPort(boolean gives) {
@@ -230,11 +256,46 @@ public final class Body {
         return missing;
     }
 
+
+    /** One cell that keeps the machine from forming, for the hologram and the inspector. */
+    public record Gap(long pos, Shape.Cell cell, Fault fault) {}
+
+    /**
+     * Every cell that is missing, wrong or shared. Empty when the machine is complete.
+     * Does not change the machine.
+     */
+    public List<Gap> gaps(Factory f) {
+        List<Gap> found = new ArrayList<>();
+        for (int y = 0; y < size.height(); y++) {
+            for (int z = 0; z < size.depth(); z++) {
+                for (int x = 0; x < size.width(); x++) {
+                    Shape.Cell cell = shape.cell(size, x, y, z);
+                    if (cell == Shape.Cell.OUTSIDE || cell == Shape.Cell.CONTROL) continue;
+                    long pos = at(x, y, z);
+                    Node n = f.at(pos);
+                    Fault before = fault;
+                    long at = faultAt;
+                    Shape.Cell was = faultCell;
+                    int miss = missing;
+                    fault = Fault.NONE;
+                    boolean ok = fits(f, cell, pos, n);
+                    Fault seen = fault;
+                    fault = before;
+                    faultAt = at;
+                    faultCell = was;
+                    missing = miss;
+                    if (!ok) found.add(new Gap(pos, cell, seen));
+                }
+            }
+        }
+        return found;
+    }
+
     // ---- Putting it together ----
 
-    /** Says that these blocks belong together, or not any more. The factory has to look at them again. */
+    /** Kept for copies and old callers. Machines form by themselves, so this no longer decides anything. */
     public void join(boolean now) {
-        joined = now;
+        joined = true;
     }
 
     /**
@@ -242,7 +303,11 @@ public final class Body {
      * a machine that was taken apart could not be built again on another side.
      */
     public void settle(Factory f) {
-        if (!settled || complete) return;
+        return;
+    }
+
+    private void settleOld(Factory f) {
+        if (shape != Shape.JOINED || !settled || complete) return;
         int old = corner(), most = fitting(f, old), best = old;
         for (int i = 0; i < 8; i++) {
             int fit = fitting(f, i);
@@ -256,12 +321,11 @@ public final class Body {
         f.recheck(this);
     }
 
-    /** Changes the size. Until the blocks fit again and somebody joins them, the machine is not complete. */
+    /** Changes the size. The machine forms again by itself once the blocks of the new size are there. */
     public void resize(Factory f, Shape.Size wanted) {
         Shape.Size now = shape.fit(wanted);
         if (now.equals(size)) return;
         size = now;
-        joined = false;
         f.recheck(this);
     }
 
@@ -270,7 +334,7 @@ public final class Body {
         if (cell == Shape.Cell.CONTROL || cell == Shape.Cell.OUTSIDE) return true;
         Node owner = n instanceof Part p ? p.control : n instanceof Port p ? p.control() : null;
         Fault found;
-        if (n instanceof Part p && p.cell == cell || n instanceof Port && cell == Shape.Cell.WALL
+        if (n instanceof Part p && p.cell == cell || n instanceof Port && (cell == Shape.Cell.WALL || cell == Shape.Cell.EDGE)
                 || n != null && !cell.inner() && cell != Shape.Cell.OPEN && isWall(n.proto, cell)) {
             if (owner == null || owner == control) return true;
             found = Fault.SHARED;
@@ -295,7 +359,13 @@ public final class Body {
 
     /** Whether casing or glass of this kind may be here. Reactors need casing that holds radiation back. */
     public boolean isWall(Proto p, Shape.Cell cell) {
+        if (p.kind() == Proto.Kind.FRAME) return cell == Shape.Cell.EDGE || cell == Shape.Cell.WALL;
         return p.kind() == Proto.Kind.CASING && (shape != Shape.REACTOR || p.isShield()) || p.kind() == Proto.Kind.GLASS && cell == Shape.Cell.WALL;
+    }
+
+    /** True when a furnace bank is built of steel casing, and so works like steel furnaces. */
+    public boolean steel() {
+        return steel;
     }
 
     /** True for a block that is a part of another machine. */
@@ -408,17 +478,12 @@ public final class Body {
         missing = 0;
         boolean[] full = {};
         int fullParts = 0;
-        if (shape == Shape.JOINED) {
-            gather(f, nowMembers, nowPorts);
-        } else {
-            full = new boolean[shape.groups(size)];
-            fullParts = look(f, nowParts, nowPorts, full);
-        }
+        full = new boolean[shape.groups(size)];
+        fullParts = look(f, nowParts, nowPorts, full);
         int fullGroups = 0;
         for (boolean b : full) if (b) fullGroups++;
         int worth = fault == Fault.NONE ? shape.units(size, full, fullParts) : 0;
         if (fault == Fault.NONE && worth == 0) note(Fault.EMPTY, control.pos, faultCell);
-        if (fault == Fault.NONE && !joined) note(Fault.APART, control.pos, faultCell);
         boolean done = fault == Fault.NONE;
         settled |= done;
         nowPorts.sort((a, b) -> Long.compare(a.id, b.id));
@@ -455,6 +520,7 @@ public final class Body {
      */
     private int look(Factory f, List<Part> nowParts, List<Port> nowPorts, boolean[] full) {
         int[] found = new int[full.length], wanted = new int[full.length];
+        int steelCasings = 0, brickCasings = 0;
         for (int y = 0; y < size.height(); y++) {
             for (int z = 0; z < size.depth(); z++) {
                 for (int x = 0; x < size.width(); x++) {
@@ -470,9 +536,12 @@ public final class Body {
                         if (group >= 0) found[group]++;
                     }
                     if (n instanceof Port p) nowPorts.add(p);
+                    if (n instanceof Part p && p.proto.name().equals("steel_casing")) steelCasings++;
+                    if (n instanceof Part p && p.proto.name().equals("firebrick_casing")) brickCasings++;
                 }
             }
         }
+        steel = steelCasings > brickCasings;
         int fullParts = 0;
         for (int i = 0; i < full.length; i++) if (full[i] = found[i] == wanted[i]) fullParts += found[i];
         return fullParts;

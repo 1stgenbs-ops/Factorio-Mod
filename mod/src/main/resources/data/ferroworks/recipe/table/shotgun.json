@@ -16,7 +16,7 @@
       "tag": "c:plates/copper"
     },
     "W": {
-      "item": "minecraft:stripped_oak_log"
+      "tag": "c:stripped_logs"
     }
   },
   "result": {

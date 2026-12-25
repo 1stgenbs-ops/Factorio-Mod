@@ -8,6 +8,7 @@ import ferroworks.core.Proto.Kind;
 import ferroworks.core.Shape;
 import ferroworks.core.robot.LogisticChest.Role;
 import ferroworks.core.node.Inserter;
+import ferroworks.core.node.Turret;
 import ferroworks.core.swarm.Species;
 import ferroworks.core.swarm.Worm;
 import ferroworks.mod.block.DepositBlock;
@@ -240,8 +241,8 @@ public final class Content {
         machine(Proto.port("input_block", false).health(350));
         machine(Proto.port("output_block", true).health(350));
         // Two blocks wide on every side. Their speed and power come from the five machines that are joined.
-        machine(Proto.furnace("furnace_bank", 0, 0, true, 0).shape(Shape.JOINED).health(300));
-        machine(Proto.crafter("kiln_bank", 0, 0, true, "alloying", 0).shape(Shape.JOINED).health(300));
+        machine(Proto.furnace("furnace_bank", 1000, 90_000, true, 2_000).shape(Shape.JOINED).health(300));
+        machine(Proto.crafter("kiln_bank", 1000, 90_000, true, "alloying", 2_000).shape(Shape.JOINED).health(300));
         machine(Proto.control("assembly_hall", "crafting").health(400).slots(2));
         machine(Proto.casing("steel_casing", false).health(400));
         machine(Proto.casing("firebrick_casing", false).health(400));
@@ -256,6 +257,11 @@ public final class Content {
         machine(Proto.inner("research_lens", Shape.Cell.LENS).health(300));
         machine(Proto.pumpjack("large_pumpjack", 1000, 72_000, 10_000).slots(2).shape(Shape.WELL).health(400));
         machine(Proto.inner("pump_plunger", Shape.Cell.PLUNGER).health(300));
+        // A single item that puts down all of its blocks at once.
+        machine(Proto.pumpjack("giant_pumpjack", 1000, 72_000, 10_000).slots(3).shape(Shape.GIANT).health(1200));
+        brought(Proto.outlet("giant_outlet"));
+        brought(Proto.inner("giant_skid", Shape.Cell.SKID));
+        brought(Proto.inner("giant_mast", Shape.Cell.MAST));
         machine(Proto.crafter("large_chemical_plant", 1000, 168_000, false, "chemistry", 4_000).slots(3).shape(Shape.MIXER).health(400));
         machine(Proto.crafter("large_centrifuge", 1000, 280_000, false, "centrifuging", 4_000).slots(2).shape(Shape.CENTRIFUGE).health(400));
         machine(Proto.inner("centrifuge_rotor", Shape.Cell.ROTOR).health(300));
@@ -316,6 +322,9 @@ public final class Content {
         machine(Proto.inner("battery_cell", Shape.Cell.CELL).health(300));
         machine(Proto.coupler("power_coupler", 10_000_000).health(200));
         machine(Proto.turret("gun_turret", 2, 18).health(400));
+        // 800 kW while it charges its capacitor, 24 kW while it waits, and 800 kJ for each shot.
+        machine(Proto.turret("laser_turret", 12, 24).category(Turret.LASER).power(800_000, 24_000).health(1000));
+        machine(Proto.turret("flamethrower_turret", 6, 12).category(Turret.FLAME).health(1400));
         machine(Proto.wall("wall").health(350));
         for (Role role : Role.values()) machine(Proto.chest(Robots.chest(role), 48, role).health(350));
         // Areas of 50 and 110 blocks across. The four pads together give 2 MW.
@@ -433,6 +442,7 @@ public final class Content {
     private static int light(Proto p, BlockState s) {
         if (!s.hasProperty(MachineBlock.ACTIVE) || !s.getValue(MachineBlock.ACTIVE)) return 0;
         if (p.burner() || p.kind() == Kind.FURNACE) return 13;
+        if (p.kind() == Kind.TURRET) return p.category().equals(Turret.FLAME) ? 10 : 7;
         return switch (p.kind()) {
             case INNER -> 15;
             case HEAT_PIPE, LAB, CRAFTER -> 6;
@@ -441,9 +451,19 @@ public final class Content {
         };
     }
 
-    private static void machine(Proto p) {
+    private static DeferredBlock<MachineBlock> block(Proto p) {
         DeferredBlock<MachineBlock> b = BLOCKS.register(p.name(), () -> new MachineBlock(p, machineProperties().lightLevel(s -> light(p, s))));
         MACHINES.put(p.name(), b);
+        return b;
+    }
+
+    /** A block that comes with a machine that is a single item. There is no item for it. */
+    private static void brought(Proto p) {
+        block(p);
+    }
+
+    private static void machine(Proto p) {
+        DeferredBlock<MachineBlock> b = block(p);
         TAB.add(ITEMS.register(p.name(), () -> new MachineItem(b.get(), new Item.Properties())));
     }
 

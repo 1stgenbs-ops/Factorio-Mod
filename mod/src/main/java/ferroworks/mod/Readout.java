@@ -30,6 +30,8 @@ import ferroworks.core.node.Node.Status;
 import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
+import ferroworks.core.node.FlameTurret;
+import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.Turret;
 import ferroworks.core.power.Battery;
 import ferroworks.core.power.Coupler;
@@ -153,6 +155,15 @@ public final class Readout {
             }
             case Chest c -> {
                 if (c.limit < c.item.length) lines.add(text("chest", c.limit, c.item.length));
+            }
+            case LaserTurret t -> {
+                state(lines, f, t);
+                lines.add(text("charge", t.charge() * 100 / LaserTurret.CAPACITY));
+            }
+            case FlameTurret t -> {
+                state(lines, f, t);
+                f.segments();
+                if (t.fuel() != 0) lines.add(text("fluid", fluidName(f, t.fuel()), t.amount() / 1000, FlameTurret.CAPACITY / 1000));
             }
             case Turret t -> {
                 state(lines, f, t);

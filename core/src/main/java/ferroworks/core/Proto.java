@@ -5,7 +5,8 @@ import ferroworks.core.robot.LogisticChest;
 import java.util.List;
 
 /**
- * The fixed numbers of one machine type. Every machine is exactly one block. Which fields matter depends on the kind.
+ * The fixed numbers of one machine type. A machine is one block, except for those that consist of many, see
+ * {@link Shape}. Which fields matter depends on the kind.
  *
  * @param watts     power use, or power output for generators
  * @param drain     power use while idle
@@ -65,6 +66,16 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
     }
 
+    /** Gives it another category, such as the kind of a turret. */
+    public Proto category(String category) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
+    }
+
+    /** Sets how much power it uses while it works and while it waits. */
+    public Proto power(int watts, int drain) {
+        return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
+    }
+
     /** Makes it the control block of a big machine. */
     public Proto shape(Shape shape) {
         return new Proto(name, kind, watts, drain, burner, speed, reach, supply, category, pollution, health, ports, slots, shape);
@@ -118,9 +129,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return new Proto(name, Kind.POLE, 0, 0, false, 0, reachQuarters, supply, "", 0);
     }
 
-    /** The control block of a larger machine, see {@link Halls}. Its speed and power come from the machines around it. */
+    /** The control block of an assembly hall: a 3 x 3 x 3 casing multiblock worth 18 assemblers. */
     public static Proto control(String name, String category) {
-        return new Proto(name, Kind.CRAFTER, 0, 0, false, 0, 0, Halls.MACHINES, category, 0);
+        return new Proto(name, Kind.CRAFTER, 75_000, 75_000 / 30, false, 500, 0, Halls.MACHINES, category, 4_000).shape(Shape.HALL);
     }
 
     public static Proto frame(String name) {
@@ -160,9 +171,9 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
         return kind == Kind.BELT || kind == Kind.UNDERGROUND || kind == Kind.SPLITTER;
     }
 
-    /** True for the control block of a cube of machines, see {@link Halls}. */
+    /** True for the control block of an assembly hall. */
     public boolean isHall() {
-        return kind == Kind.CRAFTER && supply > 0;
+        return shape == Shape.HALL;
     }
 
     /** True for the control block of any larger machine. */
@@ -189,6 +200,18 @@ public record Proto(String name, Kind kind, int watts, int drain, boolean burner
     /** Something that belongs inside of a big machine. */
     public static Proto inner(String name, Shape.Cell cell) {
         return new Proto(name, Kind.INNER, 0, 0, false, 0, 0, 0, cell.name(), 0);
+    }
+
+    private static final String BROUGHT = "brought";
+
+    /** An output block that comes together with its machine, see {@link Shape#isWhole}. */
+    public static Proto outlet(String name) {
+        return new Proto(name, Kind.PORT, 0, 0, false, 0, 0, 1, BROUGHT, 0);
+    }
+
+    /** True for a block that comes together with a control block. There is no item for it. */
+    public boolean isBrought() {
+        return category.equals(BROUGHT) || kind == Kind.INNER && (category.equals(Shape.Cell.SKID.name()) || category.equals(Shape.Cell.MAST.name()));
     }
 
     /** @param watts that one of the turbines it replaces can make */

@@ -25,7 +25,7 @@ for _name, (_title, _core, _core_title) in _CUBES.items():
     MACHINES[_name] = f"{_title} Control"
     if _core:
         MACHINES[_core] = _core_title
-ITEMS = {"joining_wrench": "Joining Wrench"}
+ITEMS = {"joining_wrench": "Multiblock Inspector"}
 # The same columns as in assets.py.
 TECHNOLOGIES = {
     "large_steam_power": ("Large Steam Power", ["big_machines"], 1, 1, 150, 30, ["large_steam_engine", "crankshaft", "large_boiler", "firebox", "firebrick_casing"], 0),
@@ -61,10 +61,10 @@ MADE = [
 # The seconds that an assembler takes for what players can make by hand.
 SECONDS = {"joining_wrench": 0.5, "input_block": 1, "output_block": 1, "furnace_bank": 2, "kiln_bank": 2}
 GUIDE = {
-    "joined": ("Stronger Together", "Put five stone furnaces, a furnace bank control, an input and an output block into a cube of 2 × 2 × 2 and click it with a joining wrench",
+    "joined": ("Stronger Together", "Put five stone furnaces, a furnace bank control, an input and an output block into a cube of 2 × 2 × 2 and it forms by itself",
                "joining_wrench", "inserter"),
 }
-_HOW = "Place it, click it with an empty blueprint to add the rest, then join it with a joining wrench"
+_HOW = "Place it, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place"
 
 
 def by_hand(a):
@@ -80,10 +80,9 @@ def by_hand(a):
 def language(id):
     small = "with a fifth less power, in a cube of 3 × 3 × 3 blocks"
     t = {f"message.{id}.{k}": v for k, v in {
-        "help.joining_wrench": "Right-click a larger machine when all its blocks are in place, and they become one. If something is missing, it tells you what",
-        "help.furnace_bank": "Makes one machine out of a cube of 2 × 2 × 2 blocks: this one, five equal stone or steel furnaces, an input block and an output block, each in any place. "
-                             "Join them with a joining wrench",
-        "help.kiln_bank": "Makes one machine out of a cube of 2 × 2 × 2 blocks: this one, five alloy kilns, an input block and an output block, each in any place. Join them with a joining wrench",
+        "help.joining_wrench": "Optional inspector. Right-click a larger machine to show or hide its hologram and hear what is missing. Larger machines form by themselves",
+        "help.furnace_bank": "A 2 × 2 × 2 furnace bank, the footprint of a stone or steel furnace. This control block sits at the bottom right of the front. The other seven blocks are firebrick or steel casing, glass or ports, and ports may go on any of them. Steel casing makes it work like steel furnaces. It forms by itself",
+        "help.kiln_bank": "A 2 × 2 × 2 kiln bank. This control block sits at the bottom right of the front. The other seven blocks are casing, glass or ports, and ports may go on any of them. It forms by itself",
         "help.large_electric_furnace": f"Smelts like 4 electric furnaces {small}. {_HOW}",
         "help.large_electric_drill": f"Mines like 4 electric drills {small}. It looks for ore below its middle, and output blocks put the ore on belts by themselves. "
                                      f"Acid for uranium goes in through an input block. {_HOW}",
@@ -109,7 +108,7 @@ def language(id):
     }.items()}
     return t | {f"message.{id}.big.{k}": v for k, v in {
         "apart": "Everything is in place. Right-click it with a joining wrench",
-        "join.none": "No control block of a larger machine is near", "join.done": "Joined. %s", "join.already": "These blocks are joined already. %s",
+        "join.none": "No control block of a larger machine is near", "join.done": "Joined. %s", "join.already": "Formed. %s",
         "joined.missing": "Missing: %s at %s", "joined.missing_more": "%1$s machines are missing, the first at %3$s: %2$s",
         "joined.wrong": "Wrong block at %s. This belongs there: %s",
         "joined.no_input": "Needs an input block, for example at %s", "joined.no_output": "Needs an output block, for example at %s",
@@ -117,7 +116,7 @@ def language(id):
         "joined.ports": "One input block and one output block are enough. Put a machine at %s", "joined.mixed": "All five have to be of the same kind. The one at %s is not",
         "hall.machines": "%s assemblers are missing, the first at %s", "hall.frames": "%s alloy frames, input or output blocks are missing, the first at %s",
         "hall.both": "%s frames and %s assemblers are missing, the first at %s",
-        "worth.hall": "%s assemblers work as one", "worth.joined": "%s machines work as one", "worth.centrifuge": "As good as %s centrifuges", "worth.oven": "As good as %s electric furnaces",
+        "worth.hall": "As good as %s assemblers", "worth.joined": "As good as %s %s", "worth.centrifuge": "As good as %s centrifuges", "worth.oven": "As good as %s electric furnaces",
         "worth.mixer": "As good as %s chemical plants", "worth.study": "As good as %s labs", "worth.mine": "As good as %s electric drills", "worth.well": "As good as %s pumpjacks",
         "worth.boiler": "As good as %s boilers", "worth.exchanger": "As good as %s heat exchangers", "worth.engine": "As good as %s steam engines"}.items()}
 

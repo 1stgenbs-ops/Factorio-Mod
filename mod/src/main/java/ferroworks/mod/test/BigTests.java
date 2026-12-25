@@ -73,9 +73,7 @@ public final class BigTests {
         BlueprintItem.paste(level, p, Blueprint.plan(level, pos), Blueprint.planTarget(level, pos));
         h.assertFalse(Blueprint.needsPlan(level, pos), "nothing is missing: " + Blueprint.needed(level, pos));
         factory(h).nets();
-        h.assertTrue(body(control).fault() == Body.Fault.APART, "nobody has joined it yet, but " + body(control).fault());
-        join(h, p, pos);
-        h.assertTrue(body(control).complete(), "complete, not " + body(control).fault());
+        h.assertTrue(body(control).complete(), "forms by itself, not " + body(control).fault());
         return p;
     }
 
@@ -289,9 +287,7 @@ public final class BigTests {
         h.assertFalse(menu.faultText().getString().isEmpty(), "says why");
         menu.clickMenuButton(p, NodeMenu.sizeButton(1, true, false));
         f.nets();
-        h.assertTrue(body(c).fault() == Body.Fault.APART, "a new size has to be joined again, not " + body(c).fault());
-        join(h, p, BlockPos.of(c.pos));
-        h.assertTrue(body(c).complete(), "complete again");
+        h.assertTrue(body(c).complete(), "the old size forms again by itself, not " + body(c).fault());
         h.succeed();
     }
 

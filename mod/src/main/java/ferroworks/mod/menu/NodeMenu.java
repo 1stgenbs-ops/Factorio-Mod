@@ -157,7 +157,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                         : p.category().equals("centrifuging") ? new Layout(2, 2, -1) : new Layout(4, 1, p.burner() ? 5 : -1);
                 case REACTOR -> new Layout(1, 1, -1);
                 case LAB -> new Layout(Content.PACKS.size(), 0, -1);
-                case TURRET -> new Layout(1, 0, -1);
+                case TURRET -> new Layout(p.category().isEmpty() ? 1 : 0, 0, -1);
                 case ROBOPORT -> new Layout(Roboport.ROBOTS + Roboport.KITS, 0, -1);
                 case FURNACE -> new Layout(1, 1, p.burner() ? 2 : -1);
                 default -> new Layout(0, 0, p.burner() ? 0 : -1);
@@ -173,6 +173,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         static Gauges of(Proto p) {
             if (p.kind() == Kind.BOILER || p.kind() == Kind.EXCHANGER) return new Gauges(1, 1);
+            if (p.kind() == Kind.TURRET && p.category().equals(ferroworks.core.node.Turret.FLAME)) return new Gauges(1, 0);
             if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
             return switch (p.shape()) {
                 case LINE, TANK, ENGINE -> new Gauges(1, 0);
@@ -316,8 +317,13 @@ public final class NodeMenu extends AbstractContainerMenu {
     /** Where the first slot of a roboport is. */
     public static final int ROBOTS_X = 44, ROBOTS_Y = 18;
 
+    /** The last number: how much of its demand the power grid of the machine meets, in thousandths, or -1 without a grid. */
+    public int gridIndex() {
+        return numbers() - 1;
+    }
+
     private int numbers() {
-        return FLUIDS + (isLogistic(proto) ? SERVED + 1 - WANTS : proto.kind() == Kind.ROBOPORT ? CROWDED + 1 - STORED : 2 * gauges.size());
+        return 1 + FLUIDS + (isLogistic(proto) ? SERVED + 1 - WANTS : proto.kind() == Kind.ROBOPORT ? CROWDED + 1 - STORED : 2 * gauges.size());
     }
 
     /** Numbers for the screen, read from the machine whenever the menu is sent. */
@@ -361,6 +367,7 @@ public final class NodeMenu extends AbstractContainerMenu {
 
         @Override
         public int get(int i) {
+            if (i == gridIndex()) return grid();
             if (i >= FLUIDS && node instanceof LogisticChest c) return chest(c, i);
             if (i >= FLUIDS && node instanceof Roboport p) return port(p, i);
             return switch (i) {
@@ -389,6 +396,13 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case TRIPPED -> node instanceof Reactor r && r.tripped() ? 1 : 0;
                 default -> i < CARDS ? body(i) : i < FLUIDS ? cards(i - CARDS) : fluid((i - FLUIDS) / 2, (i - FLUIDS) % 2 == 0);
             };
+        }
+
+        /** Thousandths of its demand that the grid of an electric machine meets, or -1 for anything else. */
+        private int grid() {
+            if (!(node instanceof Machine m) || !m.needsElectricity()) return -1;
+            if (m.net == null) return 0;
+            return (int) Math.min(1000, Math.max(0, m.net.satisfaction) * 1000L / Machine.FULL);
         }
 
         private static final long MOST = (1L << 30) - 1;
@@ -449,6 +463,8 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (!(node instanceof Big b) || b.body() == null) {
                 Box box = node.boxes()[gauge];
                 if (box.only() == Box.CLOSED) return 0;
+                // A flamethrower turret takes any of three oils, so its gauge shows the one that is in it.
+                if (node instanceof ferroworks.core.node.FlameTurret) return which ? number(box.segment.fluid) : (int) (box.segment.amount * 1000 / box.segment.capacity);
                 return which ? number(box.only()) : (int) (box.segment.amount * 1000 / box.segment.capacity);
             }
             boolean gives = gauge >= gauges.in;

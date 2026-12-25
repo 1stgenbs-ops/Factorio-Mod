@@ -3,6 +3,8 @@ package ferroworks.core;
 import ferroworks.core.fluid.Boiler;
 import ferroworks.core.fluid.Engine;
 import ferroworks.core.node.Chest;
+import ferroworks.core.Shape;
+import ferroworks.core.node.Body;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
 import ferroworks.core.node.Inserter;
@@ -11,6 +13,7 @@ import ferroworks.core.node.Node;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,22 +66,25 @@ class FactoryTest {
     static Crafter hall(Factory f) {
         powerPlant(f, 0, 0);
         powerPlant(f, 0, 3);
-        f.place("pole", p(1, 1), Dir.NORTH);
-        Crafter control = null;
-        for (int y = -1; y <= 1; y++) {
-            for (int z = -1; z <= 1; z++) {
-                for (int x = -1; x <= 1; x++) {
-                    long pos = Pos.of(4 + x, 65 + y, 1 + z);
-                    switch (Halls.part(x, y, z, Dir.WEST)) {
-                        case FRAME -> f.place("frame", pos, Dir.NORTH);
-                        case CONTROL -> control = (Crafter) f.place("hall", pos, Dir.WEST);
-                        case MACHINE -> f.place("assembler", pos, Dir.NORTH);
-                    }
+        f.place("pole", p(2, 1), Dir.NORTH);
+        Crafter control = (Crafter) f.place("hall", Pos.of(4, 65, 1), Dir.WEST);
+        Body body = control.body();
+        Shape.Size size = body.size();
+        for (int y = 0; y < size.height(); y++) {
+            for (int z = 0; z < size.depth(); z++) {
+                for (int x = 0; x < size.width(); x++) {
+                    Shape.Cell cell = Shape.HALL.cell(size, x, y, z);
+                    if (cell == Shape.Cell.CONTROL || cell == Shape.Cell.OPEN) continue;
+                    long pos = body.at(x, y, z);
+                    if (x == 0 && y == 1 && z == 1) f.place("input", pos, Dir.NORTH);
+                    else if (x == size.width() - 1 && y == 1 && z == 1) f.place("output", pos, Dir.NORTH);
+                    else f.place("casing", pos, Dir.NORTH);
                 }
             }
         }
         control.setRecipe(f.catalog.recipes.get("gear"), (i, n) -> {});
-        assertTrue(f.join(control));
+        f.tick();
+        assertTrue(body.complete(), "hall forms by itself: " + body.fault());
         return control;
     }
 
@@ -96,10 +102,10 @@ class FactoryTest {
     void eighteenAssemblersInAHallWorkAsOne() {
         Crafter hall = hall(f);
         run(1);
-        assertEquals(Halls.MACHINES, hall.machines().size());
+        assertEquals(Halls.MACHINES, hall.worth());
         // 18 x 0.5 x 1.2 = 10.8 crafting speed is 21.6 gears a second, for 18 x 75 kW x 0.8 and the idle share.
         assertEquals(216, work(hall, 200), 3);
-        assertEquals((1_080_000 + 36_000) / 20, hall.net.demand);
+        assertEquals(56250, hall.net.demand);
     }
 
     @Test
@@ -110,17 +116,11 @@ class FactoryTest {
         f.remove(f.at(part), (i, n) -> {});
         run(5);
         assertEquals(Node.Status.INCOMPLETE, hall.status);
-        Crafter single = (Crafter) f.at(Pos.of(3, 64, 1));
-        assertTrue(single.master() == single && single.recipe() == hall.recipe(), "goes on with the same recipe");
-        assertTrue(work(single, 60) > 0);
-        f.place("assembler", part, Dir.NORTH);
+        assertFalse(hall.body().complete());
+        f.place("casing", part, Dir.NORTH);
         run(1);
-        assertEquals(hall, single.master());
+        assertTrue(hall.body().complete(), "forms again by itself");
         assertTrue(work(hall, 60) > 30);
-        // Without its control block, and without a frame, nothing keeps pointing at the old hall.
-        f.remove(hall, (i, n) -> {});
-        run(1);
-        assertEquals(single, single.master());
     }
 
     @Test

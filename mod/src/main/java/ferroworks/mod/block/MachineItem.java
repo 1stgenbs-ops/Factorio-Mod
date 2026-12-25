@@ -1,12 +1,15 @@
 package ferroworks.mod.block;
 
+import ferroworks.core.Dir;
 import ferroworks.core.Proto;
 import ferroworks.mod.Compass;
 import ferroworks.mod.Content;
+import ferroworks.mod.Giants;
 import ferroworks.mod.worldgen.DepositMap;
 import ferroworks.mod.worldgen.OilFields;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
@@ -18,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.List;
 
@@ -46,12 +51,32 @@ public class MachineItem extends BlockItem {
         } else if (machine.proto.kind() == Proto.Kind.PUMPJACK && !machine.proto.isControl()) {
             if (level.getBlockState(pos.below()).is(Content.OIL_SEEP)) return c;
             missing = "needs_oil";
+        } else if (Giants.is(machine.proto)) {
+            BlockPos seep = pos.below(), wrong = null;
+            Dir front = MachineBlock.dir(machine.getStateForPlacement(c));
+            if (!level.getBlockState(seep).is(Content.OIL_SEEP)) missing = "needs_oil";
+            else if ((wrong = Giants.obstacle(level, machine.proto, pos, front, c.getPlayer())) == null && allowed(c, front)) return c;
+            else missing = "needs_room";
+            if (c.getPlayer() != null && level.isClientSide) {
+                c.getPlayer().displayClientMessage(wrong == null ? Component.translatable("message.ferroworks." + missing)
+                        : Component.translatable("message.ferroworks.needs_room", wrong.getX(), wrong.getY(), wrong.getZ()), true);
+            }
+            return null;
         } else {
             return c;
         }
         Player player = c.getPlayer();
         if (player != null && level.isClientSide) player.displayClientMessage(Component.translatable("message.ferroworks." + missing), true);
         return null;
+    }
+
+    /** Asks mods that protect land about the blocks that come with it, just as if the player placed them one by one. */
+    private boolean allowed(BlockPlaceContext c, Dir front) {
+        if (!(c.getLevel() instanceof ServerLevel level) || c.getPlayer() == null) return true;
+        for (BlockPos p : Giants.brought(machine.proto, c.getClickedPos(), front)) {
+            if (EventHooks.onBlockPlace(c.getPlayer(), BlockSnapshot.create(level.dimension(), level, p), Direction.UP)) return false;
+        }
+        return true;
     }
 
     private boolean isCentrifuge() {

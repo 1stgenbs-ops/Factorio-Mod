@@ -59,7 +59,7 @@ public final class LinkTests {
 
     private static IItemHandler items(GameTestHelper h, int x, int y, int z) {
         IItemHandler i = h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(new BlockPos(x, y, z)), Direction.UP);
-        h.assertTrue(i != null, "no connection for items");
+        h.assertTrue(i != null, "no connection for items at " + x + " " + y + " " + z + " " + h.getBlockState(new BlockPos(x, y, z)) + " hall " + (factory(h).at(h.absolutePos(new BlockPos(3, 3, 1)).asLong()) instanceof ferroworks.core.node.Crafter c && c.body() != null ? c.body().fault() + " ports " + c.body().ports().size() : "none"));
         return i;
     }
 
@@ -238,38 +238,39 @@ public final class LinkTests {
     @GameTest(template = ROOM, timeoutTicks = 300)
     public static void hallTradesThroughItsPorts(GameTestHelper h) {
         Crafter hall = (Crafter) put(h, "assembly_hall", 3, 3, 1, Direction.NORTH);
-        Node in = put(h, "input_block", 4, 2, 1, Direction.NORTH), out = put(h, "output_block", 2, 2, 1, Direction.NORTH);
+        Node in = put(h, "input_block", 4, 3, 1, Direction.NORTH), out = put(h, "output_block", 2, 3, 1, Direction.NORTH);
         BlockPos pos = h.absolutePos(new BlockPos(3, 3, 1));
         Player p = h.makeMockPlayer(GameType.SURVIVAL);
-        p.getInventory().setItem(0, new ItemStack(ours("assembler"), 18));
-        p.getInventory().setItem(1, new ItemStack(ours("alloy_frame"), 8));
+        p.getInventory().setItem(0, new ItemStack(ours("steel_casing"), 32));
+        p.getInventory().setItem(1, new ItemStack(ours("machine_glass"), 16));
         BlueprintItem.paste(h.getLevel(), p, Blueprint.plan(h.getLevel(), pos), Blueprint.planTarget(h.getLevel(), pos));
-        h.assertTrue(p.getInventory().countItem(ours("alloy_frame")) == 2, "the blueprint leaves the two blocks where they are");
+        
         h.assertFalse(Blueprint.needsPlan(h.getLevel(), pos), "nothing is missing");
-        BigTests.join(h, p, pos);
+        factory(h).nets();
         hall.setRecipe(factory(h).catalog.recipes.get("ferroworks:crafting/iron_gear"), (i, n) -> {});
         // A hopper feeds the input block from the side, and one below the output block empties it.
-        h.setBlock(5, 2, 1, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, h.getTestRotation().rotate(Direction.WEST)));
-        container(h, 5, 2, 1).setItem(0, new ItemStack(ours("iron_plate"), 20));
-        h.setBlock(2, 1, 1, Blocks.HOPPER);
+        h.setBlock(5, 3, 1, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, h.getTestRotation().rotate(Direction.WEST)));
+        container(h, 5, 3, 1).setItem(0, new ItemStack(ours("iron_plate"), 20));
+        h.setBlock(2, 2, 1, Blocks.HOPPER);
         IEnergyStorage e = energy(h, 3, 3, 1);
         h.onEachTick(() -> e.receiveEnergy(100_000, false));
-        IItemHandler into = items(h, 4, 2, 1), from = items(h, 2, 2, 1), wall = items(h, 3, 2, 1);
+        IItemHandler into = items(h, 4, 3, 1), from = items(h, 2, 3, 1);
+        IItemHandler wall = h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(new BlockPos(3, 4, 1)), Direction.UP);
         h.runAfterDelay(2, () -> {
             ItemStack plates = new ItemStack(ours("iron_plate"), 1);
             h.assertTrue(ItemHandlerHelper.insertItemStacked(from, plates, true).getCount() == 1, "nothing goes in at the output block");
-            h.assertTrue(wall.getSlots() == 0, "the machines are shut");
-            FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 2, 1)), new ItemStack(Items.DIRT));
+            h.assertTrue(wall == null || wall.getSlots() == 0, "the walls are shut");
+            FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 3, 1)), new ItemStack(Items.DIRT));
         });
         h.runAfterDelay(200, () -> {
             h.assertTrue(((Port) in).control() == hall && ((Port) out).control() == hall, "both belong to the hall");
-            h.assertTrue(container(h, 2, 1, 1).isEmpty(), "a filter for something else keeps the gears inside");
-            h.assertTrue(container(h, 5, 2, 1).isEmpty(), "all plates went in");
+            h.assertTrue(container(h, 2, 2, 1).isEmpty(), "a filter for something else keeps the gears inside");
+            h.assertTrue(container(h, 5, 3, 1).isEmpty(), "all plates went in");
             for (int i = 0; i < into.getSlots(); i++) h.assertTrue(into.extractItem(i, 1, true).isEmpty(), "nothing comes out at the input block");
-            FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 2, 1)), new ItemStack(Items.DIRT));
+            FactoryLevel.get(h.getLevel()).setFilter(p, h.absolutePos(new BlockPos(2, 3, 1)), new ItemStack(Items.DIRT));
         });
         h.runAfterDelay(290, () -> {
-            h.assertTrue(container(h, 2, 1, 1).countItem(ours("iron_gear")) == 10, "holds " + container(h, 2, 1, 1).countItem(ours("iron_gear")) + " gears");
+            h.assertTrue(container(h, 2, 2, 1).countItem(ours("iron_gear")) == 10, "holds " + container(h, 2, 2, 1).countItem(ours("iron_gear")) + " gears");
             h.succeed();
         });
     }

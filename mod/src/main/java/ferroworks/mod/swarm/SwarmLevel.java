@@ -3,7 +3,10 @@ package ferroworks.mod.swarm;
 import ferroworks.core.Factory;
 import ferroworks.core.Pos;
 import ferroworks.core.node.Node;
+import ferroworks.core.node.FlameTurret;
+import ferroworks.core.node.LaserTurret;
 import ferroworks.core.node.Turret;
+import net.minecraft.core.particles.ParticleTypes;
 import ferroworks.core.swarm.Cell;
 import ferroworks.core.swarm.Hive;
 import ferroworks.core.swarm.Species;
@@ -596,6 +599,21 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
             return;
         }
         aims.put(by, new Packets.Aims.Info(by.id, Math.max(foe, 0), to));
+        if (by instanceof FlameTurret flame) {
+            spray(flame, to, damage);
+            return;
+        }
+        if (by instanceof LaserTurret) {
+            BlockPos at = BlockPos.of(by.pos);
+            level.playSound(null, at, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.6F, 1.8F);
+            Vec3 from = muzzle(by.pos).add(0, 0.25, 0), way = to.subtract(from);
+            int steps = Math.max(1, (int) (way.length() * 2));
+            for (int i = 1; i < steps; i++) {
+                Vec3 p = from.add(way.scale((double) i / steps));
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+            level.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 4, 0.15, 0.15, 0.15, 0.02);
+        }
         if (by.rounds() % 2 == 0) {
             level.playSound(null, BlockPos.of(by.pos), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.BLOCKS, 0.5F, 1.7F);
         }
@@ -609,6 +627,58 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         } else {
             if (hurt(hive.nest(-foe), damage)) by.lost();
         }
+    }
+
+
+    /** How wide the cone of a flamethrower turret is, as the cosine of half its angle: about 25 degrees to each side. */
+    private static final double CONE = Math.cos(Math.toRadians(25));
+
+    /**
+     * Burns every enemy and nest in the cone towards the target, and sets enemies on fire. Blocks are never set on fire
+     * or broken, so a flamethrower turret cannot burn down the factory.
+     */
+    private void spray(FlameTurret by, Vec3 to, int damage) {
+        Vec3 from = muzzle(by.pos);
+        Vec3 axis = to.subtract(from);
+        double length = axis.length();
+        if (length < 1E-3) return;
+        axis = axis.scale(1 / length);
+        BlockPos at = BlockPos.of(by.pos);
+        level.playSound(null, at, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.7F, 0.8F);
+        double reach = by.proto.reach() + 1;
+        for (int i = 1; i <= 8; i++) {
+            double d = reach * i / 8.0, spread = 0.08 * i;
+            Vec3 p = from.add(axis.scale(d));
+            level.sendParticles(ParticleTypes.FLAME, p.x, p.y, p.z, 3, spread, spread * 0.6, spread, 0.01);
+            if (i % 3 == 0) level.sendParticles(ParticleTypes.LARGE_SMOKE, p.x, p.y + 0.2, p.z, 1, spread, 0.1, spread, 0.005);
+        }
+        boolean lost = false;
+        for (LivingEntity e : List.copyOf(enemies)) {
+            if (!e.isAlive() || !inCone(from, axis, e.getBoundingBox().getCenter(), reach)) continue;
+            e.invulnerableTime = 0;
+            Vec3 speed = e.getDeltaMovement();
+            e.hurt(new DamageSource(level.registryAccess().holderOrThrow(ferroworks.mod.combat.Shots.FLAME)), (float) damage / Species.POINTS);
+            e.setDeltaMovement(speed);
+            e.igniteForSeconds(5);
+            if (!e.isAlive() && e.getBoundingBox().getCenter().distanceToSqr(to) < 1) lost = true;
+        }
+        long cell = Cell.at(by.pos);
+        for (int i = 0; i < 9; i++) {
+            for (Hive.Nest n : List.copyOf(hive.nestsIn(Cell.of(Cell.x(cell) + i % 3 - 1, Cell.z(cell) + i / 3 - 1)))) {
+                Vec3 p = new Vec3(n.x + 0.5, n.y + 0.5, n.z + 0.5);
+                if (n.y == Hive.NO_HEIGHT || !level.isLoaded(BlockPos.containing(p)) || !inCone(from, axis, p, reach)) continue;
+                if (hurt(n, damage)) lost = true;
+            }
+        }
+        if (lost) by.lost();
+    }
+
+    private boolean inCone(Vec3 from, Vec3 axis, Vec3 p, double reach) {
+        Vec3 way = p.subtract(from);
+        double d = way.length();
+        if (d > reach) return false;
+        if (d > 1.5 && way.scale(1 / d).dot(axis) < CONE) return false;
+        return sees(from, p);
     }
 
     /** Returns true when the nest is destroyed. */

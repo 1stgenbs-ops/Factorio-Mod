@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:laser_turret",
+  "requires": [
+    "ferroworks:gun_turrets",
+    "ferroworks:batteries",
+    "ferroworks:advanced_circuits"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 150,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:laser_turret"
+  ]
+}

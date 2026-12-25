@@ -30,6 +30,8 @@ import ferroworks.core.node.Node;
 import ferroworks.core.node.Part;
 import ferroworks.core.node.Pole;
 import ferroworks.core.node.Port;
+import ferroworks.core.node.LaserTurret;
+import ferroworks.core.node.FlameTurret;
 import ferroworks.core.node.Turret;
 import ferroworks.core.node.Wall;
 import ferroworks.core.power.Battery;
@@ -272,7 +274,11 @@ public final class Factory {
             case LAB -> new Lab(this, id, p, pos, dir);
             case FRAME -> new Frame(id, p, pos, dir);
             case WALL -> new Wall(id, p, pos, dir);
-            case TURRET -> new Turret(this, id, p, pos, dir);
+            case TURRET -> switch (p.category()) {
+                case Turret.LASER -> new LaserTurret(this, id, p, pos, dir);
+                case Turret.FLAME -> new FlameTurret(this, id, p, pos, dir);
+                default -> new Turret(this, id, p, pos, dir);
+            };
             case PIPE, TUNNEL, TANK, HEAT_PIPE -> new FluidNode(this, id, p, pos, dir);
             case PUMP -> new Pump(this, id, p, pos, dir);
             case PUMPJACK -> new Pumpjack(this, id, p, pos, dir);
@@ -338,7 +344,7 @@ public final class Factory {
 
     /** True for what changes the electric networks when it comes or goes. */
     private static boolean matters(Node n) {
-        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret || n instanceof Wall || n instanceof Port || n instanceof Part);
+        return !(n instanceof BeltNode || n instanceof Chest || n instanceof Turret t && !t.needsElectricity() || n instanceof Wall || n instanceof Port || n instanceof Part);
     }
 
     private void loosenBodies(long pos) {
@@ -373,13 +379,6 @@ public final class Factory {
             best = b.control;
             least = far;
         }
-        for (Crafter c : controls) {
-            if (!c.machines().isEmpty() || !Halls.covers(c, pos)) continue;
-            long far = apart(c.pos, pos) + (Halls.gaps(this, c).none() ? 0 : FAR);
-            if (far >= least) continue;
-            best = c;
-            least = far;
-        }
         return best;
     }
 
@@ -406,13 +405,20 @@ public final class Factory {
             }
             return body.complete();
         }
-        if (!(control instanceof Crafter c) || !c.proto.isHall()) return false;
-        if (c.machines().isEmpty() && Halls.gaps(this, c).none()) {
-            c.join(true);
-            hallsDirty = true;
-            flush();
-        }
-        return !c.machines().isEmpty();
+        return false;
+    }
+
+    /** The control block for each block that came together with it, and every other machine itself. */
+    public Node whole(Node n) {
+        if (n == null || !n.proto.isBrought()) return n;
+        Body b = wholeAt(n.pos);
+        return b == null ? n : b.control;
+    }
+
+    /** The machine that is a single item and has a block in this place, or null. */
+    public Body wholeAt(long pos) {
+        for (Body b : bodies) if (b.control.pos == pos ? b.shape.isWhole() : b.brought(pos)) return b;
+        return null;
     }
 
     /** Says that the blocks around this control block belong together as soon as all of them are there, as in a copy. */
@@ -420,9 +426,6 @@ public final class Factory {
         if (control instanceof Big b && b.body() != null) {
             b.body().join(true);
             recheck(b.body());
-        } else if (control instanceof Crafter c && c.proto.isHall()) {
-            c.join(true);
-            hallsDirty = true;
         }
     }
 
@@ -579,13 +582,7 @@ public final class Factory {
     }
 
     private void flush() {
-        if (hallsDirty) {
-            hallsDirty = false;
-            List<Crafter> changed = Halls.update(this, controls);
-            changed.forEach(this::touchAround);
-            powerDirty |= !changed.isEmpty();
-            beaconsDirty |= !changed.isEmpty();
-        }
+        hallsDirty = false;
         if (!loose.isEmpty()) {
             List<Body> todo = List.copyOf(loose);
             loose.clear();

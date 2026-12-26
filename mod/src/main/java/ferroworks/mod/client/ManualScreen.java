@@ -27,7 +27,7 @@ public final class ManualScreen extends Screen {
     // Left page text area and right page viewport, relative to the window.
     private static final int LX = 12, LW = 168;
     private static final int RX = 200, RW = 168;
-    private static final int VIEW_Y = 34, VIEW_H = 108;
+    private static final int VIEW_Y = 39, VIEW_H = 103;
     private static final int CTRL_Y = 145;
     private static final int USED_Y = 160;
 

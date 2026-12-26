@@ -38,9 +38,8 @@ public final class ManualSceneRenderer {
         PoseStack pose = g.pose();
         pose.pushPose();
         pose.translate(x + w / 2f, y + h / 2f, 300f);
-        // Turn the view upside down instead of mirroring it, so block faces keep their winding and are not culled.
-        pose.scale(k, k, k);
-        pose.mulPose(Axis.ZP.rotationDegrees(180F));
+        // On a screen y points down. Mirroring y, as the game does for items, puts the blocks upright with their outsides showing.
+        pose.scale(k, -k, k);
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(-scene.centerX(), -scene.centerY(), -scene.centerZ());

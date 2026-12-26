@@ -78,10 +78,7 @@ def language(id):
     }
     out = {f"message.{id}.{k}": v for k, v in t.items()}
     out |= {
-        f"jei.{id}.info.rocket_silo": "Research Rocket Silo and build the 5 x 4 x 5 silo: the control block at the bottom in the middle of the front, casing, glass or ports on the walls, and an open launch bay in the roof. It forms by itself. "
-                                     "It uses 4 MW from the electric grid to build 100 rocket parts, each from one light structure, one rocket fuel and one rocket control unit. "
-                                     "Put a satellite into the payload slot and press Launch, or switch on auto-launch. A rocket with a satellite brings back 1,000 space science packs, which labs use for endless research. "
-                                     "Wired to the circuit network, it gives out the assembly in percent on signal R and the rockets it has launched on signal L.",
+        f"jei.{id}.info.rocket_silo": "Build the 5 x 4 x 5 silo with an open launch bay in its roof. It builds 100 rocket parts; launch a satellite to bring back space science.",
         f"technology.{id}.rocket_silo": "Rocket Silo",
         f"technology.{id}.mining_productivity_space": "Mining Productivity (Space)",
         f"technology.{id}.worker_robot_speed_space": "Worker Robot Speed (Space)",

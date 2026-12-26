@@ -116,6 +116,7 @@ public final class Content {
     private static final List<DeferredItem<?>> TAB = new ArrayList<>();
 
     /** Mined from void crystal deposits on the outer End islands. */
+    public static final DeferredItem<FieldManualItem> FIELD_MANUAL = ITEMS.register("field_manual", () -> new FieldManualItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> VOID_CRYSTAL = ITEMS.registerSimpleItem("void_crystal", new Item.Properties().stacksTo(99));
     /** Deposit blocks of the Nether and the End, which are not part of {@link #DEPOSITS} of the Overworld. */
     public static final List<DeferredBlock<DepositBlock>> OUTPOSTS = new ArrayList<>();
@@ -208,6 +209,7 @@ public final class Content {
         }
         TAB.add(BLUEPRINT);
         TAB.add(ITEMS.register("pollution_meter", () -> new MeterItem(new Item.Properties().stacksTo(1))));
+        TAB.add(FIELD_MANUAL);
         TAB.add(REPAIR_KIT);
         TAB.add(JOINING_WRENCH);
         TAB.add(RED_WIRE);

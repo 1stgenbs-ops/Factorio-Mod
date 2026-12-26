@@ -18,6 +18,9 @@ public final class ClientHooks {
     /** What this client knows about research. */
     public static Supplier<Research> research = Research::new;
 
+    /** Opens the Field Manual. Does nothing on a dedicated server. */
+    public static Runnable manual = () -> {};
+
     /** What the client does with the packets it receives. */
     public interface Receiver {
         void nodes(Packets.Nodes p);

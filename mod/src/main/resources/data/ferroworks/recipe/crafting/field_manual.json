@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 1,
+  "ingredients": [
+    {
+      "item": "minecraft:book",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:iron_gear",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:field_manual",
+      "count": 1
+    }
+  ]
+}

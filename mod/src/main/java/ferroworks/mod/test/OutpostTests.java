@@ -1,5 +1,7 @@
 package ferroworks.mod.test;
 
+import com.mojang.authlib.GameProfile;
+import ferroworks.core.Deposits;
 import ferroworks.core.Factory;
 import ferroworks.core.node.Drill;
 import ferroworks.core.node.Node;
@@ -16,19 +18,28 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.registries.DeferredBlock;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static ferroworks.mod.test.FactoryTests.count;
 import static ferroworks.mod.test.FactoryTests.factory;
 import static ferroworks.mod.test.FactoryTests.give;
+import static ferroworks.mod.test.FactoryTests.id;
 import static ferroworks.mod.test.FactoryTests.ours;
 import static ferroworks.mod.test.FactoryTests.put;
 
@@ -69,6 +80,78 @@ public final class OutpostTests {
     @GameTest(template = ROOM, timeoutTicks = 800)
     public static void drillsMineVoidCrystals(GameTestHelper h) {
         drill(h, "void_crystal_deposit", ours("void_crystal"), "void crystals");
+    }
+
+    /** Nobody gets ore out of a deposit without a drill: it breaks slower than obsidian, is gone then and drops nothing. */
+    @GameTest(template = ROOM, timeoutTicks = 100)
+    public static void brokenDepositsGiveNothing(GameTestHelper h) {
+        Deposits deposits = factory(h).deposits;
+        FakePlayer p = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "Miner"));
+        p.setGameMode(GameType.SURVIVAL);
+        p.setOnGround(true);
+        BlockPos at = new BlockPos(4, 2, 4), abs = h.absolutePos(at);
+        p.moveTo(abs.getX() + 1.5, abs.getY(), abs.getZ() + 0.5);
+        List<DeferredBlock<DepositBlock>> all = new ArrayList<>(Content.DEPOSITS.keySet());
+        all.addAll(Content.OUTPOSTS);
+        for (DeferredBlock<DepositBlock> b : all) {
+            String name = b.getId().getPath();
+            for (Item tool : List.of(Items.AIR, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE)) {
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(tool));
+                h.setBlock(at, Blocks.OBSIDIAN);
+                float obsidian = h.getBlockState(at).getDestroyProgress(p, h.getLevel(), abs);
+                h.setBlock(at, b.get());
+                float deposit = h.getBlockState(at).getDestroyProgress(p, h.getLevel(), abs);
+                h.assertTrue(deposit > 0 && deposit < obsidian, name + " breaks faster than obsidian with " + tool);
+                h.assertTrue(deposits.amount(abs.asLong()) > 1, name + " holds ore");
+                h.assertTrue(p.gameMode.destroyBlock(abs), name + " breaks with " + tool);
+                h.assertBlockPresent(Blocks.AIR, at);
+                h.assertTrue(deposits.known(abs.asLong()) == null, name + " is forgotten");
+            }
+        }
+        h.assertEntityNotPresent(EntityType.ITEM);
+        h.succeed();
+    }
+
+    /** A drill goes on with what is left when a player breaks a deposit under it, and stops when all are gone. */
+    @GameTest(template = ROOM, timeoutTicks = 800)
+    public static void drillOutlivesABrokenDeposit(GameTestHelper h) {
+        BlockPos first = new BlockPos(0, 1, 0), second = new BlockPos(1, 1, 1);
+        h.setBlock(first, block("iron_deposit"));
+        h.setBlock(second, block("iron_deposit"));
+        Drill d = (Drill) put(h, "burner_drill", 1, 2, 1, Direction.EAST);
+        give(h, d, Items.COAL, 5);
+        Node chest = put(h, "iron_chest", 2, 2, 1, Direction.WEST);
+        int[] had = {0};
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(count(h, chest, Items.RAW_IRON) >= 1, "no ore yet"))
+                .thenExecute(() -> {
+                    h.assertTrue(d.cellCount() == 2, "two deposits in reach");
+                    had[0] = count(h, chest, Items.RAW_IRON);
+                    h.destroyBlock(first);
+                })
+                .thenWaitUntil(() -> h.assertTrue(d.cellCount() == 1 && count(h, chest, Items.RAW_IRON) >= had[0] + 2, "the other deposit still gives ore"))
+                .thenExecute(() -> h.destroyBlock(second))
+                .thenWaitUntil(() -> h.assertTrue(d.status == Node.Status.NO_RESOURCES, "still " + d.status))
+                .thenSucceed();
+    }
+
+    /** A drill on a platform mines the ore far below it, and the block farthest to the side turns to stone first. */
+    @GameTest(template = "huge", timeoutTicks = 800)
+    public static void drillOnAPlatform(GameTestHelper h) {
+        BlockPos under = new BlockPos(1, 1, 1), aside = new BlockPos(0, 1, 0);
+        for (BlockPos p : List.of(under, aside)) h.setBlock(p, block("iron_deposit"));
+        int up = under.getY() + Drill.GAP + 1;
+        h.setBlock(1, up - 1, 1, Blocks.OAK_PLANKS);
+        for (BlockPos p : List.of(under, aside)) factory(h).deposits.set(h.absolutePos(p).asLong(), id(h, Items.RAW_IRON), 2);
+        Drill d = (Drill) put(h, "burner_drill", 1, up, 1, Direction.EAST);
+        give(h, d, Items.COAL, 5);
+        Node chest = put(h, "iron_chest", 2, up, 1, Direction.WEST);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertBlockPresent(Blocks.STONE, aside))
+                .thenExecute(() -> h.assertBlockPresent(block("iron_deposit"), under))
+                .thenWaitUntil(() -> h.assertBlockPresent(Blocks.STONE, under))
+                .thenWaitUntil(() -> h.assertTrue(count(h, chest, Items.RAW_IRON) == 4 && d.status == Node.Status.NO_RESOURCES, "still " + d.status))
+                .thenSucceed();
     }
 
     /** Outpost deposits keep hundreds of items, like those of the Overworld, and leave their own rock when used up. */

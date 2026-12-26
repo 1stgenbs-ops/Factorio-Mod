@@ -38,6 +38,11 @@ ordinary smelting recipes. Chests can be limited to some of their slots.
 
 A better machine, belt or arm can be placed right onto the old one. It keeps the direction, the settings and the contents.
 
+**Ore deposits:** only drills get ore out of a deposit, hundreds of items from each block. It can stand up to 15
+blocks above the ore, whatever is in between, and uses up the blocks farthest to the side first, so that a field shrinks towards its
+drill. Breaking a deposit takes longer than obsidian with any tool, gives nothing, and the ore in it is lost. Explosions leave deposits
+whole. The first drill is made of iron from ordinary iron ore.
+
 **Oil:** oil seeps lie in small fields, the first one about 220 blocks from the start. Right-click the air with a pumpjack to
 find the nearest one. Only land that is generated with version 0.4.0 or later has oil. A seep gets weaker with use, but never
 runs dry. A pumpjack stands on a seep and feeds pipes on its sides and top. Each side of a refinery or chemical plant has its

@@ -84,7 +84,7 @@ def language(id):
         "help.furnace_bank": "A 2 × 2 × 2 furnace bank, the footprint of a stone or steel furnace. This control block sits at the bottom right of the front. The other seven blocks are firebrick or steel casing, glass or ports, and ports may go on any of them. Steel casing makes it work like steel furnaces. It forms by itself",
         "help.kiln_bank": "A 2 × 2 × 2 kiln bank. This control block sits at the bottom right of the front. The other seven blocks are casing, glass or ports, and ports may go on any of them. It forms by itself",
         "help.large_electric_furnace": f"Smelts like 4 electric furnaces {small}. {_HOW}",
-        "help.large_electric_drill": f"Mines like 4 electric drills {small}. It looks for ore below its middle, and output blocks put the ore on belts by themselves. "
+        "help.large_electric_drill": f"Mines like 4 electric drills {small}. It mines ore up to 15 blocks below its middle, the farthest first, and output blocks put the ore on belts by themselves. "
                                      f"Acid for uranium goes in through an input block. {_HOW}",
         "help.large_lab": f"Researches like 4 labs {small}. Science packs go in through input blocks. {_HOW}",
         "help.large_pumpjack": f"Pumps like 4 pumpjacks {small}. Its middle has to be above an oil seep. {_HOW}",

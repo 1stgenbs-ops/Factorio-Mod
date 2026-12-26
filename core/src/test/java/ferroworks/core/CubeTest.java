@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -158,6 +159,69 @@ class CubeTest {
         run(d, 200);
         assertEquals(20, FactoryTest.count((Chest) f.at(front), ore), 1);
         assertEquals(120, d.rate(f) / 1000);
+    }
+
+    /** A player can break a deposit under a drill, and a second drill can use it up. */
+    @Test
+    void aDrillGoesOnWhenADepositIsGone() {
+        long at = Pos.of(40, 0, 40);
+        Drill d = (Drill) f.place("burner_drill", at, Dir.EAST);
+        f.place("chest", Pos.step(at, Dir.EAST), Dir.NORTH);
+        long gone = Pos.add(at, 1, -1, 0), stays = Pos.add(at, 0, -1, 0);
+        f.deposits.set(gone, ore, 100);
+        f.deposits.set(stays, ore, 100);
+        d.insert(coal, 5);
+        run(d, 100);
+        f.deposits.forget(gone);
+        int before = f.deposits.amount(stays);
+        run(d, 400);
+        assertEquals(1, d.cellCount());
+        assertTrue(f.deposits.amount(stays) < before);
+        f.deposits.forget(stays);
+        run(d, 400);
+        assertEquals(Status.NO_RESOURCES, d.status);
+    }
+
+    /** Two layers of nine: the corners go first, then the edges, the middle last, and always the lower one before the upper one. */
+    @Test
+    void aFieldShrinksTowardsItsDrill() {
+        long at = Pos.of(40, 0, 40);
+        Drill d = (Drill) f.place("burner_drill", at, Dir.EAST);
+        f.place("chest", Pos.step(at, Dir.EAST), Dir.NORTH);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 1; y <= 2; y++) f.deposits.set(Pos.add(at, x, -y, z), ore, 2);
+        List<Long> order = new ArrayList<>();
+        f.deposits.listener = order::add;
+        d.insert(coal, 10);
+        run(d, 36 * 80 + 100);
+        assertEquals(18, order.size());
+        for (int i = 0; i < 18; i++) {
+            int aside = Math.abs(Pos.x(order.get(i)) - 40) + Math.abs(Pos.z(order.get(i)) - 40);
+            assertEquals(i < 8 ? 2 : i < 16 ? 1 : 0, aside, "cell " + i);
+            assertEquals(i < 4 || i >= 8 && i < 12 || i == 16 ? -2 : -1, Pos.y(order.get(i)), "cell " + i);
+        }
+    }
+
+    /** The last item of a cell that a second drill was after costs that one no time. */
+    @Test
+    void twoDrillsShareAField() {
+        long a = Pos.of(40, 0, 40), b = Pos.step(a, Dir.SOUTH);
+        for (long at : new long[]{a, b}) {
+            ((Drill) f.place("burner_drill", at, Dir.EAST)).insert(coal, 5);
+            f.place("chest", Pos.step(at, Dir.EAST), Dir.NORTH);
+        }
+        // Both start with the first one.
+        for (int x = 0; x <= 1; x++) f.deposits.set(Pos.add(a, x, -1, 0), ore, 1);
+        run(f.at(a), 80 + 10);
+        assertEquals(2, FactoryTest.count((Chest) f.at(Pos.step(a, Dir.EAST)), ore) + FactoryTest.count((Chest) f.at(Pos.step(b, Dir.EAST)), ore));
+    }
+
+    @Test
+    void aDrillReachesFifteenBlocksDown() {
+        long at = Pos.of(40, 40, 40);
+        Drill d = (Drill) f.place("electric_drill", at, Dir.EAST);
+        // All three layers count with 15 free blocks above them. What lies deeper does not.
+        for (int y = 1; y <= 4; y++) f.deposits.set(Pos.add(at, 2, -15 - y, 2), ore, 100);
+        assertEquals(300, d.left(f));
     }
 
     @Test

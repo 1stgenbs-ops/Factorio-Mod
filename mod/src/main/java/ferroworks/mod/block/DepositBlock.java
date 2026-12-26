@@ -11,15 +11,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
 
 import java.util.function.Supplier;
 
-/** Ore that lasts for hundreds of items. Mining it by hand gives one item and leaves the block in place. */
+/** Ore that lasts for hundreds of items, but only for drills. Breaking the block gives nothing, and the ore in it is lost. */
 public class DepositBlock extends Block {
     public final Supplier<Item> gives;
 
@@ -28,20 +26,18 @@ public class DepositBlock extends Block {
         this.gives = gives;
     }
 
+    /** Says so before anyone spends time on it. */
     @Override
-    public boolean onDestroyedByPlayer(BlockState s, Level level, BlockPos pos, Player player, boolean harvest, FluidState fluid) {
-        if (player.isCreative()) {
-            if (level instanceof ServerLevel server) FactoryLevel.get(server).factory.deposits.forget(pos.asLong());
-            return super.onDestroyedByPlayer(s, level, pos, player, harvest, fluid);
+    protected void attack(BlockState s, Level level, BlockPos pos, Player player) {
+        if (level.isClientSide && !player.isCreative()) {
+            player.displayClientMessage(Component.translatable(isUranium() ? "message.ferroworks.uranium.by_hand" : "message.ferroworks.deposit.by_hand"), true);
         }
-        if (isUranium()) {
-            if (level.isClientSide) player.displayClientMessage(Component.translatable("message.ferroworks.uranium.by_hand"), true);
-        } else if (level instanceof ServerLevel server) {
-            if (FactoryLevel.get(server).factory.deposits.mine(pos.asLong()) != 0) {
-                popResource(level, pos.above(), new ItemStack(gives.get()));
-            }
-        }
-        return false;
+    }
+
+    @Override
+    protected void onRemove(BlockState s, Level level, BlockPos pos, BlockState now, boolean moved) {
+        if (!now.is(this) && level instanceof ServerLevel server) FactoryLevel.get(server).factory.deposits.forget(pos.asLong());
+        super.onRemove(s, level, pos, now, moved);
     }
 
     private boolean isUranium() {

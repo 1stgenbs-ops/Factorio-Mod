@@ -14,20 +14,25 @@ import ferroworks.core.fluid.Ways;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.function.IntPredicate;
 
 /**
- * Mines the deposit cells below it in turn and drops the ore in front. Uranium ore takes twice as long and a unit of
- * sulfuric acid for each piece, which electric drills take from a pipe at one of their other sides. A big one mines
- * below its middle and drops the ore in front of its output blocks.
+ * Mines the deposit cells below it, the farthest ones first, and drops the ore in front. Uranium ore takes twice as
+ * long and a unit of sulfuric acid for each piece, which electric drills take from a pipe at one of their other sides.
+ * A big one mines below its middle and drops the ore in front of its output blocks.
  */
 public final class Drill extends Machine implements Big {
-    /** How far below the machine deposits are found. */
-    private static final int DEPTH = 3;
+    /** How many blocks may lie between the machine and a deposit. */
+    public static final int GAP = 15;
+    /** How far below the machine it looks: past the gap and through all three layers of a deposit. */
+    private static final int DEPTH = GAP + 3;
     private static final long NEEDED = 1000L * 1000 * FULL;
     private static final long ACID = FluidNode.UNIT;
 
+    /** What it can mine, in this order. */
     private long[] cells;
     private int next;
     private long progress;
@@ -126,8 +131,10 @@ public final class Drill extends Machine implements Big {
         return boxes;
     }
 
+    /** A cell whose deposit is gone counts as ordinary ore. Mining it gives nothing, and then the drill looks at the ground again. */
     private boolean isUranium(long cell) {
-        return f.deposits.at(cell).item() == f.catalog.uranium;
+        Stack s = f.deposits.at(cell);
+        return s != null && s.item() == f.catalog.uranium;
     }
 
     private boolean uranium() {
@@ -141,13 +148,12 @@ public final class Drill extends Machine implements Big {
         return acid.length > 0 && acid[0].only() != Box.CLOSED;
     }
 
-    /** Turns to the next cell that it can mine now. Returns false when all that is left is uranium and there is no acid. */
+    /** Turns to the first cell that it can mine now. Returns false when all that is left is uranium and there is no acid. */
     private boolean aim() {
-        for (int i = 0; i < cells.length; i++) {
-            if (next >= cells.length) next = 0;
+        for (next = 0; next < cells.length; next++) {
             if (!isUranium(cells[next]) || needsAcid() && Ways.hold(acid, ACID)) return true;
-            next++;
         }
+        next = 0;
         return false;
     }
 
@@ -185,20 +191,27 @@ public final class Drill extends Machine implements Big {
     private void survey(Factory f) {
         int b = proto.reach();
         long middle = middle();
-        long[] found = new long[(1 + 2 * b) * (1 + 2 * b) * DEPTH];
-        int n = 0;
+        List<Long> found = new ArrayList<>();
         for (int y = -1; y >= -DEPTH; y--) {
             for (int z = -b; z <= b; z++) {
                 for (int x = -b; x <= b; x++) {
                     long p = Pos.add(middle, x, y, z);
                     if (f.deposits.amount(p) == 0) continue;
                     int item = f.deposits.at(p).item();
-                    if (item != f.catalog.oil && (item != f.catalog.uranium || burner == null)) found[n++] = p;
+                    if (item != f.catalog.oil && (item != f.catalog.uranium || burner == null)) found.add(p);
                 }
             }
         }
-        cells = Arrays.copyOf(found, n);
-        next = n == 0 ? 0 : next % n;
+        // From the rim to the middle and from the bottom to the top, so that a field shrinks towards its drill.
+        found.sort(Comparator.comparingInt((Long p) -> -aside(middle, p)).thenComparingInt(Pos::y));
+        cells = found.stream().mapToLong(Long::longValue).toArray();
+        next = 0;
+    }
+
+    /** The square of how far to the side of the middle a cell lies. */
+    private static int aside(long middle, long p) {
+        int x = Pos.x(p) - Pos.x(middle), z = Pos.z(p) - Pos.z(middle);
+        return x * x + z * z;
     }
 
     /** Looks at the ground again, after deposits have changed. */
@@ -293,17 +306,20 @@ public final class Drill extends Machine implements Big {
             long needed = uranium ? 2 * NEEDED : NEEDED;
             if (progress < needed) return;
             progress -= needed;
-            if (uranium) Ways.drain(acid, ACID);
             held = f.deposits.mine(cell);
             if (held == 0 || f.deposits.amount(cell) == 0) survey(f);
-            else next++;
-            more = held == 0 ? 0 : extra(allExtra());
-            if (held != 0 && !deliver(f)) {
+            if (held == 0) {
+                // Someone else took the last of it. The work goes into the next cell.
+                progress += needed;
+                continue;
+            }
+            if (uranium) Ways.drain(acid, ACID);
+            more = extra(allExtra());
+            if (!deliver(f)) {
                 progress = 0;
                 changed();
                 return;
             }
-            if (cells.length == 0) return;
         }
     }
 

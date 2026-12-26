@@ -1790,7 +1790,7 @@ TROUBLES = {
     "no_ammo": ("No magazines", "Put in some, or use an inserter"),
     "no_water": ("No water", "Connect an offshore pump"),
     "no_steam": ("No steam", "Connect a boiler that works"),
-    "no_ore": ("No ore under this drill", "Move it to a deposit"),
+    "no_ore": ("No ore under this drill", "Move it above a deposit"),
     "no_oil": ("No oil under this pumpjack", "Use one in the air to find some"),
     "no_acid": ("Needs sulfuric acid", "Uranium takes it from a pipe"),
     "no_source": ("Nothing behind it", "Place a belt, chest or machine"),
@@ -1907,6 +1907,7 @@ def language():
     t |= {f"block.{ID}.{k}": v for k, v in (FLOORS | GROUND).items()}
     t[f"biome.{ID}.ashen_craters"] = "Ashen Craters"
     t |= {f"message.{ID}.{k}": v for k, v in {
+        "deposit.by_hand": "Only a drill gets ore out of a deposit. Breaking it gives nothing",
         "uranium.by_hand": "Uranium has to be mined by an electric drill that gets sulfuric acid", "uranium.none": "No uranium found near here",
         "uranium.near": "The nearest uranium is %s blocks to the %s, at x %s, z %s",
         "chance": "%s, %s of the time", "exchanger": "%s, %s °C", "temperature": "%s °C", "makes_heat": "Makes %s MW of %s MW",
@@ -1931,6 +1932,7 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks to the %s, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
+        "help.drill": "Mines ore up to 15 blocks below it, the farthest first",
         "port.alone": "Belongs in a larger machine: in its wall, or anywhere on the walls of a larger machine",
         "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
@@ -2021,6 +2023,17 @@ def language():
         "help.decider_combinator": "Takes signals in at the back and, when the condition is met, gives out 1 or the input count at the front, one tick later"}.items()}
     t |= {"status." + ID + ".disabled": "Switched off by the circuit"}
     t |= {f"jei.{ID}.info.{k}": v for k, v in {
+        "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Only drills get ore out of them, "
+                   "hundreds of items from each block, the farthest ones first. A drill can stand up to 15 blocks above a deposit, for example on a platform. Breaking a deposit takes longer than obsidian, gives nothing, and the ore in it is lost. Uranium needs an electric drill and sulfuric acid.",
+        "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
+                 "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
+                 "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",
+        "circuit": "Red and green wires carry signals: item and fluid counts from chests and tanks, the charge of accumulators, and whatever combinators give out. "
+                   "Right-click two blocks with a wire to join them, and again to take the wire away. Poles pass signals on. Arithmetic and decider combinators take signals in at the back "
+                   "and give them out at the front, one tick later. Inserters, pumps, drills and crafting machines can be switched on and off by a circuit condition.",
+        "wrench": "Larger machines are built out of single blocks and form by themselves when the last block is in place. The multiblock inspector is optional: right-click to show or hide a hologram of missing and wrong blocks, "
+                  "or to hear what is missing and where. A machine that loses a block stands still until the block is back. "
+                  "Copies made with a blueprint need no wrench."}.items()}
         "deposit": "Ore deposits on the surface never run out with a drill on them. Uranium needs a drill and sulfuric acid.",
         "ports": "Each side takes or gives its own fluid. Refinery: crude oil in the back, water below; light oil out front, gas left, heavy oil right. Chemical plant fluid leaves at the top.",
         "circuit": "Red and green wires carry signals between chests, tanks, poles and combinators. Right-click two blocks to connect them, and use signals to switch machines on and off.",
@@ -2333,6 +2346,7 @@ def tags_and_loot():
         write(path, {"values": values + [f"#c:{tag}"]})
     blocks = [name(m) for m in (*MACHINES, *giants.BROUGHT) if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS] + [name(b) for b in (*FLOORS, "ash_rock", "rust_rock")]
     write(DATA / "minecraft/tags/block/mineable/pickaxe.json", {"values": blocks})
+    write(DATA / "minecraft/tags/block/needs_diamond_tool.json", {"values": [f"{ID}:{d}_deposit" for d in DEPOSITS]})
     write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest"), name("nest"), name("nest_crust")]})
     write(DATA / "minecraft/tags/block/mineable/shovel.json", {"values": [name("oily_ground"), name("ash"), name("rust_soil"), name("tar")]})
     for m in [*MACHINES, "oily_ground", *FLOORS, *GROUND]:

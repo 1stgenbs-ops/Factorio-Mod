@@ -3,6 +3,8 @@ package ferroworks.mod.test;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
 import ferroworks.mod.FieldManualItem;
+import ferroworks.mod.ManualPages;
+import ferroworks.mod.ManualScene;
 import ferroworks.mod.compat.JeiLayout;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -32,8 +34,17 @@ public final class ManualTests {
         h.assertTrue(Content.FIELD_MANUAL.get() instanceof FieldManualItem, "field manual holder");
         Language lang = Language.getInstance();
         h.assertTrue(lang.has("item.ferroworks.field_manual"), "name");
-        for (String page : List.of("getting_started", "multiblocks", "reactor_core", "steam_turbines", "safety", "oil", "trains", "dimensions")) {
-            for (int i = 1; i <= 3; i++) h.assertTrue(lang.has("manual.ferroworks." + page + "." + i), "caption " + page + " " + i);
+        for (ManualPages.Page page : ManualPages.pages()) {
+            for (String part : List.of("title", "head")) h.assertTrue(lang.has("manual.ferroworks." + page.id() + "." + part), "text " + page.id() + " " + part);
+            for (int i = 1; i <= page.lines(); i++) {
+                String key = "manual.ferroworks." + page.id() + "." + i;
+                h.assertTrue(lang.has(key), "caption " + key);
+                h.assertTrue(!lang.getOrDefault(key).isBlank() && lang.getOrDefault(key).length() <= 90, "short caption " + key);
+            }
+            h.assertTrue(!lang.getOrDefault("manual.ferroworks." + page.id() + ".title").isBlank(), "title " + page.id());
+        }
+        for (String key : List.of("contents", "view", "hint", "spin.on", "spin.off", "reset", "all", "flow", "keys", "used")) {
+            h.assertTrue(lang.has("manual.ferroworks." + key), "label " + key);
         }
         for (String chapter : List.of("start", "multiblocks", "nuclear", "oil", "trains", "worlds")) {
             h.assertTrue(lang.has("manual.ferroworks.chapter." + chapter), "chapter " + chapter);
@@ -50,6 +61,42 @@ public final class ManualTests {
         h.assertTrue(recipe.isPresent(), "recipe");
         ItemStack out = recipe.get().value().assemble(input, h.getLevel().registryAccess());
         h.assertTrue(out.is(Content.FIELD_MANUAL.get()), "makes the manual, got " + out);
+        h.succeed();
+    }
+
+    /** Every page has a real 3D scene of valid blocks, key items, and layers that can be sliced. */
+    @GameTest(template = ROOM)
+    public static void manualPagesHave3dScenes(GameTestHelper h) {
+        List<ManualPages.Page> pages = ManualPages.pages();
+        h.assertTrue(pages.size() == 8, "eight pages, got " + pages.size());
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (ManualPages.Page page : pages) {
+            h.assertTrue(ids.add(page.id()), "unique page " + page.id());
+            h.assertTrue(ManualPages.CHAPTERS.contains(page.chapter()), "chapter of " + page.id());
+            h.assertTrue(!page.flow().isEmpty(), "key items of " + page.id());
+            for (net.minecraft.world.item.Item item : page.flow()) h.assertTrue(item != Items.AIR && !new ItemStack(item).isEmpty(), "key item of " + page.id());
+            ManualScene scene = page.scene();
+            h.assertTrue(!scene.isEmpty() && scene.cells().size() >= 5, "scene of " + page.id() + " has blocks");
+            h.assertTrue(scene.layers() >= 2, "scene of " + page.id() + " has layers to slice, got " + scene.layers());
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            for (ManualScene.Cell c : scene.cells()) {
+                h.assertTrue(!c.state().isAir(), "no air in " + page.id());
+                h.assertTrue(BuiltInRegistries.BLOCK.getKey(c.state().getBlock()) != null, "registered block in " + page.id());
+                h.assertTrue(scene.layer(c) >= 0 && scene.layer(c) < scene.layers(), "layer bounds in " + page.id());
+                h.assertTrue(seen.add(net.minecraft.core.BlockPos.asLong(c.x(), c.y(), c.z())), "one block per cell in " + page.id());
+            }
+            h.assertTrue(!scene.used().isEmpty(), "blocks used list of " + page.id());
+            int sum = 0;
+            for (ManualScene.Used u : scene.used()) sum += u.count();
+            h.assertTrue(sum <= scene.cells().size() && sum > 0, "legend counts of " + page.id());
+        }
+        // The reactor and the silo are sliceable multiblocks with their inner parts.
+        ManualScene reactor = pages.stream().filter(p -> p.id().equals("reactor_core")).findFirst().orElseThrow().scene();
+        h.assertTrue(reactor.layers() == 10 && reactor.sizeX() == 7, "reactor is 7 wide and 10 tall, got " + reactor.sizeX() + "x" + reactor.layers());
+        h.assertTrue(reactor.used().stream().anyMatch(u -> u.icon().is(FactoryTests.ours("fuel_channel"))), "reactor shows fuel channels");
+        h.assertTrue(reactor.used().stream().anyMatch(u -> u.icon().is(FactoryTests.ours("control_rod"))), "reactor shows control rods");
+        ManualScene silo = pages.stream().filter(p -> p.id().equals("dimensions")).findFirst().orElseThrow().scene();
+        h.assertTrue(silo.used().stream().anyMatch(u -> u.icon().is(FactoryTests.ours("rocket_silo"))), "silo controller");
         h.succeed();
     }
 

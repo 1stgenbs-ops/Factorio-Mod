@@ -6,6 +6,8 @@ import ferroworks.core.node.RocketSilo;
 import ferroworks.mod.Ferroworks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import ferroworks.mod.menu.NodeMenu;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -127,6 +129,37 @@ public final class RocketTests {
         } catch (java.io.IOException e) {
             h.fail("save failed " + e);
         }
+        h.succeed();
+    }
+
+    @GameTest(template = "huge")
+    public static void rocketSiloWindowHasRoomForItsSlotsAndButtons(GameTestHelper h) {
+        RocketSilo s = silo(h);
+        Player p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), factory(h), s);
+        h.assertTrue(menu.width == NodeMenu.SILO_WIDTH && menu.top == NodeMenu.SILO_TOP, "silo window size " + menu.width + " x " + menu.top);
+        // Each slot has its own label above it, and neighbouring slots are far enough apart for "Payload".
+        for (int i = 0; i < 5; i++) {
+            var slot = menu.slots.get(i);
+            h.assertTrue(slot.x == NodeMenu.siloSlotX(i) && slot.y == NodeMenu.SILO_SLOT_Y, "slot " + i + " at " + slot.x + "," + slot.y);
+            if (i > 0) h.assertTrue(slot.x - menu.slots.get(i - 1).x >= 44, "slots " + (i - 1) + " and " + i + " are too close");
+        }
+        // The player's inventory is centred and below the build guide.
+        int left = menu.slots.get(5).x;
+        h.assertTrue(left == (menu.width - 9 * 18) / 2 + 1, "inventory centred: " + left);
+        h.assertTrue(menu.slots.get(5).y == menu.top && menu.top - 12 > 140, "inventory below the guide");
+        h.assertTrue(menu.top + 82 <= 240, "fits on the smallest screen: " + (menu.top + 82));
+        // Before it is built the silo is incomplete, and the window knows it.
+        h.assertTrue(menu.fault() != Body.Fault.NONE, "incomplete silo is reported as not formed: " + menu.fault());
+        build(h, s);
+        h.assertTrue(body(s).complete(), "formed");
+        s.setAutoLaunch(true);
+        int flags = menu.data.get(NodeMenu.LIMIT);
+        h.assertTrue((flags & 1) != 0, "auto-launch flag");
+        h.assertTrue((flags & 16) != 0 && (flags & 32) != 0, "input and output blocks are reported: " + flags);
+        h.assertTrue(menu.clickMenuButton(p, NodeMenu.AUTO_LAUNCH_BUTTON), "auto-launch button is handled");
+        h.assertTrue(!s.autoLaunch(), "auto-launch button switches it off");
+        h.assertTrue(!menu.clickMenuButton(p, NodeMenu.LAUNCH_BUTTON) || !s.launching(), "launch does nothing before the rocket is built");
         h.succeed();
     }
 }

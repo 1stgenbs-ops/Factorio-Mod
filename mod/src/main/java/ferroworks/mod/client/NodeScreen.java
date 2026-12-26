@@ -21,6 +21,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -85,6 +86,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         if (list != null) list.describe(more, mouseX, mouseY);
         if (robots != null) robots.describe(more, mouseX, mouseY);
         describePort(more, mouseX, mouseY);
+        describeSilo(more, mouseX, mouseY);
         if (wellAt(mouseX, mouseY)) {
             for (String line : new String[] {"help", "clear"}) more.add(Component.translatable("message.ferroworks.moves." + line).withStyle(ChatFormatting.GRAY));
         }
@@ -594,40 +596,189 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
         return menu.proto.kind() == Kind.ROCKET_SILO;
     }
 
-    private static final int SILO_LAUNCH_X = 8, SILO_AUTO_X = 62, SILO_BUTTON_Y = 58, SILO_BUTTON_H = 12;
+    /** Flags of a rocket silo, see NodeMenu.LIMIT. */
+    private static final int SILO_AUTO = 1, SILO_READY = 2, SILO_LAUNCHING = 4, SILO_SATELLITE = 8, SILO_INPUT = 16, SILO_OUTPUT = 32, SILO_FULL = 64;
+    /** Rows of the rocket silo window, from its top. */
+    private static final int SILO_LABEL_Y = 20, SILO_TEXT_Y = 53, SILO_BAR_Y = 64, SILO_BUTTON_Y = 74, SILO_BUTTON_H = 14, SILO_GUIDE_Y = 94;
+    private static final int SILO_LAUNCH_X = 12, SILO_LAUNCH_W = 52, SILO_AUTO_X = 68, SILO_AUTO_W = 100, SILO_HOLO_W = 56;
+    /** The button that shows or hides the hologram. Client side only. */
+    private static final int HOLOGRAM_BUTTON = -2;
+
+    private int siloHoloX() {
+        return imageWidth - 12 - SILO_HOLO_W;
+    }
+
+    private boolean siloFormed() {
+        return menu.fault() == Body.Fault.NONE;
+    }
 
     /** The button of a rocket silo under the mouse, or -1. */
     private int siloAt(double mouseX, double mouseY) {
         if (!isSilo()) return -1;
         double x = mouseX - leftPos, y = mouseY - topPos - SILO_BUTTON_Y;
         if (y < 0 || y >= SILO_BUTTON_H) return -1;
-        if (x >= SILO_LAUNCH_X && x < SILO_LAUNCH_X + 50) return NodeMenu.LAUNCH_BUTTON;
-        if (x >= SILO_AUTO_X && x < SILO_AUTO_X + 106) return NodeMenu.AUTO_LAUNCH_BUTTON;
+        if (x >= SILO_LAUNCH_X && x < SILO_LAUNCH_X + SILO_LAUNCH_W) return NodeMenu.LAUNCH_BUTTON;
+        if (x >= SILO_AUTO_X && x < SILO_AUTO_X + SILO_AUTO_W) return NodeMenu.AUTO_LAUNCH_BUTTON;
+        if (x >= siloHoloX() && x < siloHoloX() + SILO_HOLO_W) return HOLOGRAM_BUTTON;
         return -1;
+    }
+
+    private void siloButton(GuiGraphics g, int x, int y, int w, Component text, boolean lit, int color) {
+        button(g, leftPos + x, topPos + y, w, SILO_BUTTON_H, lit);
+        g.drawString(font, text, leftPos + x + (w - font.width(text)) / 2, topPos + y + 3, color, false);
+    }
+
+    /** A small lamp and a line of the build checklist. */
+    private void siloCheck(GuiGraphics g, int y, boolean ok, Component text) {
+        int x = leftPos + 12;
+        g.fill(x, topPos + y, x + 7, topPos + y + 7, 0xFF0D0F11);
+        g.fill(x + 1, topPos + y + 1, x + 6, topPos + y + 6, ok ? 0xFF55D05A : 0xFFE53935);
+        // A tick or a cross drawn from pixels, so that it does not depend on the font.
+        int mark = ok ? 0xFFB9FFB0 : 0xFFFFC9C4, my = topPos + y;
+        if (ok) {
+            g.fill(x + 2, my + 3, x + 3, my + 5, mark);
+            g.fill(x + 3, my + 4, x + 4, my + 6, mark);
+            g.fill(x + 4, my + 2, x + 5, my + 5, mark);
+            g.fill(x + 5, my + 1, x + 6, my + 3, mark);
+        } else {
+            for (int i = 0; i < 4; i++) {
+                g.fill(x + 2 + i, my + 2 + i, x + 3 + i, my + 3 + i, mark);
+                g.fill(x + 5 - i, my + 2 + i, x + 6 - i, my + 3 + i, mark);
+            }
+        }
+        g.drawString(font, fit(text, imageWidth - 32), x + 12, topPos + y, ok ? INK : 0xFFFFC9C4, false);
+    }
+
+    private static Component blockName(String block) {
+        return Component.translatable("block.ferroworks." + block);
+    }
+
+    /** How many input and output blocks stand in the walls of this silo, counted in the world of this client. */
+    private int[] siloPorts() {
+        int[] found = new int[2];
+        Body body = Bodies.at(minecraft.level, menu.pos);
+        if (body == null) {
+            int flags = menu.data.get(NodeMenu.LIMIT);
+            return new int[] {(flags & SILO_INPUT) != 0 ? 1 : 0, (flags & SILO_OUTPUT) != 0 ? 1 : 0};
+        }
+        Shape.Size size = body.size();
+        for (int y = 0; y < size.height(); y++) for (int z = 0; z < size.depth(); z++) for (int x = 0; x < size.width(); x++) {
+            Shape.Cell cell = body.shape.cell(size, x, y, z);
+            if (cell != Shape.Cell.WALL && cell != Shape.Cell.EDGE) continue;
+            if (minecraft.level.getBlockState(BlockPos.of(body.at(x, y, z))).getBlock() instanceof ferroworks.mod.block.MachineBlock m && m.proto.kind() == Kind.PORT) {
+                found[m.proto.name().equals("output_block") ? 1 : 0]++;
+            }
+        }
+        return found;
+    }
+
+    /** The badge at the top right: formed, or not yet. */
+    private void siloHeader(GuiGraphics g) {
+        boolean formed = siloFormed();
+        Component badge = Component.translatable(formed ? "message.ferroworks.silo.formed" : "message.ferroworks.silo.incomplete");
+        int w = font.width(badge) + 14, x = imageWidth - 8 - w, y = 4;
+        int color = formed ? 0xFF55D05A : 0xFFF0B030;
+        g.fill(x, y, x + w, y + 12, 0xFF0D0F11);
+        g.fill(x + 1, y + 1, x + w - 1, y + 11, 0xFF23282D);
+        g.fill(x + 4, y + 3, x + 10, y + 9, color);
+        g.drawString(font, badge, x + 12, y + 2, formed ? GOOD : WAITS, false);
     }
 
     private void silo(GuiGraphics g, int mouseX, int mouseY) {
         int x = leftPos, y = topPos, flags = menu.data.get(NodeMenu.LIMIT);
-        boolean auto = (flags & 1) != 0, ready = (flags & 2) != 0, launching = (flags & 4) != 0;
+        boolean auto = (flags & SILO_AUTO) != 0, ready = (flags & SILO_READY) != 0, launching = (flags & SILO_LAUNCHING) != 0, formed = siloFormed();
         int under = siloAt(mouseX, mouseY);
+        // Labels above the slots, each centred on its own slot.
         String[] labels = {"silo.structures", "silo.fuel", "silo.units", "silo.payload", "silo.science"};
-        int[] at = {8, 26, 44, 80, 152};
         for (int i = 0; i < labels.length; i++) {
             Component label = Component.translatable("message.ferroworks." + labels[i]);
-            g.drawString(font, label, x + at[i] + 9 - font.width(label) / 2, y + 19, FAINT, false);
+            int middle = NodeMenu.siloSlotX(i) + 8;
+            g.drawString(font, label, x + middle - font.width(label) / 2, y + SILO_LABEL_Y, i == 4 ? 0xFFB9C8F0 : FAINT, false);
         }
+        // The assembly row: how many parts, and how many rockets have gone.
         int progress = menu.data.get(NodeMenu.PROGRESS);
-        Component built = Component.translatable(launching ? "message.ferroworks.silo.launching" : "message.ferroworks.silo.progress", progress / 10);
-        g.drawString(font, built, x + 8, y + 49, INK, false);
-        Component launched = Component.translatable("message.ferroworks.silo.launched", menu.largeNumber());
-        g.drawString(font, launched, x + imageWidth - 8 - font.width(launched), y + 49, FAINT, false);
-        bar(g, x + 8, y + 58 - 6, 160, progress, launching ? 0xFFFF9800 : ready ? 0xFF7CFC6A : 0xFF4CAF50);
-        button(g, x + SILO_LAUNCH_X, y + SILO_BUTTON_Y, 50, SILO_BUTTON_H, under == NodeMenu.LAUNCH_BUTTON);
-        Component launch = Component.translatable("message.ferroworks.silo.launch");
-        g.drawString(font, launch, x + SILO_LAUNCH_X + 25 - font.width(launch) / 2, y + SILO_BUTTON_Y + 2, ready ? 0xFFE4E8EC : 0xFF7A848E, false);
-        button(g, x + SILO_AUTO_X, y + SILO_BUTTON_Y, 106, SILO_BUTTON_H, under == NodeMenu.AUTO_LAUNCH_BUTTON || auto);
-        Component autoText = Component.translatable(auto ? "message.ferroworks.silo.auto_on" : "message.ferroworks.silo.auto_off");
-        g.drawString(font, autoText, x + SILO_AUTO_X + 53 - font.width(autoText) / 2, y + SILO_BUTTON_Y + 2, auto ? 0xFF7CFC6A : 0xFFE4E8EC, false);
+        int parts = Math.min(ferroworks.core.node.RocketSilo.PARTS, progress * ferroworks.core.node.RocketSilo.PARTS / 1000);
+        Component built = launching ? Component.translatable("message.ferroworks.silo.launching")
+                : Component.translatable("message.ferroworks.silo.parts_short", parts, ferroworks.core.node.RocketSilo.PARTS, progress / 10);
+        g.drawString(font, built, x + 12, y + SILO_TEXT_Y, ready && !launching ? GOOD : INK, false);
+        Component launched = Component.translatable("message.ferroworks.silo.launched_short", menu.largeNumber());
+        g.drawString(font, launched, x + imageWidth - 12 - font.width(launched), y + SILO_TEXT_Y, FAINT, false);
+        bar(g, x + 12, y + SILO_BAR_Y, imageWidth - 24, progress, launching ? 0xFFFF9800 : ready ? 0xFF7CFC6A : 0xFF4CAF50);
+        // Buttons.
+        boolean canLaunch = formed && ready && !launching;
+        siloButton(g, SILO_LAUNCH_X, SILO_BUTTON_Y, SILO_LAUNCH_W, Component.translatable("message.ferroworks.silo.launch"), under == NodeMenu.LAUNCH_BUTTON || canLaunch,
+                canLaunch ? 0xFFB9FFB0 : 0xFF7A848E);
+        if (canLaunch) {
+            g.fill(x + SILO_LAUNCH_X + 1, y + SILO_BUTTON_Y + SILO_BUTTON_H - 2, x + SILO_LAUNCH_X + SILO_LAUNCH_W - 1, y + SILO_BUTTON_Y + SILO_BUTTON_H - 1, 0xFF55D05A);
+        }
+        siloButton(g, SILO_AUTO_X, SILO_BUTTON_Y, SILO_AUTO_W, Component.translatable(auto ? "message.ferroworks.silo.auto_on" : "message.ferroworks.silo.auto_off"),
+                under == NodeMenu.AUTO_LAUNCH_BUTTON || auto, auto ? 0xFF7CFC6A : 0xFFE4E8EC);
+        boolean shown = Hologram.shown(menu.pos.asLong());
+        siloButton(g, siloHoloX(), SILO_BUTTON_Y, SILO_HOLO_W, Component.translatable(shown ? "message.ferroworks.silo.hologram_hide" : "message.ferroworks.silo.hologram_show"),
+                under == HOLOGRAM_BUTTON || shown, shown ? 0xFF7FE3FF : 0xFFE4E8EC);
+        // Below the buttons: the build guide while the silo is not formed, otherwise how to use it.
+        int gy = SILO_GUIDE_Y;
+        g.fill(x + 8, y + gy - 4, x + imageWidth - 8, y + gy - 3, 0xFF1B1F23);
+        if (!formed) {
+            for (FormattedCharSequence line : font.split(Component.translatable("message.ferroworks.silo.guide.shape", blockName("steel_casing")), imageWidth - 24)) {
+                g.drawString(font, line, x + 12, y + gy, FAINT, false);
+                gy += 10;
+            }
+            int missing = menu.data.get(NodeMenu.MISSING);
+            Body.Fault fault = menu.fault();
+            boolean shellOk = fault != Body.Fault.MISSING && fault != Body.Fault.WRONG && fault != Body.Fault.SHARED;
+            Component shell = shellOk ? Component.translatable("message.ferroworks.silo.guide.shell_ok")
+                    : fault == Body.Fault.MISSING ? Component.translatable("message.ferroworks.silo.guide.shell_missing", missing)
+                    : menu.faultText();
+            siloCheck(g, gy, shellOk, shell);
+            gy += 10;
+            int[] ports = siloPorts();
+            siloCheck(g, gy, ports[0] > 0, Component.translatable(ports[0] > 0 ? "message.ferroworks.silo.guide.input_ok" : "message.ferroworks.silo.guide.input_missing", blockName("input_block")));
+            gy += 10;
+            siloCheck(g, gy, ports[1] > 0, Component.translatable(ports[1] > 0 ? "message.ferroworks.silo.guide.output_ok" : "message.ferroworks.silo.guide.output_missing", blockName("output_block")));
+        } else {
+            int[] ports = siloPorts();
+            g.drawString(font, Component.translatable("message.ferroworks.silo.formed.title"), x + 12, y + gy, GOOD, false);
+            gy += 11;
+            for (FormattedCharSequence line : font.split(Component.translatable("message.ferroworks.silo.formed.how"), imageWidth - 24)) {
+                g.drawString(font, line, x + 12, y + gy, FAINT, false);
+                gy += 10;
+            }
+            gy += 1;
+            siloCheck(g, gy, ports[0] > 0, Component.translatable(ports[0] > 0 ? "message.ferroworks.silo.guide.input_ok" : "message.ferroworks.silo.guide.input_missing", blockName("input_block")));
+            gy += 10;
+            siloCheck(g, gy, ports[1] > 0, Component.translatable(ports[1] > 0 ? "message.ferroworks.silo.guide.output_ok" : "message.ferroworks.silo.guide.output_missing", blockName("output_block")));
+        }
+    }
+
+    /** Tooltips of the rocket silo: its slots, its buttons and its status badge. */
+    private void describeSilo(List<Component> to, double mouseX, double mouseY) {
+        if (!isSilo()) return;
+        int flags = menu.data.get(NodeMenu.LIMIT);
+        String[] tips = {"light_structure", "rocket_fuel", "rocket_control_unit", "satellite", "space_science_pack"};
+        String[] notes = {"silo.tip.structures", "silo.tip.fuel", "silo.tip.units", "silo.tip.payload", "silo.tip.science"};
+        double mx = mouseX - leftPos, my = mouseY - topPos;
+        for (int i = 0; i < tips.length; i++) {
+            int sx = NodeMenu.siloSlotX(i);
+            boolean overSlot = mx >= sx - 1 && mx < sx + 17 && my >= NodeMenu.SILO_SLOT_Y - 1 && my < NodeMenu.SILO_SLOT_Y + 17;
+            boolean overLabel = my >= SILO_LABEL_Y - 1 && my < SILO_LABEL_Y + 9 && Math.abs(mx - (sx + 8)) <= 20;
+            if (!overSlot && !overLabel) continue;
+            if (overSlot && hoveredSlot != null && hoveredSlot.hasItem()) return;
+            to.add(Component.translatable(i == 4 ? "item.ferroworks." + tips[i] : "item.ferroworks." + tips[i]));
+            to.add(Component.translatable("message.ferroworks." + notes[i]).withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        int button = siloAt(mouseX, mouseY);
+        if (button == NodeMenu.LAUNCH_BUTTON) {
+            boolean formed = siloFormed(), ready = (flags & SILO_READY) != 0, launching = (flags & SILO_LAUNCHING) != 0;
+            String why = !formed ? "silo.why.incomplete" : launching ? "silo.why.launching" : !ready ? "silo.why.not_ready"
+                    : (flags & SILO_SATELLITE) != 0 && (flags & SILO_FULL) != 0 ? "silo.why.full" : null;
+            to.add(Component.translatable(why == null ? "message.ferroworks.silo.why.ready" : "message.ferroworks." + why).withStyle(why == null ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        } else if (button == NodeMenu.AUTO_LAUNCH_BUTTON) {
+            to.add(Component.translatable("message.ferroworks.silo.auto_help").withStyle(ChatFormatting.GRAY));
+        } else if (button == HOLOGRAM_BUTTON) {
+            to.add(Component.translatable("message.ferroworks.silo.hologram_help").withStyle(ChatFormatting.GRAY));
+        }
     }
 
     /** The buttons for the slots that automation may fill: 0 for one less, 1 for one more, -1 for neither. */
@@ -1041,7 +1192,7 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
     /** Where a machine that makes things shows how far it is, or null for others. */
     public Rect2i progressBar() {
         if (menu.layout.out() == 0 && menu.gauges.out() == 0) return null;
-        if (menu.proto.shape() == Shape.REACTOR || isWide() || menu.proto.kind() == Kind.BOILER) return null;
+        if (menu.proto.shape() == Shape.REACTOR || isWide() || menu.proto.kind() == Kind.BOILER || isSilo()) return null;
         if (list != null) return new Rect2i(menu.barX, 24, NodeMenu.BAR, 5);
         return new Rect2i(66, 28, 52, 5);
     }
@@ -1140,6 +1291,10 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             long all = menu.data.get(NodeMenu.UNITS) * (long) menu.proto.supply();
             g.drawString(font, Component.translatable("message.ferroworks.battery", energy(menu.largeNumber()), energy(all)), 8, 21, INK, false);
         }
+        if (isSilo()) {
+            siloHeader(g);
+            return;
+        }
         if (menu.proto.shape() != null) {
             sizeText(g);
             return;
@@ -1186,6 +1341,11 @@ public final class NodeScreen extends AbstractContainerScreen<NodeMenu> {
             return true;
         }
         int siloButton = siloAt(mouseX, mouseY);
+        if (siloButton == HOLOGRAM_BUTTON) {
+            Hologram.toggle(menu.pos.asLong());
+            click();
+            return true;
+        }
         if (siloButton >= 0) {
             press(siloButton);
             return true;

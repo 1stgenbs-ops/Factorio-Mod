@@ -43,10 +43,10 @@ public final class ManualTests {
             }
             h.assertTrue(!lang.getOrDefault("manual.ferroworks." + page.id() + ".title").isBlank(), "title " + page.id());
         }
-        for (String key : List.of("contents", "view", "hint", "spin.on", "spin.off", "reset", "all", "flow", "keys", "used")) {
+        for (String key : List.of("contents", "contents.title", "contents.page", "view", "hint", "spin.on", "spin.off", "reset", "all", "flow", "keys", "used")) {
             h.assertTrue(lang.has("manual.ferroworks." + key), "label " + key);
         }
-        for (String chapter : List.of("start", "multiblocks", "nuclear", "oil", "trains", "worlds")) {
+        for (String chapter : ManualPages.CHAPTERS) {
             h.assertTrue(lang.has("manual.ferroworks.chapter." + chapter), "chapter " + chapter);
         }
         h.succeed();
@@ -68,11 +68,21 @@ public final class ManualTests {
     @GameTest(template = ROOM)
     public static void manualPagesHave3dScenes(GameTestHelper h) {
         List<ManualPages.Page> pages = ManualPages.pages();
-        h.assertTrue(pages.size() == 8, "eight pages, got " + pages.size());
+        h.assertTrue(pages.size() >= 16 && pages.size() <= 20, "sixteen to twenty chapters, got " + pages.size());
+        // Every chapter of the game has its page, in the order a factory grows.
+        List<String> order = List.of("drilling", "belts", "smelting", "steam_power", "solar", "assemblers", "modules", "oil", "multiblocks",
+                "reactor_core", "steam_turbines", "safety", "robots", "trains", "circuits", "defence", "armour", "ruins", "outposts", "rocket_silo");
+        h.assertTrue(pages.stream().map(ManualPages.Page::id).toList().equals(order), "chapter order " + pages.stream().map(ManualPages.Page::id).toList());
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (ManualPages.Page page : pages) {
             h.assertTrue(ids.add(page.id()), "unique page " + page.id());
+            Language lang = Language.getInstance();
             h.assertTrue(ManualPages.CHAPTERS.contains(page.chapter()), "chapter of " + page.id());
+            h.assertTrue(lang.has("manual.ferroworks.chapter." + page.chapter()), "chapter name of " + page.id());
+            Language words = lang;
+            h.assertTrue(!words.getOrDefault("manual.ferroworks." + page.id() + ".head").isBlank(), "heading of " + page.id());
+            h.assertTrue(page.lines() >= 3 && page.lines() <= 4, "three or four bullets on " + page.id());
+            h.assertTrue(page.flow().size() <= (page.arrows() ? 7 : 8), "key items fit the strip of " + page.id());
             h.assertTrue(!page.flow().isEmpty(), "key items of " + page.id());
             for (net.minecraft.world.item.Item item : page.flow()) h.assertTrue(item != Items.AIR && !new ItemStack(item).isEmpty(), "key item of " + page.id());
             ManualScene scene = page.scene();
@@ -95,8 +105,32 @@ public final class ManualTests {
         h.assertTrue(reactor.layers() == 10 && reactor.sizeX() == 7, "reactor is 7 wide and 10 tall, got " + reactor.sizeX() + "x" + reactor.layers());
         h.assertTrue(reactor.used().stream().anyMatch(u -> u.icon().is(FactoryTests.ours("fuel_channel"))), "reactor shows fuel channels");
         h.assertTrue(reactor.used().stream().anyMatch(u -> u.icon().is(FactoryTests.ours("control_rod"))), "reactor shows control rods");
-        ManualScene silo = pages.stream().filter(p -> p.id().equals("dimensions")).findFirst().orElseThrow().scene();
+        ManualScene silo = pages.stream().filter(p -> p.id().equals("rocket_silo")).findFirst().orElseThrow().scene();
         h.assertTrue(silo.used().stream().anyMatch(u -> u.icon().is(FactoryTests.ours("rocket_silo"))), "silo controller");
+        h.assertTrue(silo.sizeX() >= 5 && silo.layers() >= 4, "silo is 5 wide and 4 tall");
+        h.succeed();
+    }
+
+    /** The table of contents is split into spreads of eight cards, and together they show every chapter once, in order. */
+    @GameTest(template = ROOM)
+    public static void manualContentsArePaginated(GameTestHelper h) {
+        int n = ManualPages.pages().size();
+        int spreads = ManualPages.tocSpreads();
+        h.assertTrue(ManualPages.TOC_PER_SPREAD == 8, "eight cards a spread");
+        h.assertTrue(spreads == (n + 7) / 8 && spreads >= 2, "spreads " + spreads + " for " + n + " chapters");
+        Language lang = Language.getInstance();
+        h.assertTrue(lang.getOrDefault("manual.ferroworks.contents.page").contains("%s"), "contents title shows the spread");
+        java.util.List<Integer> seen = new java.util.ArrayList<>();
+        for (int spread = 0; spread < spreads; spread++) {
+            int start = spread * ManualPages.TOC_PER_SPREAD, end = Math.min(n, start + ManualPages.TOC_PER_SPREAD);
+            h.assertTrue(end > start && end - start <= ManualPages.TOC_PER_SPREAD, "spread " + spread + " holds 1 to 8 cards");
+            for (int i = start; i < end; i++) {
+                h.assertTrue(ManualPages.tocSpreadOf(i) == spread, "chapter " + i + " is on spread " + spread);
+                seen.add(i);
+            }
+        }
+        h.assertTrue(seen.size() == n, "every chapter is on the contents, got " + seen.size() + " of " + n);
+        for (int i = 0; i < n; i++) h.assertTrue(seen.get(i) == i, "contents keep the chapter order at " + i);
         h.succeed();
     }
 

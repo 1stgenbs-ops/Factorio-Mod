@@ -712,6 +712,17 @@ public final class FactoryLevel {
         return b.ins().get(0).dir == b.dir.left() ? BeltShape.RIGHT : BeltShape.LEFT;
     }
 
+    /** Switches the lamps of rail signals in the same tick, because trains and players go by them. */
+    private void showSignals() {
+        for (ferroworks.core.rail.RailSignal rs : factory.railway.signals()) {
+            if (rs.lit == rs.green || !loaded.contains(chunk(rs))) continue;
+            rs.lit = rs.green;
+            BlockPos pos = BlockPos.of(rs.pos);
+            BlockState s = level.getBlockState(pos);
+            if (s.hasProperty(MachineBlock.ACTIVE)) level.setBlock(pos, s.setValue(MachineBlock.ACTIVE, rs.green), Block.UPDATE_CLIENTS);
+        }
+    }
+
     /** Machines that were found at rest once but still look busy. */
     private final LongSet resting = new LongOpenHashSet();
 
@@ -752,7 +763,7 @@ public final class FactoryLevel {
             if (on) resting.remove(n.id);
             if (s.hasProperty(MachineBlock.ACTIVE) && s.getValue(MachineBlock.ACTIVE) != on) {
                 // A short wait for the next ingredient should not make lights flicker.
-                if (!on && resting.add(n.id)) continue;
+                if (!on && !(n instanceof ferroworks.core.rail.RailSignal) && resting.add(n.id)) continue;
                 resting.remove(n.id);
                 level.setBlock(pos, s.setValue(MachineBlock.ACTIVE, on), Block.UPDATE_CLIENTS);
             }
@@ -809,6 +820,7 @@ public final class FactoryLevel {
             for (long c : cells) restyle(c);
         }
         showActivity();
+        showSignals();
         sync();
     }
 

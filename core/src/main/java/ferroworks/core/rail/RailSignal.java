@@ -11,6 +11,8 @@ import ferroworks.core.node.Node;
 public final class RailSignal extends Node {
     /** Set by the railway every tick: true when no train is in the block behind it. */
     public boolean green = true;
+    /** What the lamp in the world was last set to. */
+    public boolean lit = true;
 
     public RailSignal(long id, Proto proto, long pos, Dir dir) {
         super(id, proto, pos, dir);

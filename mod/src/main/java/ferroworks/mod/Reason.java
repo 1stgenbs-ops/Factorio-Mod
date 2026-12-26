@@ -12,12 +12,14 @@ import ferroworks.core.fluid.Turbine;
 import ferroworks.core.node.Beacon;
 import ferroworks.core.node.Crafter;
 import ferroworks.core.node.Drill;
+import ferroworks.core.node.FlameTurret;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Lab;
 import ferroworks.core.node.Machine;
 import ferroworks.core.node.Node;
 import ferroworks.core.node.Node.Status;
 import ferroworks.core.node.Turret;
+import ferroworks.core.power.Battery;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -32,13 +34,13 @@ import java.util.Locale;
 public enum Reason {
     WORKING(Mood.GOOD), SHOOTING(Mood.GOOD), WATCHING(Mood.GOOD),
     IDLE(Mood.WAITS), NO_INPUT(Mood.WAITS), OUTPUT_FULL(Mood.WAITS), NO_SUN(Mood.WAITS), NOT_NEEDED(Mood.WAITS), STEAM_FULL(Mood.WAITS),
-    FLUID_FULL(Mood.WAITS), NOTHING_TO_SMELT(Mood.WAITS), NOTHING_TO_TAKE(Mood.WAITS), NOTHING_TO_PUMP(Mood.WAITS), ORE_FULL(Mood.WAITS),
+    FLUID_FULL(Mood.WAITS), NOTHING_TO_SMELT(Mood.WAITS), NOTHING_TO_TAKE(Mood.WAITS), NOTHING_TO_PUMP(Mood.WAITS), ORE_FULL(Mood.WAITS), CHARGING(Mood.WAITS),
     /** These name an item. */
     MISSING(Mood.WAITS, true), FULL_OF(Mood.WAITS, true), NO_ROOM(Mood.WAITS, true),
     /** These name a fluid. */
     MISSING_FLUID(Mood.WAITS, false), FULL_OF_FLUID(Mood.WAITS, false), NO_INPUT_FOR(Mood.STUCK, false), NO_OUTPUT_FOR(Mood.STUCK, false),
     NO_POLE(Mood.STUCK), NO_POWER(Mood.STUCK), LOW_POWER(Mood.STUCK), NO_FUEL(Mood.STUCK), NO_RECIPE(Mood.STUCK), NO_RESEARCH(Mood.STUCK),
-    NO_CARDS(Mood.STUCK), NO_AMMO(Mood.STUCK), NO_WATER(Mood.STUCK), NO_STEAM(Mood.STUCK), NO_ORE(Mood.STUCK), NO_OIL(Mood.STUCK), NO_ACID(Mood.STUCK),
+    NO_CARDS(Mood.STUCK), NO_AMMO(Mood.STUCK), NO_WATER(Mood.STUCK), NO_STEAM(Mood.STUCK), NO_ORE(Mood.STUCK), NO_OIL(Mood.STUCK), NO_TURRET_OIL(Mood.STUCK), NO_ACID(Mood.STUCK),
     NO_SOURCE(Mood.STUCK), NO_TARGET(Mood.STUCK), NO_RESOURCES(Mood.STUCK), INCOMPLETE(Mood.STUCK), NOT_JOINED(Mood.STUCK), NOTHING_IN_REACH(Mood.STUCK), NO_INPUT_BLOCK(Mood.STUCK),
     NO_OUTPUT_BLOCK(Mood.STUCK), OVERHEATED(Mood.STUCK), TOO_COLD(Mood.STUCK), DISABLED(Mood.WAITS);
 
@@ -110,6 +112,8 @@ public enum Reason {
             case Crafter c -> crafter(f, c);
             case Lab l when s == Status.NO_INPUT && l.missing() != 0 -> item(f, MISSING, l.missing());
             case Inserter i -> inserter(f, i);
+            // Batteries only say this when no pole reaches them.
+            case Battery b when s == Status.NO_POWER -> new Found(NO_POLE, 0);
             // An engine at rest is only ready when it could work at once.
             case Engine e when s == Status.IDLE -> new Found(e.net == null ? NO_POLE : e.boxes()[0].segment.amount == 0 ? NO_STEAM : NOT_NEEDED, 0);
             default -> null;
@@ -139,8 +143,9 @@ public enum Reason {
             case IDLE -> n instanceof Turret ? WATCHING : n instanceof Beacon ? NOTHING_IN_REACH : n instanceof Engine || n instanceof Turbine ? NOT_NEEDED : IDLE;
             case WORKING -> n instanceof Turret ? SHOOTING : WORKING;
             case NO_POWER -> NO_POWER;
-            case LOW_POWER -> LOW_POWER;
-            case NO_FUEL -> NO_FUEL;
+            // Laser turrets and roboports also say this while their own store fills up with all the power that they want.
+            case LOW_POWER -> n instanceof Machine m && m.net != null && m.net.satisfaction >= Machine.FULL ? CHARGING : LOW_POWER;
+            case NO_FUEL -> n instanceof FlameTurret ? NO_TURRET_OIL : NO_FUEL;
             case NO_RECIPE -> NO_RECIPE;
             case NO_INPUT -> switch (n) {
                 case Boiler b -> NO_WATER;

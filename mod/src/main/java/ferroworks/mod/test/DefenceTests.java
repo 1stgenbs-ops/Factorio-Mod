@@ -7,6 +7,7 @@ import ferroworks.core.node.Node;
 import ferroworks.core.swarm.Species;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.Reason;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.research.ResearchData;
 import ferroworks.mod.swarm.Skitter;
@@ -100,6 +101,30 @@ public final class DefenceTests {
         });
     }
 
+    /** While its capacitor fills it only charges. That power is low is said when the network really brings too little. */
+    @GameTest(template = "empty", batch = "laser_reason", timeoutTicks = 100)
+    public static void laserTurretTellsChargingFromLowPower(GameTestHelper h) {
+        floor(h);
+        Factory f = FactoryTests.factory(h);
+        LaserTurret t = (LaserTurret) FactoryTests.put(h, "laser_turret", 1, 2, 2, Direction.EAST);
+        // All that it asks for at first, and a tenth of it later.
+        long[] part = {1};
+        h.onEachTick(() -> f.feed(t, Math.max(0, t.demand / part[0] - t.intake())));
+        h.runAtTickTime(20, () -> t.charge(0));
+        h.runAtTickTime(23, () -> {
+            h.assertTrue(t.charge() > 0 && t.charge() < LaserTurret.START, "it is filling up, " + t.charge());
+            Reason why = Reason.of(f, t).why();
+            h.assertTrue(why.name().equals("CHARGING"), "it gets all the power it wants, but says " + why);
+            part[0] = 10;
+        });
+        h.runAtTickTime(30, () -> t.charge(0));
+        h.runAtTickTime(33, () -> {
+            Reason why = Reason.of(f, t).why();
+            h.assertTrue(why == Reason.LOW_POWER, "a tenth of the power, but says " + why);
+            h.succeed();
+        });
+    }
+
     /** A charged laser turret lights up. */
     @GameTest(template = "empty", batch = "laser_light", timeoutTicks = 200)
     public static void laserTurretGlowsWhenCharged(GameTestHelper h) {
@@ -151,6 +176,8 @@ public final class DefenceTests {
         h.runAtTickTime(80, () -> {
             h.assertTrue(s.isAlive() && s.getHealth() == s.getMaxHealth(), "it shot without oil");
             h.assertTrue(t.status == Node.Status.NO_FUEL, "status " + t.status);
+            Reason why = Reason.of(FactoryTests.factory(h), t).why();
+            h.assertTrue(why.name().equals("NO_TURRET_OIL"), "it burns oil, not coal or wood, but says " + why);
             h.assertBlockProperty(new BlockPos(1, 2, 2), MachineBlock.ACTIVE, false);
             h.succeed();
         });

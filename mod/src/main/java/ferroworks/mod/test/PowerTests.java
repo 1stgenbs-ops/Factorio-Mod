@@ -10,16 +10,21 @@ import ferroworks.core.power.Battery;
 import ferroworks.core.power.Solar;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.Reason;
 import ferroworks.mod.block.MachineBlock;
 import ferroworks.mod.blueprint.Blueprint;
+import ferroworks.mod.menu.NodeMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -73,6 +78,46 @@ public final class PowerTests {
             h.assertTrue(b.charge() > 100_000, "charged, not " + b.charge());
             h.assertTrue(h.getBlockState(at).getValue(MachineBlock.CHARGE) == 1, "the first light is on");
         });
+    }
+
+    /** The window of an accumulator tells how full it is and what goes in or out. */
+    @GameTest(template = ROOM, timeoutTicks = 100)
+    public static void windowOfAnAccumulator(GameTestHelper h) {
+        Battery b = (Battery) put(h, "accumulator", 4, 1, 2, Direction.NORTH);
+        b.add(1_250_000);
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), factory(h), b);
+        h.assertTrue(menu.data.get(NodeMenu.PROGRESS) == 250 && menu.largeNumber() == 1250, "a quarter full, not " + menu.data.get(NodeMenu.PROGRESS));
+        h.assertTrue(menu.data.get(NodeMenu.UNITS) == 1, "one accumulator is worth one, so that the window knows how much fits in");
+        h.runAfterDelay(5, () -> {
+            h.assertTrue(menu.reason() == Reason.NO_POLE, "no pole reaches it, but it says " + menu.reason());
+            put(h, "small_pole", 3, 1, 3, Direction.NORTH);
+            put(h, "assembler", 1, 1, 2, Direction.NORTH);
+        });
+        h.runAfterDelay(15, () -> {
+            h.assertTrue(b.moved < 0 && menu.data.get(NodeMenu.CURRENT) < 0, "it gives power to the assembler, but moved " + b.moved);
+            h.succeed();
+        });
+    }
+
+    /** The window of a tank tells what is in it and how much, with all that is joined to it. */
+    @GameTest(template = ROOM)
+    public static void windowOfATank(GameTestHelper h) {
+        Factory f = factory(h);
+        FluidNode tank = (FluidNode) put(h, "storage_tank", 2, 1, 2, Direction.NORTH);
+        Player p = h.makeMockPlayer(GameType.SURVIVAL);
+        NodeMenu menu = new NodeMenu(1, p.getInventory(), f, tank);
+        h.assertTrue(menu.gauges.size() == 1, "one gauge, not " + menu.gauges.size());
+        h.assertTrue(menu.data.get(NodeMenu.FLUIDS) == 0 && menu.largeNumber() == 0 && menu.number(NodeMenu.LEFT) == 25_000, "empty, and 25,000 units fit in");
+        f.segments();
+        IFluidHandler side = h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, BlockPos.of(tank.pos), Direction.UP);
+        h.assertTrue(side != null && fill(side, "light_oil", 10_000) == 10_000, "takes 10,000 units");
+        h.assertTrue(menu.data.get(NodeMenu.FLUIDS) == Content.FLUIDS.indexOf("light_oil") + 1, "light oil, not " + menu.data.get(NodeMenu.FLUIDS));
+        h.assertTrue(menu.data.get(NodeMenu.FLUIDS + 1) == 400 && menu.largeNumber() == 10_000, "10,000 units, not " + menu.largeNumber());
+        put(h, "storage_tank", 2, 2, 2, Direction.NORTH);
+        f.segments();
+        h.assertTrue(menu.largeNumber() == 10_000 && menu.number(NodeMenu.LEFT) == 50_000, "two tanks share it, not " + menu.number(NodeMenu.LEFT));
+        h.succeed();
     }
 
     /** A blueprint fills the bank with cells. Cables bring power in and take it out again. */

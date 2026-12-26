@@ -18,6 +18,7 @@ import ferroworks.core.fluid.Exchanger;
 import ferroworks.core.fluid.FluidNode;
 import ferroworks.core.fluid.Pumpjack;
 import ferroworks.core.fluid.Reactor;
+import ferroworks.core.fluid.Segment;
 import ferroworks.core.fluid.Turbine;
 import ferroworks.core.fluid.Vat;
 import ferroworks.core.fluid.Ways;
@@ -95,7 +96,7 @@ public final class NodeMenu extends AbstractContainerMenu {
     public static final int ABOUT = CARDS + 9;
     /**
      * Large numbers in two halves: tenths of an item per minute at full power, watts in hundreds, how fast a crafter is
-     * in thousandths, and what is left in the ground.
+     * in thousandths, and what is left in the ground. For a tank, how much fits into it and all that is joined to it.
      */
     public static final int RATE = ABOUT + 1, USES = RATE + 2, STRENGTH = USES + 2, LEFT = STRENGTH + 2;
     /** The registry number of an item, or 0: the ore under a drill, or the only thing that an inserter moves. */
@@ -192,6 +193,7 @@ public final class NodeMenu extends AbstractContainerMenu {
         static Gauges of(Proto p) {
             if (p.kind() == Kind.BOILER || p.kind() == Kind.EXCHANGER) return new Gauges(1, 1);
             if (p.kind() == Kind.TURRET && p.category().equals(ferroworks.core.node.Turret.FLAME)) return new Gauges(1, 0);
+            if (p.kind() == Kind.TANK) return new Gauges(1, 0);
             if (p.shape() == null) return new Gauges(p.ports().in().size(), p.ports().out().size());
             return switch (p.shape()) {
                 case LINE, TANK, ENGINE -> new Gauges(1, 0);
@@ -442,7 +444,8 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case RATE -> node instanceof Machine m ? m.rate(factory) / 100 : 0;
                 case USES -> node instanceof Machine m ? m.watts() / 100 : 0;
                 case STRENGTH -> node instanceof Crafter c ? c.speed() : 0;
-                case LEFT -> node instanceof Drill d ? d.left(factory) : node instanceof Pumpjack p ? p.yield(factory) / Pumpjack.PER_PERCENT : 0;
+                case LEFT -> node instanceof Drill d ? d.left(factory) : node instanceof Pumpjack p ? p.yield(factory) / Pumpjack.PER_PERCENT
+                        : proto.kind() == Kind.TANK ? segment().capacity / FluidNode.UNIT : 0;
                 default -> large();
             };
         }
@@ -452,7 +455,14 @@ public final class NodeMenu extends AbstractContainerMenu {
             return item == 0 ? 0 : BuiltInRegistries.ITEM.getId(Content.item(factory.catalog, item));
         }
 
+        /** Of a tank: all that is joined to it. */
+        private Segment segment() {
+            factory.segments();
+            return node.boxes()[0].segment;
+        }
+
         private long large() {
+            if (proto.kind() == Kind.TANK) return segment().amount / FluidNode.UNIT;
             return switch (node) {
                 case Vat v -> v.amount() / FluidNode.UNIT;
                 case Turbine t -> t.output * 20 / 1000;
@@ -465,6 +475,8 @@ public final class NodeMenu extends AbstractContainerMenu {
         }
 
         private int body(int i) {
+            // A single accumulator is worth one.
+            if (i == UNITS && proto.kind() == Kind.BATTERY && proto.shape() == null) return 1;
             if (!(node instanceof Big big) || big.body() == null) return 0;
             Body b = big.body();
             return switch (i) {
@@ -494,7 +506,9 @@ public final class NodeMenu extends AbstractContainerMenu {
             if (!(node instanceof Big b) || b.body() == null) {
                 Box box = node.boxes()[gauge];
                 if (box.only() == Box.CLOSED) return 0;
-                // A flamethrower turret takes any of three oils, so its gauge shows the one that is in it.
+                // A tank takes any fluid, so its gauge shows the one that is in it. Even a little can be seen.
+                if (proto.kind() == Kind.TANK) return which ? number(box.fluid()) : box.amount() == 0 ? 0 : (int) Math.max(1, box.segment.amount * 1000 / box.segment.capacity);
+                // A flamethrower turret takes any of three oils.
                 if (node instanceof ferroworks.core.node.FlameTurret) return which ? number(box.segment.fluid) : (int) (box.segment.amount * 1000 / box.segment.capacity);
                 return which ? number(box.only()) : (int) (box.segment.amount * 1000 / box.segment.capacity);
             }

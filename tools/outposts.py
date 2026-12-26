@@ -117,9 +117,10 @@ def data(a):
     gems = a.DATA / "c/tags/item/gems.json"
     values = json.loads(gems.read_text())["values"] if gems.exists() else []
     a.write(gems, {"values": values + ["#c:gems/ender"]})
-    pickaxe = a.DATA / "minecraft/tags/block/mineable/pickaxe.json"
-    values = json.loads(pickaxe.read_text())["values"]
-    a.write(pickaxe, {"values": values + [f"{ID}:{d}" for d in ORES]})
+    for tag in ("mineable/pickaxe", "needs_diamond_tool"):
+        path = a.DATA / f"minecraft/tags/block/{tag}.json"
+        values = json.loads(path.read_text())["values"]
+        a.write(path, {"values": values + [f"{ID}:{d}" for d in ORES]})
 
     a.write(a.DATA / ID / "worldgen/configured_feature/outposts.json", {"type": f"{ID}:outposts", "config": {}})
     a.write(a.DATA / ID / "worldgen/placed_feature/outposts.json", {"feature": f"{ID}:outposts", "placement": []})

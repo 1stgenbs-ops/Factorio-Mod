@@ -542,19 +542,21 @@ public final class Content {
         return BuiltInRegistries.ITEM.get(Ferroworks.id(name));
     }
 
+    /** Harder than obsidian with every tool, and as safe from explosions. */
+    private static BlockBehaviour.Properties depositRock(MapColor color) {
+        return BlockBehaviour.Properties.of().mapColor(color).strength(60, 1200).requiresCorrectToolForDrops().sound(SoundType.STONE).noLootTable()
+                .pushReaction(PushReaction.BLOCK);
+    }
+
     private static void outpost(String name, Supplier<? extends Item> gives, MapColor color, int light) {
-        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get,
-                BlockBehaviour.Properties.of().mapColor(color).strength(2, 6).sound(SoundType.STONE).noLootTable()
-                        .pushReaction(PushReaction.BLOCK).lightLevel(s -> light)));
+        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get, depositRock(color).lightLevel(s -> light)));
         OUTPOSTS.add(b);
         TAB.add(ITEMS.register(name, () -> new BlockItem(b.get(), new Item.Properties())));
     }
 
     private static void deposit(String name, Supplier<? extends Item> gives, MapColor color) {
         boolean glows = gives == RAW_URANIUM;
-        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get,
-                BlockBehaviour.Properties.of().mapColor(color).strength(2, 6).sound(SoundType.STONE).noLootTable()
-                        .pushReaction(PushReaction.BLOCK).lightLevel(s -> glows ? 5 : 0)));
+        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get, depositRock(color).lightLevel(s -> glows ? 5 : 0)));
         DEPOSITS.put(b, gives::get);
         TAB.add(ITEMS.register(name, () -> new BlockItem(b.get(), new Item.Properties())));
     }

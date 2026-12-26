@@ -1906,6 +1906,7 @@ def language():
     t |= {f"block.{ID}.{k}": v for k, v in (FLOORS | GROUND).items()}
     t[f"biome.{ID}.ashen_craters"] = "Ashen Craters"
     t |= {f"message.{ID}.{k}": v for k, v in {
+        "deposit.by_hand": "Only a drill gets ore out of a deposit. Breaking it gives nothing",
         "uranium.by_hand": "Uranium has to be mined by an electric drill that gets sulfuric acid", "uranium.none": "No uranium found near here",
         "uranium.near": "The nearest uranium is %s blocks to the %s, at x %s, z %s",
         "chance": "%s, %s of the time", "exchanger": "%s, %s °C", "temperature": "%s °C", "makes_heat": "Makes %s MW of %s MW",
@@ -2020,8 +2021,8 @@ def language():
         "help.decider_combinator": "Takes signals in at the back and, when the condition is met, gives out 1 or the input count at the front, one tick later"}.items()}
     t |= {"status." + ID + ".disabled": "Switched off by the circuit"}
     t |= {f"jei.{ID}.info.{k}": v for k, v in {
-        "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Mining one by hand gives one item and leaves the block where it is. "
-                   "A drill on a deposit keeps taking ore out of it, hundreds of items from each block. Uranium cannot be mined by hand: it needs a drill and sulfuric acid.",
+        "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Only drills get ore out of them, "
+                   "hundreds of items from each block. Breaking a deposit takes longer than obsidian, gives nothing, and the ore in it is lost. Uranium needs an electric drill and sulfuric acid.",
         "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
                  "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
                  "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",
@@ -2339,6 +2340,7 @@ def tags_and_loot():
         write(path, {"values": values + [f"#c:{tag}"]})
     blocks = [name(m) for m in (*MACHINES, *giants.BROUGHT) if m != "wooden_chest"] + [f"{ID}:{d}_deposit" for d in DEPOSITS] + [name(b) for b in (*FLOORS, "ash_rock", "rust_rock")]
     write(DATA / "minecraft/tags/block/mineable/pickaxe.json", {"values": blocks})
+    write(DATA / "minecraft/tags/block/needs_diamond_tool.json", {"values": [f"{ID}:{d}_deposit" for d in DEPOSITS]})
     write(DATA / "minecraft/tags/block/mineable/axe.json", {"values": [name("wooden_chest"), name("nest"), name("nest_crust")]})
     write(DATA / "minecraft/tags/block/mineable/shovel.json", {"values": [name("oily_ground"), name("ash"), name("rust_soil"), name("tar")]})
     for m in [*MACHINES, "oily_ground", *FLOORS, *GROUND]:

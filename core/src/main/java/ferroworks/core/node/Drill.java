@@ -126,8 +126,10 @@ public final class Drill extends Machine implements Big {
         return boxes;
     }
 
+    /** A cell whose deposit is gone counts as ordinary ore. Mining it gives nothing, and then the drill looks at the ground again. */
     private boolean isUranium(long cell) {
-        return f.deposits.at(cell).item() == f.catalog.uranium;
+        Stack s = f.deposits.at(cell);
+        return s != null && s.item() == f.catalog.uranium;
     }
 
     private boolean uranium() {

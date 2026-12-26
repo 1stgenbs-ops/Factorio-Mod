@@ -160,6 +160,27 @@ class CubeTest {
         assertEquals(120, d.rate(f) / 1000);
     }
 
+    /** A player can break a deposit under a drill, and a second drill can use it up. */
+    @Test
+    void aDrillGoesOnWhenADepositIsGone() {
+        long at = Pos.of(40, 0, 40);
+        Drill d = (Drill) f.place("burner_drill", at, Dir.EAST);
+        f.place("chest", Pos.step(at, Dir.EAST), Dir.NORTH);
+        long gone = Pos.add(at, 0, -1, 0), stays = Pos.add(at, 1, -1, 0);
+        f.deposits.set(gone, ore, 100);
+        f.deposits.set(stays, ore, 100);
+        d.insert(coal, 5);
+        run(d, 100);
+        f.deposits.forget(gone);
+        int before = f.deposits.amount(stays);
+        run(d, 400);
+        assertEquals(1, d.cellCount());
+        assertTrue(f.deposits.amount(stays) < before);
+        f.deposits.forget(stays);
+        run(d, 400);
+        assertEquals(Status.NO_RESOURCES, d.status);
+    }
+
     @Test
     void oreFallsOntoABeltOnTheGround() {
         Body b = cube("drill_control");

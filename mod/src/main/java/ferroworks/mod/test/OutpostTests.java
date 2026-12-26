@@ -39,6 +39,7 @@ import java.util.UUID;
 import static ferroworks.mod.test.FactoryTests.count;
 import static ferroworks.mod.test.FactoryTests.factory;
 import static ferroworks.mod.test.FactoryTests.give;
+import static ferroworks.mod.test.FactoryTests.id;
 import static ferroworks.mod.test.FactoryTests.ours;
 import static ferroworks.mod.test.FactoryTests.put;
 
@@ -114,7 +115,7 @@ public final class OutpostTests {
     /** A drill goes on with what is left when a player breaks a deposit under it, and stops when all are gone. */
     @GameTest(template = ROOM, timeoutTicks = 800)
     public static void drillOutlivesABrokenDeposit(GameTestHelper h) {
-        BlockPos first = new BlockPos(1, 1, 1), second = new BlockPos(0, 1, 0);
+        BlockPos first = new BlockPos(0, 1, 0), second = new BlockPos(1, 1, 1);
         h.setBlock(first, block("iron_deposit"));
         h.setBlock(second, block("iron_deposit"));
         Drill d = (Drill) put(h, "burner_drill", 1, 2, 1, Direction.EAST);
@@ -131,6 +132,25 @@ public final class OutpostTests {
                 .thenWaitUntil(() -> h.assertTrue(d.cellCount() == 1 && count(h, chest, Items.RAW_IRON) >= had[0] + 2, "the other deposit still gives ore"))
                 .thenExecute(() -> h.destroyBlock(second))
                 .thenWaitUntil(() -> h.assertTrue(d.status == Node.Status.NO_RESOURCES, "still " + d.status))
+                .thenSucceed();
+    }
+
+    /** A drill on a platform mines the ore far below it, and the block farthest to the side turns to stone first. */
+    @GameTest(template = "huge", timeoutTicks = 800)
+    public static void drillOnAPlatform(GameTestHelper h) {
+        BlockPos under = new BlockPos(1, 1, 1), aside = new BlockPos(0, 1, 0);
+        for (BlockPos p : List.of(under, aside)) h.setBlock(p, block("iron_deposit"));
+        int up = under.getY() + Drill.GAP + 1;
+        h.setBlock(1, up - 1, 1, Blocks.OAK_PLANKS);
+        for (BlockPos p : List.of(under, aside)) factory(h).deposits.set(h.absolutePos(p).asLong(), id(h, Items.RAW_IRON), 2);
+        Drill d = (Drill) put(h, "burner_drill", 1, up, 1, Direction.EAST);
+        give(h, d, Items.COAL, 5);
+        Node chest = put(h, "iron_chest", 2, up, 1, Direction.WEST);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertBlockPresent(Blocks.STONE, aside))
+                .thenExecute(() -> h.assertBlockPresent(block("iron_deposit"), under))
+                .thenWaitUntil(() -> h.assertBlockPresent(Blocks.STONE, under))
+                .thenWaitUntil(() -> h.assertTrue(count(h, chest, Items.RAW_IRON) == 4 && d.status == Node.Status.NO_RESOURCES, "still " + d.status))
                 .thenSucceed();
     }
 

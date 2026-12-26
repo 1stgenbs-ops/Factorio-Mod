@@ -1789,7 +1789,7 @@ TROUBLES = {
     "no_ammo": ("No magazines", "Put in some, or use an inserter"),
     "no_water": ("No water", "Connect an offshore pump"),
     "no_steam": ("No steam", "Connect a boiler that works"),
-    "no_ore": ("No ore under this drill", "Move it to a deposit"),
+    "no_ore": ("No ore under this drill", "Move it above a deposit"),
     "no_oil": ("No oil under this pumpjack", "Use one in the air to find some"),
     "no_acid": ("Needs sulfuric acid", "Uranium takes it from a pipe"),
     "no_source": ("Nothing behind it", "Place a belt, chest or machine"),
@@ -1931,6 +1931,7 @@ def language():
         "needs_oil": "The pumpjack has to stand on an oil seep. Use it in the air to find one",
         "pumpjack": "%s. Yield %s%%, %s crude oil per second", "oil.none": "There is no oil in this world",
         "oil.near": "The nearest oil is %s blocks to the %s, at x %s, z %s", "help.pumpjack": "Use it in the air to find oil",
+        "help.drill": "Mines ore up to 15 blocks below it, the farthest first",
         "port.alone": "Belongs in a larger machine: in its wall, or anywhere on the walls of a larger machine",
         "port.takes": "Takes in %s. %s", "port.gives": "Lets out %s. %s", "port.takes_only": "Takes in %s", "port.gives_only": "Lets out %s",
         "help.splitter": "Two side by side make one splitter. Click a half with an item to let only that out there, or with an empty hand to let it go first",
@@ -2022,7 +2023,7 @@ def language():
     t |= {"status." + ID + ".disabled": "Switched off by the circuit"}
     t |= {f"jei.{ID}.info.{k}": v for k, v in {
         "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Only drills get ore out of them, "
-                   "hundreds of items from each block. Breaking a deposit takes longer than obsidian, gives nothing, and the ore in it is lost. Uranium needs an electric drill and sulfuric acid.",
+                   "hundreds of items from each block, the farthest ones first. A drill can stand up to 15 blocks above a deposit, for example on a platform. Breaking a deposit takes longer than obsidian, gives nothing, and the ore in it is lost. Uranium needs an electric drill and sulfuric acid.",
         "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
                  "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
                  "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",

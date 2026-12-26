@@ -40,8 +40,11 @@ public final class ManualScreen extends Screen {
 
     /** -1 for the table of contents, else the page. Remembered between openings. */
     private static int remembered = -1;
+    /** Which spread of the table of contents was shown last. */
+    private static int rememberedToc = 0;
 
     private int page = remembered;
+    private int tocSpread = rememberedToc;
     private float yaw = DEFAULT_YAW, pitch = DEFAULT_PITCH, zoom = 1F;
     private boolean autoRotate = true, dragging;
     private int layer = -1;
@@ -84,10 +87,26 @@ public final class ManualScreen extends Screen {
         if (to < -1) to = -1;
         if (to >= pages().size()) to = pages().size() - 1;
         if (to != page) {
+            // Back on the contents, show the spread that holds the page we came from.
+            if (to < 0 && page >= 0) showToc(ManualPages.tocSpreadOf(page));
             page = to;
             remembered = to;
             resetView();
         }
+    }
+
+    private void showToc(int spread) {
+        tocSpread = Mth.clamp(spread, 0, ManualPages.tocSpreads() - 1);
+        rememberedToc = tocSpread;
+    }
+
+    /** First and last card of a spread of the contents. */
+    private static int tocStart(int spread) {
+        return spread * ManualPages.TOC_PER_SPREAD;
+    }
+
+    private static int tocEnd(int spread) {
+        return Math.min(pages().size(), tocStart(spread) + ManualPages.TOC_PER_SPREAD);
     }
 
     private void resetView() {
@@ -162,7 +181,7 @@ public final class ManualScreen extends Screen {
 
     private void header(GuiGraphics g, int x, int y, double mx, double my) {
         g.drawString(font, title, x + 7, y + 5, HAZARD, false);
-        String count = page < 0 ? text("contents").getString() : (page + 1) + " / " + pages().size();
+        String count = page < 0 ? text("contents.page", tocSpread + 1, ManualPages.tocSpreads()).getString() : (page + 1) + " / " + pages().size();
         int cx = x + WIN_W - 8 - font.width(count);
         g.drawString(font, count, cx, y + 5, DIM, false);
         if (page >= 0) {
@@ -178,22 +197,48 @@ public final class ManualScreen extends Screen {
     private void footer(GuiGraphics g, int x, int y, double mx, double my) {
         // Page buttons sit on the bottom edge of each page.
         int by = y + WIN_H - 17;
-        button(g, x + 8, by, 14, 11, "<", page >= 0, mx, my, false);
+        button(g, x + 8, by, 14, 11, "<", page >= 0 || tocSpread > 0, mx, my, false);
+        // On the last spread of the contents, > opens the first chapter.
         button(g, x + WIN_W - 22, by, 14, 11, ">", page < pages().size() - 1, mx, my, false);
         int hx = homeX(), hy = by;
+        // On the contents, the middle of the bottom edge holds the pills for its spreads instead.
+        if (page < 0) {
+            for (int k = 0; k < ManualPages.tocSpreads(); k++) {
+                int px = pillX(x, k), py = pillY(y);
+                boolean over = hit(mx, my, px, py, PILL_W, PILL_H);
+                g.fill(px, py, px + PILL_W, py + PILL_H, k == tocSpread ? BTN_ON : over ? BTN_HOVER : BTN);
+                g.fill(px, py, px + PILL_W, py + 1, k == tocSpread ? HAZARD : STEEL_L);
+                g.drawCenteredString(font, String.valueOf(k + 1), px + PILL_W / 2, py + 1, k == tocSpread ? HAZARD : INK);
+            }
+            return;
+        }
         boolean hover = mx >= hx && mx < hx + 48 && my >= hy && my < hy + 11;
         g.fill(hx, hy, hx + 48, hy + 11, page < 0 ? BTN_ON : hover ? BTN_HOVER : BTN);
         g.drawCenteredString(font, text("contents"), hx + 24, hy + 2, page < 0 ? HAZARD : INK);
     }
 
+    private static final int PILL_W = 12, PILL_H = 10, PILL_GAP = 4;
+
+    private int pillX(int x, int spread) {
+        int n = ManualPages.tocSpreads();
+        int total = n * PILL_W + (n - 1) * PILL_GAP;
+        return x + (WIN_W - total) / 2 + spread * (PILL_W + PILL_GAP);
+    }
+
+    private int pillY(int y) {
+        return y + WIN_H - 17;
+    }
+
     private void contents(GuiGraphics g, int x, int y, double mx, double my) {
-        g.drawCenteredString(font, text("contents.title"), x + WIN_W / 2, y + HEAD + 8, HAZARD);
+        int spreads = ManualPages.tocSpreads();
+        g.drawCenteredString(font, text("contents.page", tocSpread + 1, spreads), x + WIN_W / 2, y + HEAD + 8, HAZARD);
         List<ManualPages.Page> all = pages();
         int cols = 4, cw = 86, ch = 76;
         int gx = x + (WIN_W - cols * cw) / 2, gy = y + HEAD + 22;
-        for (int i = 0; i < all.size(); i++) {
+        for (int i = tocStart(tocSpread); i < tocEnd(tocSpread); i++) {
             ManualPages.Page p = all.get(i);
-            int cx = gx + (i % cols) * cw, cy = gy + (i / cols) * ch;
+            int slot = i - tocStart(tocSpread);
+            int cx = gx + (slot % cols) * cw, cy = gy + (slot / cols) * ch;
             boolean hover = mx >= cx + 3 && mx < cx + cw - 3 && my >= cy + 2 && my < cy + ch - 4;
             g.fill(cx + 3, cy + 2, cx + cw - 3, cy + ch - 4, hover ? BTN_HOVER : BTN);
             g.fill(cx + 3, cy + 2, cx + cw - 3, cy + 3, hover ? HAZARD : STEEL_L);
@@ -214,9 +259,9 @@ public final class ManualScreen extends Screen {
 
     private static int iconIndex(ManualPages.Page p) {
         return switch (p.id()) {
-            case "multiblocks" -> 0;
             case "steam_turbines" -> 3;
-            case "dimensions" -> 3;
+            case "rocket_silo" -> 4;
+            case "armour" -> 1;
             default -> 0;
         };
     }
@@ -262,7 +307,7 @@ public final class ManualScreen extends Screen {
         }
 
         // Right page: title of the view.
-        g.drawString(font, text("view"), x + RX, y + HEAD + 8, DIM, false);
+        g.drawString(font, text("view"), x + RX, y + HEAD + 5, DIM, false);
 
         // Viewport.
         int vx = x + RX, vy = y + VIEW_Y;
@@ -326,24 +371,42 @@ public final class ManualScreen extends Screen {
         int x = left(), y = top();
         if (button == 0) {
             int by = y + WIN_H - 17;
-            if (hit(mx, my, x + 8, by, 14, 11) && page >= 0) {
-                turn(page - 1);
-                return true;
+            if (hit(mx, my, x + 8, by, 14, 11)) {
+                if (page >= 0) {
+                    turn(page - 1);
+                    return true;
+                }
+                if (tocSpread > 0) {
+                    showToc(tocSpread - 1);
+                    return true;
+                }
             }
-            if (hit(mx, my, x + WIN_W - 22, by, 14, 11) && page < pages().size() - 1) {
-                turn(page + 1);
-                return true;
+            if (hit(mx, my, x + WIN_W - 22, by, 14, 11)) {
+                if (page < 0 && tocSpread < ManualPages.tocSpreads() - 1) {
+                    showToc(tocSpread + 1);
+                    return true;
+                }
+                if (page < pages().size() - 1) {
+                    turn(page + 1);
+                    return true;
+                }
             }
-            if (hit(mx, my, homeX(), by, 48, 11)) {
+            if (page >= 0 && hit(mx, my, homeX(), by, 48, 11)) {
                 turn(-1);
                 return true;
             }
             if (page < 0) {
-                List<ManualPages.Page> all = pages();
+                for (int k = 0; k < ManualPages.tocSpreads(); k++) {
+                    if (hit(mx, my, pillX(x, k), pillY(y), PILL_W, PILL_H)) {
+                        showToc(k);
+                        return true;
+                    }
+                }
                 int cols = 4, cw = 86, ch = 76;
                 int gx = x + (WIN_W - cols * cw) / 2, gy = y + HEAD + 22;
-                for (int i = 0; i < all.size(); i++) {
-                    int cx = gx + (i % cols) * cw, cy = gy + (i / cols) * ch;
+                for (int i = tocStart(tocSpread); i < tocEnd(tocSpread); i++) {
+                    int slot = i - tocStart(tocSpread);
+                    int cx = gx + (slot % cols) * cw, cy = gy + (slot / cols) * ch;
                     if (hit(mx, my, cx + 3, cy + 2, cw - 6, ch - 6)) {
                         turn(i);
                         return true;
@@ -411,7 +474,10 @@ public final class ManualScreen extends Screen {
         }
         if (dy != 0) {
             if (page < 0) {
-                if (dy < 0) turn(0);
+                if (dy < 0) {
+                    if (tocSpread < ManualPages.tocSpreads() - 1) showToc(tocSpread + 1);
+                    else turn(0);
+                } else if (tocSpread > 0) showToc(tocSpread - 1);
             } else turn(dy < 0 ? page + 1 : page - 1);
             return true;
         }
@@ -421,11 +487,13 @@ public final class ManualScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_PAGE_DOWN) {
-            turn(page + 1);
+            if (page < 0 && tocSpread < ManualPages.tocSpreads() - 1) showToc(tocSpread + 1);
+            else turn(page + 1);
             return true;
         }
         if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_PAGE_UP) {
-            turn(page < 0 ? -1 : page - 1);
+            if (page < 0) showToc(tocSpread - 1);
+            else turn(page - 1);
             return true;
         }
         if (key == GLFW.GLFW_KEY_HOME) {

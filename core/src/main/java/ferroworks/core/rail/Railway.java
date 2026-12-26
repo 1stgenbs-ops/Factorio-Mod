@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 
 /**
@@ -34,6 +35,10 @@ import java.util.Set;
  * {@link Train}, which follows rails from one cell to the next; the cars behind follow the way that the leading car
  * took. Automated trains look for the nearest train stop with the name of the next stop in their schedule, and rail
  * signals keep two trains out of the same stretch of track.
+ *
+ * <p>A signal cuts the track between the rail that it stands at and the rail before it. The rails between such cuts are
+ * a {@link Block}. A train enters a block past a signal only while no other train is in it. Blocks are worked out anew
+ * only when rails or signals come or go.
  */
 public final class Railway {
     /** Thousandths of a block per tick: 6 blocks a second. */
@@ -44,6 +49,12 @@ public final class Railway {
     static final long PUMP_RATE = 1000 * FluidNode.UNIT;
     /** Longest schedule. */
     public static final int STOPS = 16;
+    /** How many rails ahead a train looks for something to stop for: a bit more than it needs to brake. */
+    private static final int LOOK = TOP_SPEED * TOP_SPEED / (2 * BRAKING * 1000) + 2;
+    /** Ticks after which a train without a way to its stop looks again. */
+    private static final int RETRY = 20;
+    /** Rails behind a train that its path may hold before they are dropped. */
+    private static final int BEHIND = 64;
     private static final Dir[] SIDES = {Dir.NORTH, Dir.EAST, Dir.SOUTH, Dir.WEST};
 
     private final Factory f;
@@ -53,8 +64,31 @@ public final class Railway {
     private final Map<Long, RollingStock> occupied = new HashMap<>();
     private final List<TrainStop> stops = new ArrayList<>();
     private final List<RailSignal> signals = new ArrayList<>();
+    /** The signals at each rail that has any. */
+    private final Map<Long, List<RailSignal>> gates = new HashMap<>();
+    /** The block of each rail that is joined to a signal. */
+    private final Map<Long, Block> blocks = new HashMap<>();
+    private final List<Lamp> lamps = new ArrayList<>();
+    /** Set when rails or signals have come or gone since the blocks were worked out. */
+    private boolean stale;
     private long nextId = 1;
     private long revision;
+
+    /** Rails between signals. */
+    private static final class Block {
+        /** How many cars stand in it. */
+        int cars;
+    }
+
+    /** What the lamp of a signal shows: green while both blocks are empty. The second may be null. */
+    private record Lamp(RailSignal signal, Block first, Block second) {}
+
+    /** Rails from one place to another, and how many signals it passes that only let trains through the other way. */
+    private record Way(List<Long> rails, int against) {
+        boolean better(Way o) {
+            return o == null || against < o.against || against == o.against && rails.size() < o.rails.size();
+        }
+    }
 
     public Railway(Factory f) {
         this.f = f;
@@ -107,30 +141,43 @@ public final class Railway {
         return Dir.NORTH;
     }
 
-    /** The rails from one rail to another, both included, or an empty list when there is no way. */
+    /**
+     * The rails from one rail to another, both included, or an empty list when there is no way. It is the shortest of
+     * the ways that pass the fewest signals from behind, so trains keep to tracks that are meant for their direction.
+     */
     public List<Long> route(long from, long to) {
-        if (!rail(from) || !rail(to)) return List.of();
+        Way w = way(from, to);
+        return w == null ? List.of() : w.rails;
+    }
+
+    private record Step(long rail, long from, int against, int length) implements Comparable<Step> {
+        @Override
+        public int compareTo(Step o) {
+            return against != o.against ? Integer.compare(against, o.against) : Integer.compare(length, o.length);
+        }
+    }
+
+    private Way way(long from, long to) {
+        if (!rail(from) || !rail(to)) return null;
+        if (stale) divide();
         Map<Long, Long> came = new HashMap<>();
-        ArrayDeque<Long> todo = new ArrayDeque<>();
-        came.put(from, from);
-        todo.add(from);
+        PriorityQueue<Step> todo = new PriorityQueue<>();
+        todo.add(new Step(from, from, 0, 0));
         while (!todo.isEmpty()) {
-            long at = todo.poll();
-            if (at == to) {
-                List<Long> path = new ArrayList<>();
-                for (long p = to; ; p = came.get(p)) {
-                    path.add(p);
-                    if (p == from) break;
-                }
+            Step at = todo.poll();
+            if (came.putIfAbsent(at.rail, at.from) != null) continue;
+            if (at.rail == to) {
+                List<Long> path = new ArrayList<>(at.length + 1);
+                for (long p = to; p != from; p = came.get(p)) path.add(p);
+                path.add(from);
                 Collections.reverse(path);
-                return path;
+                return new Way(path, at.against);
             }
-            for (long n : links(at)) if (!came.containsKey(n)) {
-                came.put(n, at);
-                todo.add(n);
+            for (long n : links(at.rail)) {
+                if (!came.containsKey(n)) todo.add(new Step(n, at.rail, at.against + (against(at.rail, n) ? 1 : 0), at.length + 1));
             }
         }
-        return List.of();
+        return null;
     }
 
     /** The rails next to a train stop. */
@@ -164,12 +211,14 @@ public final class Railway {
         if (n instanceof TrainStop s) stops.add(s);
         else if (n instanceof RailSignal s) signals.add(s);
         else if (n instanceof Rail) revision++;
+        stale |= n instanceof Rail || n instanceof RailSignal;
     }
 
     /** A rail, stop or signal is removed. Rolling stock on a removed rail is given back by the caller. */
     public void went(Node n) {
         if (n instanceof TrainStop s) stops.remove(s);
         else if (n instanceof RailSignal s) signals.remove(s);
+        stale |= n instanceof Rail || n instanceof RailSignal;
         revision++;
     }
 
@@ -182,6 +231,18 @@ public final class Railway {
     public RollingStock parkedCargo(long cell) {
         RollingStock c = occupied.get(cell);
         return c != null && c.cargo() && c.parked() ? c : null;
+    }
+
+    private void occupy(RollingStock c) {
+        occupied.put(c.cell, c);
+        Block b = blocks.get(c.cell);
+        if (b != null) b.cars++;
+    }
+
+    private void vacate(RollingStock c) {
+        occupied.remove(c.cell);
+        Block b = blocks.get(c.cell);
+        if (b != null) b.cars--;
     }
 
     /**
@@ -198,7 +259,7 @@ public final class Railway {
         t.cars.add(c);
         trains.add(t);
         stock.put(c.id, c);
-        occupied.put(cell, c);
+        occupy(c);
         couple(c);
         revision++;
         wake(cell);
@@ -235,7 +296,7 @@ public final class Railway {
     /** Takes one car off the rails and splits its train. Everything inside goes to the sink. */
     public void remove(RollingStock c, Node.ItemSink sink) {
         if (stock.remove(c.id) == null) return;
-        occupied.remove(c.cell);
+        vacate(c);
         c.drops(f, sink);
         Train t = c.train;
         int i = t.cars.indexOf(c);
@@ -270,6 +331,7 @@ public final class Railway {
     // ---- Running ----
 
     public void tick() {
+        if (stale) divide();
         for (Train t : trains) drive(t);
         updateSignals();
         fluids();
@@ -303,8 +365,9 @@ public final class Railway {
         boolean go = wants(t);
         t.redSignal = 0;
         if (go) {
-            // Slow down before the destination and before red signals.
-            int left = distanceToStop(t);
+            // Slow down before the destination, before red signals and before other trains.
+            int left = distanceToStop(t), clear = clearAhead(t);
+            if (clear >= 0 && (left < 0 || clear < left)) left = clear;
             if (left == 0) go = false;
             else {
                 int allowed = left < 0 ? TOP_SPEED : (int) Math.min(TOP_SPEED, Math.sqrt(2.0 * BRAKING * Math.max(0, left * 1000 - t.progress)) + BRAKING);
@@ -363,7 +426,7 @@ public final class Railway {
             t.state = Train.State.BLOCKED;
             return false;
         }
-        for (RollingStock c : t.cars) occupied.remove(c.cell);
+        for (RollingStock c : t.cars) vacate(c);
         t.lead++;
         List<RollingStock> order = new ArrayList<>(t.cars);
         if (t.heading < 0) Collections.reverse(order);
@@ -372,7 +435,12 @@ public final class Railway {
             long was = c.cell;
             c.cell = t.path.get(t.lead - i);
             c.prev = was == c.cell ? c.prev : was;
-            occupied.put(c.cell, c);
+            occupy(c);
+        }
+        int behind = t.lead - t.cars.size();
+        if (behind > BEHIND) {
+            t.path.subList(0, behind - 1).clear();
+            t.lead -= behind - 1;
         }
         t.routeAt = Math.min(t.routeAt + 1, Math.max(0, t.route.size() - 1));
         wake(tail);
@@ -401,17 +469,38 @@ public final class Railway {
         // Never run into the train itself, except into the rail that its last car leaves.
         RollingStock there = occupied.get(next);
         if (there != null && there.train == t && next != t.path.get(t.lead - t.cars.size() + 1)) return 0;
-        if (redAhead(t, here, next)) return 0;
+        if (signal(here, next) != null && !(onRoute(t) ? free(t, t.routeAt + 1) : free(t, blocks.get(next)))) return 0;
         t.path.add(next);
         return next;
     }
 
     /** How many rails are left to the destination, or -1 when it has none. */
     private int distanceToStop(Train t) {
-        if (t.route.isEmpty()) return -1;
-        long here = t.path.get(t.lead);
-        if (t.route.get(t.routeAt) != here) return -1;
-        return t.route.size() - 1 - t.routeAt;
+        return onRoute(t) ? t.route.size() - 1 - t.routeAt : -1;
+    }
+
+    private static boolean onRoute(Train t) {
+        return t.routeAt < t.route.size() && t.route.get(t.routeAt).longValue() == t.path.get(t.lead);
+    }
+
+    /** How many rails the train may go before it has to stop for a red signal or another train, or -1 when it sees none. */
+    private int clearAhead(Train t) {
+        if (!onRoute(t)) return -1;
+        for (int i = 1; i <= LOOK && t.routeAt + i < t.route.size(); i++) {
+            long next = t.route.get(t.routeAt + i);
+            RailSignal s = signal(t.route.get(t.routeAt + i - 1), next);
+            if (s != null && !free(t, t.routeAt + i)) {
+                t.redSignal = s.pos;
+                if (i == 1) t.state = Train.State.RED_SIGNAL;
+                return i - 1;
+            }
+            RollingStock c = occupied.get(next);
+            if (c != null && c.train != t) {
+                if (i == 1) t.state = Train.State.BLOCKED;
+                return i - 1;
+            }
+        }
+        return -1;
     }
 
     /** Whether the train wants to move, and works out where to. */
@@ -467,43 +556,31 @@ public final class Railway {
 
     /** Looks for the nearest stop with the name of the current stop of the schedule, in either direction. */
     private boolean plan(Train t) {
+        if (f.time() < t.planAgain) return false;
         Train.Stop stop = t.current();
         long here = t.path.get(t.lead);
-        List<Long> best = null;
+        // The other end of the train can lead, too.
+        long tail = (t.heading > 0 ? t.cars.get(0) : t.cars.get(t.cars.size() - 1)).cell;
+        Way best = null;
         boolean reverse = false;
         boolean any = false;
-        for (TrainStop s : stops) {
-            if (s.name().isEmpty() || !s.name().equals(stop.name())) continue;
-            any = true;
-            for (long rail : railsOf(s)) {
-                List<Long> r = route(here, rail);
-                if (r.isEmpty()) continue;
-                if (best == null || r.size() < best.size()) {
-                    best = r;
-                    reverse = false;
-                    t.target = s.pos;
-                }
-            }
-        }
-        // The other end of the train can lead, too.
-        if (t.cars.size() > 0) {
-            RollingStock tail = t.heading > 0 ? t.cars.get(0) : t.cars.get(t.cars.size() - 1);
+        for (long from : new long[]{here, tail}) {
             for (TrainStop s : stops) {
                 if (s.name().isEmpty() || !s.name().equals(stop.name())) continue;
+                any = true;
                 for (long rail : railsOf(s)) {
-                    List<Long> r = route(tail.cell, rail);
-                    if (r.isEmpty()) continue;
-                    if (best == null || r.size() < best.size()) {
-                        best = r;
-                        reverse = true;
-                        t.target = s.pos;
-                    }
+                    Way w = way(from, rail);
+                    if (w == null || !w.better(best)) continue;
+                    best = w;
+                    reverse = from != here;
+                    t.target = s.pos;
                 }
             }
         }
         if (best == null) {
             t.state = any ? Train.State.NO_PATH : Train.State.NO_STOP;
             t.stepping = false;
+            t.planAgain = f.time() + RETRY;
             return false;
         }
         if (reverse && stopped(t)) {
@@ -512,11 +589,11 @@ public final class Railway {
         } else if (reverse) {
             return false;
         }
-        t.route = best;
+        t.route = best.rails;
         t.routeAt = 0;
         // Drop rails ahead that belong to an old way.
         while (t.path.size() > t.lead + 1) t.path.remove(t.path.size() - 1);
-        if (best.size() == 1) {
+        if (t.route.size() == 1) {
             arrive(t);
             return false;
         }
@@ -651,7 +728,8 @@ public final class Railway {
         int i = order.indexOf(c);
         if (i < 0) return 0;
         int at = t.lead - (order.size() - 1 - i);
-        return at + 1 < t.path.size() ? t.path.get(at + 1) : 0;
+        if (at + 1 < t.path.size()) return t.path.get(at + 1);
+        return onRoute(t) && t.routeAt + 1 < t.route.size() ? t.route.get(t.routeAt + 1) : 0;
     }
 
     public boolean moving(RollingStock c) {
@@ -660,56 +738,91 @@ public final class Railway {
 
     // ---- Signals ----
 
-    /** The block behind a signal: the rails that a train reaches after passing it, up to the next signals. */
-    private Set<Long> block(RailSignal s) {
-        Set<Long> block = new HashSet<>();
-        long rail = railOf(s);
-        if (rail == 0) return block;
-        ArrayDeque<Long> todo = new ArrayDeque<>();
-        block.add(rail);
-        todo.add(rail);
-        while (!todo.isEmpty()) {
-            long at = todo.poll();
-            for (long n : links(at)) {
-                if (block.contains(n)) continue;
-                if (guarded(n)) continue;
-                block.add(n);
-                todo.add(n);
+    /** The signal that a train passes when it goes from this rail to the next one, or null. */
+    private RailSignal signal(long from, long to) {
+        List<RailSignal> at = gates.get(to);
+        if (at == null) return null;
+        Dir d = between(from, to);
+        for (RailSignal s : at) if (s.dir == d) return s;
+        return null;
+    }
+
+    /** True when a train on this way passes a signal from behind that has no counterpart for its own direction. */
+    private boolean against(long from, long to) {
+        if (signal(to, from) == null || signal(from, to) != null) return false;
+        Dir d = between(from, to);
+        for (RailSignal s : gates.get(from)) if (s.dir == d) return false;
+        return true;
+    }
+
+    /** Divides the track into blocks and counts the cars in them. */
+    private void divide() {
+        stale = false;
+        gates.clear();
+        blocks.clear();
+        lamps.clear();
+        ArrayDeque<Long> starts = new ArrayDeque<>(), todo = new ArrayDeque<>();
+        for (RailSignal s : signals) {
+            long rail = railOf(s);
+            if (rail == 0) {
+                s.green = true;
+                continue;
             }
+            gates.computeIfAbsent(rail, k -> new ArrayList<>(2)).add(s);
+            starts.add(rail);
         }
-        return block;
-    }
-
-    /** True when a rail signal stands next to this rail. */
-    private boolean guarded(long rail) {
-        for (RailSignal s : signals) if (railOf(s) == rail) return true;
-        return false;
-    }
-
-    private void updateSignals() {
-        for (RailSignal s : signals) {
-            boolean free = true;
-            for (long rail : block(s)) if (occupied.containsKey(rail)) free = false;
-            s.green = free;
-        }
-    }
-
-    /** True when a red signal stands at the rail that the train would enter, looking the way that it goes. */
-    private boolean redAhead(Train t, long here, long next) {
-        Dir dir = between(here, next);
-        for (RailSignal s : signals) {
-            if (s.dir != dir || railOf(s) != next) continue;
-            // Red only because of another train.
-            for (long rail : block(s)) {
-                RollingStock c = occupied.get(rail);
-                if (c != null && c.train != t) {
-                    t.redSignal = s.pos;
-                    t.state = Train.State.RED_SIGNAL;
-                    return true;
+        while (!starts.isEmpty()) {
+            long start = starts.poll();
+            if (blocks.containsKey(start)) continue;
+            Block b = new Block();
+            blocks.put(start, b);
+            todo.add(start);
+            while (!todo.isEmpty()) {
+                long at = todo.poll();
+                if (occupied.containsKey(at)) b.cars++;
+                for (Dir d : SIDES) {
+                    long n = Pos.step(at, d);
+                    if (!rail(n) || blocks.containsKey(n)) continue;
+                    if (signal(at, n) != null || signal(n, at) != null) {
+                        starts.add(n);
+                        continue;
+                    }
+                    blocks.put(n, b);
+                    todo.add(n);
                 }
             }
         }
-        return false;
+        for (Map.Entry<Long, List<RailSignal>> e : gates.entrySet()) for (RailSignal s : e.getValue()) {
+            // With a signal for the other way at the same rail, the track begins only behind both.
+            long rail = e.getKey(), next = Pos.step(rail, s.dir);
+            boolean pair = rail(next) && signal(next, rail) != null && signal(rail, next) == null;
+            lamps.add(new Lamp(s, blocks.get(rail), pair ? blocks.get(next) : null));
+        }
+    }
+
+    private void updateSignals() {
+        for (Lamp l : lamps) l.signal.green = l.first.cars == 0 && (l.second == null || l.second.cars == 0);
+    }
+
+    /** True when no other train stands in this block. */
+    private boolean free(Train t, Block b) {
+        if (b == null || b.cars == 0) return true;
+        int own = 0;
+        for (RollingStock c : t.cars) if (blocks.get(c.cell) == b) own++;
+        return b.cars == own;
+    }
+
+    /** True when no other train stands on the way from this place in the route to the next signal for its direction. */
+    private boolean free(Train t, int at) {
+        Block last = null;
+        for (int i = at; i < t.route.size(); i++) {
+            long rail = t.route.get(i);
+            if (i > at && signal(t.route.get(i - 1), rail) != null) break;
+            Block b = blocks.get(rail);
+            if (b != last && !free(t, b)) return false;
+            last = b;
+        }
+        return true;
     }
 
     public boolean green(RailSignal s) {
@@ -858,7 +971,7 @@ public final class Railway {
                 if (p == null || !rail(c.cell) || occupied.containsKey(c.cell)) continue;
                 t.cars.add(c);
                 stock.put(c.id, c);
-                occupied.put(c.cell, c);
+                occupy(c);
             }
             if (!t.cars.isEmpty()) trains.add(t);
             t.reset = true;

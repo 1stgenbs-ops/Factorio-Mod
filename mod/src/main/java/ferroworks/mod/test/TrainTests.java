@@ -123,6 +123,26 @@ public final class TrainTests {
     }
 
     @GameTest(template = "large")
+    public static void theLampOfASignalFollowsTheTrainsAtOnce(GameTestHelper h) {
+        Factory f = factory(h);
+        track(h, 1, 7, 3);
+        RailSignal s = (RailSignal) put(h, "rail_signal", 3, 2, 4, Direction.EAST);
+        var lit = ferroworks.mod.block.MachineBlock.ACTIVE;
+        h.runAfterDelay(25, () -> {
+            h.assertTrue(h.getBlockState(new BlockPos(3, 2, 4)).getValue(lit), "green while the track is free");
+            RollingStock l = loco(h, 5, 3);
+            h.runAfterDelay(2, () -> {
+                h.assertFalse(h.getBlockState(new BlockPos(3, 2, 4)).getValue(lit), "red as soon as a train is there");
+                f.railway.remove(l, (i, n) -> {});
+                h.runAfterDelay(2, () -> {
+                    h.assertTrue(h.getBlockState(new BlockPos(3, 2, 4)).getValue(lit), "green again: " + s.green);
+                    h.succeed();
+                });
+            });
+        });
+    }
+
+    @GameTest(template = "large")
     public static void railsConnectAndRollingStockIsPlacedOnRails(GameTestHelper h) {
         Factory f = factory(h);
         track(h, 1, 6, 3);

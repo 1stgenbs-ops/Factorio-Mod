@@ -143,6 +143,6 @@ def write_all(a):
         "message.ferroworks.train.signal_green": "Green: the track behind it is free",
         "message.ferroworks.train.signal_red": "Red: another train is in the track behind it",
         "jei.ferroworks.info.railway": "Lay rails, name train stops beside them, and put a locomotive and wagons on the track. Inserters only reach wagons at a train stop.",
-        "jei.ferroworks.info.rail_signal": "Rail signals split the track into blocks. Automated trains wait at a red signal until the track behind it is clear.",
+        "jei.ferroworks.info.rail_signal": "Rail signals split the track into blocks. Trains wait at a red signal until the track behind it is clear. They prefer tracks whose signals face their way.",
     })
     a.write(lang_path, lang)

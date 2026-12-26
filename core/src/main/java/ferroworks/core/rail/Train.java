@@ -36,7 +36,7 @@ public final class Train {
     public int index;
     public State state = State.MANUAL;
 
-    // Movement. The path holds the rails behind the train, under it and ahead of it, in the direction of travel.
+    // Movement. The path holds some rails behind the train, those under it and ahead of it, in the direction of travel.
     public final List<Long> path = new ArrayList<>();
     /** Index in the path of the rail under the leading car. */
     public int lead;
@@ -59,6 +59,8 @@ public final class Train {
     public void step(boolean on) {
         stepping = on;
     }
+    /** When it may look for a way again after it found none. */
+    long planAgain;
     /** The rail signal that holds it, or 0. */
     long redSignal;
     boolean parked;

@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/gun_turret",
+  "display": {
+    "icon": {
+      "id": "ferroworks:heavy_armor"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.heavy_armor"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.heavy_armor.about"
+    }
+  },
+  "criteria": {
+    "heavy_armor": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:heavy_armor"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "heavy_armor"
+    ]
+  ]
+}

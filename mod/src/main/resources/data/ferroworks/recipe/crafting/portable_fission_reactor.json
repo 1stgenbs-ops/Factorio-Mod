@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 200
+    },
+    {
+      "item": "ferroworks:light_structure",
+      "count": 50
+    },
+    {
+      "item": "ferroworks:fuel_cell",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:portable_fission_reactor",
+      "count": 1
+    }
+  ]
+}

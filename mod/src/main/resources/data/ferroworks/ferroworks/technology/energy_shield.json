@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:energy_shield",
+  "requires": [
+    "ferroworks:portable_solar_panel",
+    "ferroworks:military_2"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 150,
+  "seconds": 15,
+  "unlocks": [
+    "ferroworks:energy_shield"
+  ]
+}

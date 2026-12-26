@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:discharge_defense",
+  "requires": [
+    "ferroworks:laser_turrets",
+    "ferroworks:military_3",
+    "ferroworks:power_armor"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:discharge_defense"
+  ]
+}

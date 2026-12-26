@@ -1,0 +1,16 @@
+{
+  "icon": "ferroworks:modular_armor",
+  "requires": [
+    "ferroworks:heavy_armor",
+    "ferroworks:advanced_circuits"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:modular_armor"
+  ]
+}

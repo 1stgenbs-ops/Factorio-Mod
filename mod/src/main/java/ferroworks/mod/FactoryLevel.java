@@ -818,7 +818,7 @@ public final class FactoryLevel {
     }
 
     /** How bright the sun shines, in thousandths. Rain takes some of it, and thunder more. */
-    private int sun() {
+    public int sun() {
         if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return 0;
         float high = Mth.clamp(Mth.cos(level.getTimeOfDay(1) * Mth.TWO_PI) * 2 + 0.5F, 0, 1);
         return (int) (1000 * high * (1 - 0.4F * level.getRainLevel(1)) * (1 - 0.4F * level.getThunderLevel(1)));

@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:solar_panel",
+      "count": 1
+    },
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 2
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:portable_solar_panel",
+      "count": 1
+    }
+  ]
+}

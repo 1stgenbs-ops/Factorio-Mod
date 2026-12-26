@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 20,
+  "ingredients": [
+    {
+      "item": "ferroworks:personal_roboport",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 100
+    },
+    {
+      "item": "ferroworks:light_structure",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:personal_roboport_mk2",
+      "count": 1
+    }
+  ]
+}

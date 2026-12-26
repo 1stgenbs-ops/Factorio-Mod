@@ -111,6 +111,25 @@ public final class Fleet {
         return false;
     }
 
+    /** Machines that need repair. */
+    public Collection<Node> damaged() {
+        return Collections.unmodifiableCollection(damaged.values());
+    }
+
+    /** Keeps the robots of the fleet away from a machine that someone else mends. False when one is on its way already. */
+    public boolean claim(Node n) {
+        return mending.add(n.id);
+    }
+
+    public void release(long id) {
+        mending.remove(id);
+    }
+
+    /** Blocks that a construction robot flies in a tick. */
+    public double builderSpeed() {
+        return BUILDER * (100 + f.research.robotSpeed()) / 100;
+    }
+
     /** How many robots of a kind a network has: those that can get something to do, and all. */
     public record Crew(int free, int all) {}
 

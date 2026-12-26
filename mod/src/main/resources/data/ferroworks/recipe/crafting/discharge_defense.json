@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:laser_turret",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:discharge_defense",
+      "count": 1
+    }
+  ]
+}

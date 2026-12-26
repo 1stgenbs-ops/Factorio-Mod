@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 8,
+  "ingredients": [
+    {
+      "tag": "c:plates/copper",
+      "count": 100
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 50
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:heavy_armor",
+      "count": 1
+    }
+  ]
+}

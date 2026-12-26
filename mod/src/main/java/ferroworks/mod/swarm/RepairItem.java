@@ -14,7 +14,7 @@ import net.minecraft.world.item.context.UseOnContext;
 
 /** Right-click on a damaged machine to repair it. */
 public final class RepairItem extends Item {
-    private static final int POINTS = 100;
+    public static final int POINTS = 100;
 
     public RepairItem(Properties properties) {
         super(properties);

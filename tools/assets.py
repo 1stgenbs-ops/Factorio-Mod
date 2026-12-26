@@ -1773,7 +1773,7 @@ def sounds():
 STATES = {
     "working": "Working", "shooting": "Shooting", "watching": "Watching for enemies", "idle": "Idle", "no_input": "Waiting for ingredients",
     "output_full": "Output is full", "no_sun": "No sunlight", "not_needed": "Ready, no power is needed", "steam_full": "Full, nobody uses the steam",
-    "fluid_full": "No room for more fluid", "nothing_to_smelt": "Nothing to smelt", "nothing_to_take": "Nothing to pick up",
+    "fluid_full": "No room for more fluid", "charging": "Charging", "nothing_to_smelt": "Nothing to smelt", "nothing_to_take": "Nothing to pick up",
     "nothing_to_pump": "Nothing to pump", "ore_full": "No room for the ore", "missing": "Needs %s", "missing_fluid": "Needs %s",
     "full_of": "Full of %s", "full_of_fluid": "Full of %s", "no_room": "No room for %s"}
 
@@ -1792,6 +1792,7 @@ TROUBLES = {
     "no_steam": ("No steam", "Connect a boiler that works"),
     "no_ore": ("No ore under this drill", "Move it above a deposit"),
     "no_oil": ("No oil under this pumpjack", "Use one in the air to find some"),
+    "no_turret_oil": ("No oil", "Pipe in crude, heavy or light oil"),
     "no_acid": ("Needs sulfuric acid", "Uranium takes it from a pipe"),
     "no_source": ("Nothing behind it", "Place a belt, chest or machine"),
     "no_target": ("Nothing in front of it", "Place a belt, chest or machine"),
@@ -1960,7 +1961,7 @@ def language():
         "help.big_tank": "Holds 25,000 units of a fluid in each block of space. Place it, choose a size, click it with an empty blueprint to add the rest. It forms by itself when the last block is in place. Whoever breaks it pours the fluid away",
         "help.bulk_inserter": "Carries up to 8 items at once",
         "gauge.in_block": "Goes in through input blocks", "gauge.out_block": "Comes out of output blocks",
-        "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.boiler_in": "Goes in at the back and the sides", "gauge.boiler_out": "Comes out at the top", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
+        "gauge": "%s, %s%% full", "gauge.unused": "Not used by this recipe", "gauge.oil": "Takes crude, heavy or light oil from any side", "gauge.tank": "Shared by all joined pipes and tanks", "tank": "%s of %s units", "gauge.boiler_in": "Goes in at the back and the sides", "gauge.boiler_out": "Comes out at the top", "gauge.in": "Goes in %s", "gauge.out": "Comes out %s",
         "side.north": "at the front", "side.south": "at the back", "side.down": "at the bottom", "side.up": "at the top",
         "side.east": "on the left side, seen from the front", "side.west": "on the right side, seen from the front"}.items()}
     t |= {f"message.{ID}.big.{k}": v for k, v in {

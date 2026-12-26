@@ -19,8 +19,12 @@ Mining Productivity and Richer Mines get 10% more out of the same ore and oil wi
 Faster Labs, Stronger Turrets and Richer Mines can be researched again and again, and each level costs half as much more than the one before.
 What is being researched also shows in a corner while playing. A checkbox in the tree turns that off.
 After red, green and blue come purple packs, made of rails, an electric furnace and a productivity card, and yellow ones, made of light
-structures, processing units and flying robot frames. Rails have no other use before there are trains.
+structures, processing units and flying robot frames.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all` or `/ferroworks research automation`.
+
+**Trains:** they follow rails between named stops. A rail signal stands beside the track and looks the way that trains pass it.
+A train waits before it while another train is between it and the next signal. For two tracks with one direction each, set signals
+that face that way on each track: trains prefer tracks whose signals face their way.
 
 **Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 29 steps.
 

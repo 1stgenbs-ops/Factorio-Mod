@@ -134,14 +134,9 @@ def data(a):
     t["config.ferroworks.ancient_debris_yield"] = "Ancient debris in veins"
     t["config.ferroworks.ancient_debris_frequency"] = "Ancient debris veins"
     t[f"jei.{ID}.info.nether_outpost"] = (
-        "Nether quartz deposits, brimstone deposits and ancient debris veins lie in the floors of the Nether, in every Nether biome, "
-        "never on top of the bedrock roof or in the lava sea. Put drills on them: they give quartz, sulfur and ancient debris. "
-        "Processing units need quartz, rocket fuel needs blaze powder, and nuclear reactors and the rocket silo need netherite. "
-        "How much ancient debris the veins hold can be changed in the server config.")
+        "Found in the Nether. Drill for quartz, sulfur, and rare ancient debris.")
     t[f"jei.{ID}.info.end_outpost"] = (
-        "Void crystal deposits lie on the outer End islands, more than 500 blocks from the middle of the End, on solid end stone away from the edges. "
-        "Drills on them give void crystals. Every rocket control unit needs 2 void crystals and every satellite 20, so bring them back from an End outpost, "
-        "for example with a cross-dimensional link from another mod. The rocket silo itself needs a nether star and 4 dragon's breath, once.")
+        "Found on outer End islands. Drill plenty — every rocket control unit and satellite needs them.")
     a.write(lang, t)
 
 

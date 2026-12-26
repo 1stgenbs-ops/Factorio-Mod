@@ -170,7 +170,9 @@ public final class JeiCompat implements IModPlugin {
     }
 
     private static final class Category implements IRecipeCategory<RecipeHolder<MachineRecipe>> {
-        private static final int CELL = 18, ARROW = 4 * CELL + 6, OUT = ARROW + 32;
+        private static final int CELL = JeiLayout.CELL, ARROW = JeiLayout.ARROW;
+        /** Categories with recipes of more than four inputs or outputs use two rows of slots. */
+        private final boolean tall;
 
         private final String name;
         private final RecipeType<RecipeHolder<MachineRecipe>> type;
@@ -180,6 +182,10 @@ public final class JeiCompat implements IModPlugin {
             this.name = name;
             this.type = type;
             icon = gui.createDrawableItemStack(new ItemStack(machines(name).get(0)));
+            // Without a world yet, only the assembling recipes are known to have more than four inputs.
+            tall = Minecraft.getInstance().level == null ? name.equals("crafting") : Minecraft.getInstance().level.getRecipeManager().getAllRecipesFor(Content.RECIPE_TYPE.get()).stream()
+                    .map(RecipeHolder::value).filter(r -> r.usable() && name.equals(r.category()))
+                    .anyMatch(r -> JeiLayout.tall(r.ingredients().size() + r.fluids().size(), r.results().size() + r.fluidResults().size()));
         }
 
         @Override
@@ -199,12 +205,12 @@ public final class JeiCompat implements IModPlugin {
 
         @Override
         public int getWidth() {
-            return OUT + 4 * CELL;
+            return JeiLayout.WIDTH;
         }
 
         @Override
         public int getHeight() {
-            return CELL + 26;
+            return tall ? JeiLayout.TALL : JeiLayout.HEIGHT;
         }
 
         @Override
@@ -215,26 +221,27 @@ public final class JeiCompat implements IModPlugin {
         @Override
         public void setRecipe(IRecipeLayoutBuilder b, RecipeHolder<MachineRecipe> holder, IFocusGroup focus) {
             MachineRecipe r = holder.value();
-            // What goes in ends at the arrow, what comes out begins behind it.
-            int x = CELL * (4 - r.ingredients().size() - r.fluids().size());
+            // What goes in ends at the arrow, what comes out begins behind it. More than four wrap into two rows.
+            int inputs = r.ingredients().size() + r.fluids().size(), outputs = r.results().size() + r.fluidResults().size();
+            int i = 0;
             for (MachineRecipe.Part p : r.ingredients()) {
-                item(b.addSlot(RecipeIngredientRole.INPUT, x + 1, 1), p);
-                x += CELL;
+                JeiLayout.Slot at = JeiLayout.input(i++, inputs, tall);
+                item(b.addSlot(RecipeIngredientRole.INPUT, at.x() + 1, at.y() + 1), p);
             }
             for (MachineRecipe.Fluid p : r.fluids()) {
-                fluid(b.addSlot(RecipeIngredientRole.INPUT, x + 1, 1), p);
-                x += CELL;
+                JeiLayout.Slot at = JeiLayout.input(i++, inputs, tall);
+                fluid(b.addSlot(RecipeIngredientRole.INPUT, at.x() + 1, at.y() + 1), p);
             }
-            x = OUT;
+            i = 0;
             for (MachineRecipe.Part p : r.results()) {
-                IRecipeSlotBuilder slot = b.addSlot(RecipeIngredientRole.OUTPUT, x + 1, 1);
+                JeiLayout.Slot at = JeiLayout.output(i++, outputs, tall);
+                IRecipeSlotBuilder slot = b.addSlot(RecipeIngredientRole.OUTPUT, at.x() + 1, at.y() + 1);
                 item(slot, p);
-                if (!p.percent().isEmpty()) slot.addRichTooltipCallback((s, lines) -> lines.add(Component.literal(p.percent())));
-                x += CELL;
+                if (!p.percent().isEmpty()) slot.addRichTooltipCallback((v, lines) -> lines.add(Component.literal(p.percent())));
             }
             for (MachineRecipe.Fluid p : r.fluidResults()) {
-                fluid(b.addSlot(RecipeIngredientRole.OUTPUT, x + 1, 1), p);
-                x += CELL;
+                JeiLayout.Slot at = JeiLayout.output(i++, outputs, tall);
+                fluid(b.addSlot(RecipeIngredientRole.OUTPUT, at.x() + 1, at.y() + 1), p);
             }
         }
 
@@ -250,13 +257,14 @@ public final class JeiCompat implements IModPlugin {
         @SuppressWarnings("removal")
         @Override
         public void createRecipeExtras(IRecipeExtrasBuilder b, RecipeHolder<MachineRecipe> r, IFocusGroup focus) {
-            b.addAnimatedRecipeArrow(Math.max(1, Math.round(r.value().seconds() * 20))).setPosition(ARROW, 1);
+            b.addAnimatedRecipeArrow(Math.max(1, Math.round(r.value().seconds() * 20))).setPosition(ARROW, JeiLayout.arrowY(tall));
+            int text = JeiLayout.textY(tall);
             b.addText(Component.translatable("message.ferroworks.recipe", String.format(Locale.ROOT, "%.1f", r.value().seconds())), getWidth(), 10)
-                    .setPosition(0, CELL + 4).setColor(0xFF606060);
+                    .setPosition(0, text).setColor(0xFF606060);
             Research.Tech t = ResearchedRecipe.needed(Minecraft.getInstance().level, r);
             if (t != null) {
                 b.addText(Component.translatable("message.ferroworks.recipe.after", Technology.title(t.name())), getWidth(), 10)
-                        .setPosition(0, CELL + 15).setColor(0xFFB03030);
+                        .setPosition(0, text + 11).setColor(0xFFB03030);
             }
         }
     }

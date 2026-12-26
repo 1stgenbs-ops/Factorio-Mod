@@ -28,6 +28,7 @@ import look
 import fullpass
 import outposts
 import ruins
+import manual
 import robots
 import small_machines
 
@@ -2020,17 +2021,10 @@ def language():
         "help.decider_combinator": "Takes signals in at the back and, when the condition is met, gives out 1 or the input count at the front, one tick later"}.items()}
     t |= {"status." + ID + ".disabled": "Switched off by the circuit"}
     t |= {f"jei.{ID}.info.{k}": v for k, v in {
-        "deposit": "Deposits of iron, copper, coal, stone, tin and uranium lie on the surface. Mining one by hand gives one item and leaves the block where it is. "
-                   "A drill on a deposit keeps taking ore out of it, hundreds of items from each block. Uranium cannot be mined by hand: it needs a drill and sulfuric acid.",
-        "ports": "Each side of an oil refinery or chemical plant takes or gives its own fluid. Seen from the front: the back takes crude oil, or oil or gas; "
-                 "the bottom takes water. A refinery gives light oil out at the front, petroleum gas on the left and heavy oil on the right. "
-                 "A chemical plant gives its fluid out at the top. The window of the machine shows all six sides.",
-        "circuit": "Red and green wires carry signals: item and fluid counts from chests and tanks, the charge of accumulators, and whatever combinators give out. "
-                   "Right-click two blocks with a wire to join them, and again to take the wire away. Poles pass signals on. Arithmetic and decider combinators take signals in at the back "
-                   "and give them out at the front, one tick later. Inserters, pumps, drills and crafting machines can be switched on and off by a circuit condition.",
-        "wrench": "Larger machines are built out of single blocks and form by themselves when the last block is in place. The multiblock inspector is optional: right-click to show or hide a hologram of missing and wrong blocks, "
-                  "or to hear what is missing and where. A machine that loses a block stands still until the block is back. "
-                  "Copies made with a blueprint need no wrench."}.items()}
+        "deposit": "Ore deposits on the surface never run out with a drill on them. Uranium needs a drill and sulfuric acid.",
+        "ports": "Each side takes or gives its own fluid. Refinery: crude oil in the back, water below; light oil out front, gas left, heavy oil right. Chemical plant fluid leaves at the top.",
+        "circuit": "Red and green wires carry signals between chests, tanks, poles and combinators. Right-click two blocks to connect them, and use signals to switch machines on and off.",
+        "wrench": "Big machines form by themselves once every block is in place. Right-click one with this wrench to show a hologram of what is missing."}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
         "energy": "Power grid: %s%% of demand met", "energy.none": "Not connected to a power grid",
         "ports.title": "Sides", "ports.none": "Not used", "ports.help": "Seen from the front. Pipes connect to the side shown",
@@ -2507,4 +2501,5 @@ if __name__ == "__main__":
     fullpass.write_all(sys.modules[__name__])
     outposts.write_all(sys.modules[__name__])
     ruins.write_all(sys.modules[__name__])
+    manual.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

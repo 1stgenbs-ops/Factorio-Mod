@@ -142,10 +142,7 @@ def write_all(a):
         "message.ferroworks.train.state.blocked": "Blocked by another train",
         "message.ferroworks.train.signal_green": "Green: the track behind it is free",
         "message.ferroworks.train.signal_red": "Red: another train is in the track behind it",
-        "jei.ferroworks.info.railway": "Lay rails, which join each other. Put train stops next to the track and name them. Put a locomotive and wagons on the rails; cars next to each other couple. "
-                                      "In the locomotive window add stops to the schedule, choose when it leaves each stop, and switch it to automatic. "
-                                      "Inserters and pumps reach wagons only while the train stands at a train stop. Sneak-right-click a car to take it back.",
-        "jei.ferroworks.info.rail_signal": "Rail signals divide the track into blocks. A signal is green while the stretch behind it is free and red while another train is there. "
-                                          "Automated trains stop before a red signal and go on when it turns green. Wired to the circuit network, a red signal gives out the signal red.",
+        "jei.ferroworks.info.railway": "Lay rails, name train stops beside them, and put a locomotive and wagons on the track. Inserters only reach wagons at a train stop.",
+        "jei.ferroworks.info.rail_signal": "Rail signals split the track into blocks. Automated trains wait at a red signal until the track behind it is clear.",
     })
     a.write(lang_path, lang)

@@ -605,18 +605,13 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
             spray(flame, to, damage);
             return;
         }
-        if (by instanceof LaserTurret) {
-            BlockPos at = BlockPos.of(by.pos);
-            level.playSound(null, at, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.6F, 1.8F);
-            Vec3 from = muzzle(by.pos).add(0, 0.25, 0), way = to.subtract(from);
-            int steps = Math.max(1, (int) (way.length() * 2));
-            for (int i = 1; i < steps; i++) {
-                Vec3 p = from.add(way.scale((double) i / steps));
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        if (by instanceof LaserTurret laser) {
+            // The beam hums now and then, not on every tick, and sparks fly where it hits.
+            if (laser.shots() % 20 == 1) {
+                level.playSound(null, BlockPos.of(by.pos), SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.5F, 1.8F);
             }
-            level.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 4, 0.15, 0.15, 0.15, 0.02);
-        }
-        if (by.rounds() % 2 == 0) {
+            if (laser.shots() % 4 == 0) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, 2, 0.12, 0.12, 0.12, 0.05);
+        } else if (by.rounds() % 2 == 0) {
             level.playSound(null, BlockPos.of(by.pos), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.BLOCKS, 0.5F, 1.7F);
         }
         if (foe > 0) {
@@ -646,14 +641,9 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         if (length < 1E-3) return;
         axis = axis.scale(1 / length);
         BlockPos at = BlockPos.of(by.pos);
-        level.playSound(null, at, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.7F, 0.8F);
+        // The stream roars while it burns; the flames themselves are drawn and spawned on the clients.
+        if (by.rounds() % 16 == 1) level.playSound(null, at, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.7F, 0.8F);
         double reach = by.proto.reach() + 1;
-        for (int i = 1; i <= 8; i++) {
-            double d = reach * i / 8.0, spread = 0.08 * i;
-            Vec3 p = from.add(axis.scale(d));
-            level.sendParticles(ParticleTypes.FLAME, p.x, p.y, p.z, 3, spread, spread * 0.6, spread, 0.01);
-            if (i % 3 == 0) level.sendParticles(ParticleTypes.LARGE_SMOKE, p.x, p.y + 0.2, p.z, 1, spread, 0.1, spread, 0.005);
-        }
         boolean lost = false;
         for (LivingEntity e : List.copyOf(enemies)) {
             if (!e.isAlive() || !inCone(from, axis, e.getBoundingBox().getCenter(), reach)) continue;

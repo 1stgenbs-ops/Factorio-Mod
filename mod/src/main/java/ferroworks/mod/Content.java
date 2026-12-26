@@ -95,6 +95,10 @@ public final class Content {
     private static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Ferroworks.ID);
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ferroworks.ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Ferroworks.ID);
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.StructureType<?>> STRUCTURE_TYPES =
+            DeferredRegister.create(Registries.STRUCTURE_TYPE, Ferroworks.ID);
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> STRUCTURE_PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, Ferroworks.ID);
 
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, Ferroworks.ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Ferroworks.ID);
@@ -110,6 +114,10 @@ public final class Content {
     public static final Map<DeferredBlock<DepositBlock>, Supplier<Item>> DEPOSITS = new LinkedHashMap<>();
     private static final List<DeferredItem<?>> TAB = new ArrayList<>();
 
+    /** Mined from void crystal deposits on the outer End islands. */
+    public static final DeferredItem<Item> VOID_CRYSTAL = ITEMS.registerSimpleItem("void_crystal", new Item.Properties().stacksTo(99));
+    /** Deposit blocks of the Nether and the End, which are not part of {@link #DEPOSITS} of the Overworld. */
+    public static final List<DeferredBlock<DepositBlock>> OUTPOSTS = new ArrayList<>();
     private static final DeferredItem<Item> RAW_TIN = ITEMS.registerSimpleItem("raw_tin");
     /** Electric drills need sulfuric acid to get it out of the ground. */
     public static final DeferredItem<Item> RAW_URANIUM = ITEMS.registerSimpleItem("raw_uranium");
@@ -364,14 +372,21 @@ public final class Content {
         deposit("stone_deposit", () -> Items.COBBLESTONE, MapColor.SAND);
         deposit("tin_deposit", () -> RAW_TIN.get(), MapColor.COLOR_LIGHT_GRAY);
         deposit("uranium_deposit", RAW_URANIUM, MapColor.COLOR_LIGHT_GREEN);
+        outpost("nether_quartz_deposit", () -> Items.QUARTZ, MapColor.COLOR_RED, 0);
+        outpost("brimstone_deposit", () -> ITEMS_BY_NAME("sulfur"), MapColor.COLOR_YELLOW, 3);
+        outpost("ancient_debris_vein", () -> Items.ANCIENT_DEBRIS, MapColor.COLOR_BLACK, 0);
+        outpost("void_crystal_deposit", VOID_CRYSTAL, MapColor.COLOR_PURPLE, 7);
         TAB.add(ITEMS.registerSimpleBlockItem(OIL_SEEP));
         TAB.add(ITEMS.registerSimpleBlockItem(OILY_GROUND));
         for (String name : List.of("stone_brick", "iron_plate", "copper_plate", "tin_plate", "bronze_plate", "steel_plate", "iron_gear", "iron_stick", "copper_cable", "circuit",
                 "plastic", "sulfur", "solid_fuel", "advanced_circuit", "engine_unit", "battery", "processing_unit", "electric_engine_unit", "light_structure", "rocket_fuel", "rocket_control_unit", "satellite", "train_rail", "uranium_235", "uranium_238")) {
             Item.Properties many = new Item.Properties().stacksTo(99);
-            TAB.add(name.equals("train_rail") ? ITEMS.register(name, () -> new HintItem(many, name)) : ITEMS.registerSimpleItem(name, many));
+            // The old train rail item stays registered, so that stacks in old saves still load, but it is no longer in the creative tab:
+            // the placeable rail is the only rail item, and old train rails can be crafted into rails.
+            if (name.equals("train_rail")) ITEMS.register(name, () -> new HintItem(many, name));
+            else TAB.add(ITEMS.registerSimpleItem(name, many));
         }
-        TAB.addAll(List.of(RAW_URANIUM, FUEL_CELL, USED_CELL));
+        TAB.addAll(List.of(RAW_URANIUM, FUEL_CELL, USED_CELL, VOID_CRYSTAL));
         TAB.add(ITEMS.registerSimpleItem("barrel", new Item.Properties().stacksTo(16)));
         for (String fluid : BARRELS) TAB.add(ITEMS.registerSimpleItem(fluid + "_barrel", new Item.Properties().stacksTo(16)));
         // As fast to walk on as in the game that this one follows: 40% and 50% more than on other ground.
@@ -417,6 +432,12 @@ public final class Content {
     public static final Supplier<RecipeType<MachineRecipe>> RECIPE_TYPE = RECIPE_TYPES.register("machine", () -> RecipeType.simple(Ferroworks.id("machine")));
     public static final Supplier<RecipeSerializer<MachineRecipe>> RECIPE_SERIALIZER = SERIALIZERS.register("machine", MachineRecipe.Serializer::new);
     public static final Supplier<RecipeSerializer<ResearchedRecipe>> RESEARCHED_SERIALIZER = SERIALIZERS.register("researched", ResearchedRecipe.Serializer::new);
+    public static final Supplier<ferroworks.mod.worldgen.OutpostFeature> OUTPOST_FEATURE = FEATURES.register("outposts", () -> new ferroworks.mod.worldgen.OutpostFeature(NoneFeatureConfiguration.CODEC));
+    /** Abandoned factory ruins in the Overworld and the Nether. */
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<ferroworks.mod.worldgen.RuinStructure>> RUIN_STRUCTURE =
+            STRUCTURE_TYPES.register("ruin", () -> () -> ferroworks.mod.worldgen.RuinStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> RUIN_PIECE =
+            STRUCTURE_PIECES.register("ruin", () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) ferroworks.mod.worldgen.RuinPiece::new);
     public static final Supplier<DepositFeature> DEPOSIT_FEATURE = FEATURES.register("deposits", () -> new DepositFeature(NoneFeatureConfiguration.CODEC));
     public static final Supplier<CraterFeature> CRATER_FEATURE = FEATURES.register("crater", () -> new CraterFeature(NoneFeatureConfiguration.CODEC));
     public static final Supplier<TarPoolFeature> TAR_POOL_FEATURE = FEATURES.register("tar_pool", () -> new TarPoolFeature(NoneFeatureConfiguration.CODEC));
@@ -515,6 +536,18 @@ public final class Content {
                 BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(2, 9).requiresCorrectToolForDrops().speedFactor(speed))));
     }
 
+    private static Item ITEMS_BY_NAME(String name) {
+        return BuiltInRegistries.ITEM.get(Ferroworks.id(name));
+    }
+
+    private static void outpost(String name, Supplier<? extends Item> gives, MapColor color, int light) {
+        DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get,
+                BlockBehaviour.Properties.of().mapColor(color).strength(2, 6).sound(SoundType.STONE).noLootTable()
+                        .pushReaction(PushReaction.BLOCK).lightLevel(s -> light)));
+        OUTPOSTS.add(b);
+        TAB.add(ITEMS.register(name, () -> new BlockItem(b.get(), new Item.Properties())));
+    }
+
     private static void deposit(String name, Supplier<? extends Item> gives, MapColor color) {
         boolean glows = gives == RAW_URANIUM;
         DeferredBlock<DepositBlock> b = BLOCKS.register(name, () -> new DepositBlock(gives::get,
@@ -525,7 +558,7 @@ public final class Content {
     }
 
     static void register(IEventBus bus) {
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, PARTICLES, SOUNDS, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, TABS, MENUS, RECIPE_TYPES, SERIALIZERS, COMPONENTS, FEATURES, STRUCTURE_TYPES, STRUCTURE_PIECES, PARTICLES, SOUNDS, ENTITIES, FLUID_TYPES, PIPED)) r.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> SKITTERS.forEach((s, t) -> e.put(t.get(), Skitter.attributes(s).build())));
         bus.addListener((EntityAttributeCreationEvent e) -> WORMS.forEach((w, t) -> e.put(t.get(), WormMob.attributes(w).build())));
     }

@@ -38,6 +38,7 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -464,40 +465,132 @@ final class FactoryRenderer {
         return new float[]{dx, dy, dz, far, a == null ? 99 : ClientFactory.INSTANCE.ticks - a.shot};
     }
 
+    /** Segments of the arc of a flame stream. */
+    private static final int FLAME_SEGMENTS = 12;
+    /** Client ticks that a laser beam or a flame stream stays on after the last aim came: aims come every 3 ticks. */
+    static final int BEAM_HOLD = 7;
+
+    /** True while the last aim of this turret is fresh enough that it is still beaming or spraying. */
+    static boolean streaming(ClientFactory.Aim a) {
+        return a != null && ClientFactory.INSTANCE.ticks - a.shot <= BEAM_HOLD;
+    }
+
     /** A laser turret has one emitter with a lens, a flamethrower turret a nozzle, and both turn towards the enemy. */
     private void special(Turret t, TextureAtlasSprite metal, TextureAtlasSprite armour) {
         boolean laser = t instanceof LaserTurret;
+        ClientFactory.Aim aim = ClientFactory.INSTANCE.aims.get(t);
         float[] a = aim(t);
-        float dx = a[0], dy = a[1], dz = a[2], far = a[3], age = a[4];
+        float dx = a[0], dy = a[1], dz = a[2], far = a[3];
         double x0 = Pos.x(t.pos) + 0.5, y0 = Pos.y(t.pos) + HEAD, z0 = Pos.z(t.pos) + 0.5;
         int light = light(t.pos);
         float x = (float) (x0 - cx), y = (float) (y0 - cy), z = (float) (z0 - cz);
         BlockState state = level.getBlockState(BlockPos.of(t.pos));
         boolean on = state.hasProperty(MachineBlock.ACTIVE) && state.getValue(MachineBlock.ACTIVE);
+        float time = ClientFactory.INSTANCE.ticks + 1 - rest;
+        boolean firing = streaming(aim) && far > 0;
+        // A dead enemy is not burned any more.
+        if (firing && aim.entity != 0 && level.getEntity(aim.entity) instanceof LivingEntity e && !e.isAlive()) firing = false;
         beam(x, y - HEAD + 0.5F, z, x, y - 0.05F, z, 0.13F, metal, light);
         if (laser) {
             beam(x - dx * 0.3F, y - dy * 0.3F, z - dz * 0.3F, x + dx * 0.45F, y + dy * 0.45F, z + dz * 0.45F, 0.17F, armour, light);
-            // The lens glows while the capacitor holds a shot.
+            // The lens glows while the capacitor can start the beam, and brighter while it beams.
             beam(x + dx * 0.45F, y + dy * 0.45F, z + dz * 0.45F, x + dx * 0.52F, y + dy * 0.52F, z + dz * 0.52F, 0.11F,
                     atlas(on ? "block/laser_lens" : "block/laser_lens_off"), on ? LightTexture.FULL_BRIGHT : light);
-            if (age <= 3 && far > 0) {
-                beam(x + dx * 0.52F, y + dy * 0.52F, z + dz * 0.52F, x + dx * far, y + dy * far, z + dz * far, 0.035F,
-                        atlas("block/laser_beam"), LightTexture.FULL_BRIGHT);
-            }
+            if (firing) laserBeam(x, y, z, dx, dy, dz, far, time);
         } else {
             beam(x - dx * 0.25F, y - dy * 0.25F, z - dz * 0.25F, x + dx * 0.4F, y + dy * 0.4F, z + dz * 0.4F, 0.14F, armour, light);
             beam(x + dx * 0.4F, y + dy * 0.4F, z + dz * 0.4F, x + dx * 0.62F, y + dy * 0.62F, z + dz * 0.62F, 0.09F, metal, light);
             // The pilot flame burns while there is oil.
             if (on) beam(x + dx * 0.62F, y + dy * 0.62F - 0.06F, z + dz * 0.62F, x + dx * 0.7F, y + dy * 0.7F + 0.08F, z + dz * 0.7F, 0.04F,
                     atlas("block/pilot_flame"), LightTexture.FULL_BRIGHT);
-            if (age <= 4 && far > 0) {
-                for (int k = 1; k <= 3; k++) {
-                    float from = 0.7F + (far - 0.7F) * (k - 1) / 3, to = 0.7F + (far - 0.7F) * k / 3;
-                    beam(x + dx * from, y + dy * from, z + dz * from, x + dx * to, y + dy * to, z + dz * to, 0.05F + 0.07F * k,
-                            atlas("block/pilot_flame"), LightTexture.FULL_BRIGHT);
-                }
-            }
+            if (firing) flameStream(x, y, z, dx, dy, dz, far, time, (int) t.id);
         }
+        tint = 0xFFFFFF;
+        alpha = 255;
+    }
+
+    /**
+     * A continuous laser beam: a wide red glow that pulses, a tighter red beam and a thin white-hot core, with a glow
+     * around the lens and a flickering glow where it hits.
+     */
+    private void laserBeam(float x, float y, float z, float dx, float dy, float dz, float far, float time) {
+        TextureAtlasSprite glow = atlas("block/glow");
+        float ax = x + dx * 0.52F, ay = y + dy * 0.52F, az = z + dz * 0.52F;
+        float bx = x + dx * far, by = y + dy * far, bz = z + dz * far;
+        float pulse = 0.5F + 0.5F * Mth.sin(time * 0.9F);
+        int bright = LightTexture.FULL_BRIGHT;
+        // The glow around the lens.
+        tint = 0xFF5040;
+        beam(ax - dx * 0.06F, ay - dy * 0.06F, az - dz * 0.06F, ax + dx * 0.08F, ay + dy * 0.08F, az + dz * 0.08F, 0.13F + 0.02F * pulse, glow, bright);
+        tint = 0xFFFFFF;
+        beam(ax - dx * 0.04F, ay - dy * 0.04F, az - dz * 0.04F, ax + dx * 0.05F, ay + dy * 0.05F, az + dz * 0.05F, 0.07F, glow, bright);
+        // The beam itself.
+        tint = 0xFF2A1A;
+        beam(ax, ay, az, bx, by, bz, 0.075F + 0.02F * pulse, glow, bright);
+        tint = 0xFF6A50;
+        beam(ax, ay, az, bx, by, bz, 0.04F, glow, bright);
+        tint = 0xFFF4F0;
+        beam(ax, ay, az, bx, by, bz, 0.016F, glow, bright);
+        // Where it hits.
+        float hit = 0.09F + 0.04F * (0.5F + 0.5F * Mth.sin(time * 1.7F));
+        tint = 0xFF4030;
+        beam(bx - 0.02F, by - hit, bz, bx + 0.02F, by + hit, bz, hit, glow, bright);
+        tint = 0xFFFFFF;
+        beam(bx - 0.03F, by - hit * 0.5F, bz, bx + 0.03F, by + hit * 0.5F, bz, hit * 0.5F, glow, bright);
+        tint = 0xFFFFFF;
+    }
+
+    /** The points of the arc of a flame stream, from the nozzle to the target, in camera space, as x, y, z triples. */
+    static float[] flameArc(float x, float y, float z, float dx, float dy, float dz, float far, float time, int seed) {
+        float[] p = new float[(FLAME_SEGMENTS + 1) * 3];
+        float flat = Math.max(1E-3F, Mth.sqrt(dx * dx + dz * dz));
+        // Sideways, across the stream.
+        float sx = -dz / flat, sz = dx / flat;
+        float lob = Math.min(1.6F, 0.05F * far * far / 4 + 0.12F * far);
+        for (int i = 0; i <= FLAME_SEGMENTS; i++) {
+            float t = (float) i / FLAME_SEGMENTS, d = 0.7F + (far - 0.7F) * t;
+            float arc = 4 * t * (1 - t);
+            // Turbulence grows along the stream and travels towards the target.
+            float wave = 0.05F * t * Mth.sin(time * 0.8F - i * 0.9F + seed * 1.3F);
+            float lift = 0.03F * t * Mth.sin(time * 1.1F - i * 0.7F + seed * 0.7F);
+            p[i * 3] = x + dx * d + sx * wave;
+            p[i * 3 + 1] = y + dy * d + lob * arc + lift;
+            p[i * 3 + 2] = z + dz * d + sz * wave;
+        }
+        return p;
+    }
+
+    /**
+     * A Factorio-style stream of flames along an arc: a thin white-yellow core of burning fuel, an orange flame around
+     * it and flickering red wisps on the outside that widen and wave towards the target.
+     */
+    private void flameStream(float x, float y, float z, float dx, float dy, float dz, float far, float time, int seed) {
+        TextureAtlasSprite glow = atlas("block/glow");
+        float[] p = flameArc(x, y, z, dx, dy, dz, far, time, seed);
+        int bright = LightTexture.FULL_BRIGHT;
+        for (int i = 0; i < FLAME_SEGMENTS; i++) {
+            float t = (i + 0.5F) / FLAME_SEGMENTS;
+            float flicker = 0.5F + 0.5F * Mth.sin(time * 1.6F - i * 1.3F + seed);
+            float flicker2 = 0.5F + 0.5F * Mth.sin(time * 2.3F - i * 0.8F + seed * 2.1F + 1.7F);
+            int j = i * 3, k = j + 3;
+            // Outer wisps: red, wide and broken up by the flicker.
+            tint = 0xE03A10;
+            float outer = (0.035F + 0.11F * t) * (0.7F + 0.5F * flicker);
+            float side = 0.03F * t * (flicker2 - 0.5F) * 2;
+            beam(p[j] + side, p[j + 1], p[j + 2], p[k] + side, p[k + 1], p[k + 2], outer, glow, bright);
+            if (flicker2 > 0.35F) {
+                tint = 0xFF5A18;
+                beam(p[j], p[j + 1] + 0.02F + 0.05F * t * flicker, p[j + 2], p[k], p[k + 1] + 0.02F + 0.05F * t * flicker2, p[k + 2],
+                        outer * 0.6F, glow, bright);
+            }
+            // The orange flame.
+            tint = 0xFF9A28;
+            beam(p[j], p[j + 1], p[j + 2], p[k], p[k + 1], p[k + 2], (0.025F + 0.05F * t) * (0.85F + 0.25F * flicker2), glow, bright);
+            // The hot core of the fuel, bright near the nozzle.
+            tint = t < 0.5F ? 0xFFF6C8 : 0xFFD060;
+            beam(p[j], p[j + 1], p[j + 2], p[k], p[k + 1], p[k + 2], 0.018F + 0.012F * (1 - t), glow, bright);
+        }
+        tint = 0xFFFFFF;
     }
 
     /** The hub on the lid of a centrifuge turns while it works, and slows to a stop when it rests. */

@@ -118,6 +118,7 @@ public final class PowerTests {
         h.assertTrue(fill(pipe(h, c, in), "sulfuric_acid", 1000) == 1000, "takes acid");
         in.insert(id(h, ours("circuit")), 200);
         in.insert(id(h, ours("advanced_circuit")), 20);
+        in.insert(id(h, Items.QUARTZ), 50);
         IEnergyStorage wall = cable(h, c, Direction.NORTH);
         h.onEachTick(() -> wall.receiveEnergy(100_000, false));
         h.succeedWhen(() -> h.assertTrue(c.outputCount(0) >= 4, "made " + c.outputCount(0) + ", status " + c.status));

@@ -96,7 +96,7 @@ public final class DefenceTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(s.isAlive() == false, "the enemy still lives");
-            h.assertTrue(t.shots() > 0, "no shot fired");
+            h.assertTrue(t.shots() > 0, "no beam fired");
         });
     }
 
@@ -107,7 +107,7 @@ public final class DefenceTests {
         LaserTurret t = (LaserTurret) FactoryTests.put(h, "laser_turret", 1, 2, 2, Direction.EAST);
         h.onEachTick(() -> FactoryTests.factory(h).feed(t, Math.max(0, t.demand - t.intake())));
         h.succeedWhen(() -> {
-            h.assertTrue(t.charge() >= LaserTurret.SHOT, "not charged yet");
+            h.assertTrue(t.charge() >= LaserTurret.START, "not charged yet");
             h.assertBlockProperty(new BlockPos(1, 2, 2), MachineBlock.ACTIVE, true);
         });
     }
@@ -217,5 +217,70 @@ public final class DefenceTests {
         h.assertTrue(((LaserTurret) again).charge() == charge, "charge lost");
         h.assertTrue(flame.boxes()[0].lastFluid() == f.catalog.fluids.id("light_oil") || flame.fuel() == f.catalog.fluids.id("light_oil"), "oil lost");
         h.succeed();
+    }
+
+    /** The laser beam burns on every tick, damages through the invulnerability time, and stops when the enemy is gone. */
+    @GameTest(template = "empty", batch = "laser_beam", timeoutTicks = 300)
+    public static void laserBeamIsContinuous(GameTestHelper h) {
+        floor(h);
+        LaserTurret t = (LaserTurret) FactoryTests.put(h, "laser_turret", 1, 2, 2, Direction.EAST);
+        Skitter s = enemy(h, 6, 2);
+        s.setInvulnerable(false);
+        int[] beaming = {0}, gaps = {0}, hurtTicks = {0};
+        float[] last = {s.getHealth()};
+        boolean[] started = {false}, killed = {false};
+        h.onEachTick(() -> {
+            FactoryTests.factory(h).feed(t, Math.max(0, t.demand - t.intake()));
+            if (killed[0]) return;
+            if (t.firing()) {
+                started[0] = true;
+                beaming[0]++;
+            } else if (started[0] && s.isAlive()) gaps[0]++;
+            if (s.isAlive() && s.getHealth() < last[0]) hurtTicks[0]++;
+            if (s.isAlive()) last[0] = s.getHealth();
+            // Keep it alive long enough to see many ticks of the beam.
+            if (s.isAlive() && beaming[0] < 40) {
+                s.setHealth(s.getMaxHealth());
+                last[0] = s.getHealth();
+            }
+            if (beaming[0] >= 40 && !killed[0]) {
+                h.assertTrue(gaps[0] == 0, "the beam blinked off on " + gaps[0] + " ticks");
+                h.assertTrue(hurtTicks[0] >= 30, "damage landed on only " + hurtTicks[0] + " ticks");
+                s.discard();
+                killed[0] = true;
+            }
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(killed[0], "the beam did not start");
+            h.assertFalse(t.firing(), "the beam is still on without an enemy");
+        });
+    }
+
+    /** The flamethrower sprays on every tick while it has an enemy and oil. */
+    @GameTest(template = "empty", batch = "flame_stream", timeoutTicks = 300)
+    public static void flamethrowerStreamIsContinuous(GameTestHelper h) {
+        floor(h);
+        FlameTurret t = (FlameTurret) FactoryTests.put(h, "flamethrower_turret", 1, 2, 2, Direction.EAST);
+        Skitter s = enemy(h, 5, 2);
+        int[] spraying = {0}, gaps = {0};
+        boolean[] started = {false}, done = {false};
+        h.onEachTick(() -> {
+            if (t.amount() < 20_000) oil(h, t, "crude_oil", 60_000);
+            if (done[0]) return;
+            if (t.spraying()) {
+                started[0] = true;
+                spraying[0]++;
+            } else if (started[0] && s.isAlive()) gaps[0]++;
+            if (s.isAlive() && spraying[0] < 40) s.setHealth(s.getMaxHealth());
+            if (spraying[0] >= 40) {
+                h.assertTrue(gaps[0] == 0, "the stream stopped on " + gaps[0] + " ticks");
+                done[0] = true;
+                s.discard();
+            }
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(done[0], "the stream did not start");
+            h.assertFalse(t.spraying(), "the stream is still on without an enemy");
+        });
     }
 }

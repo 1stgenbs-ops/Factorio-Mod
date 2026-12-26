@@ -18,6 +18,10 @@
     {
       "item": "ferroworks:circuit",
       "count": 10
+    },
+    {
+      "item": "ferroworks:pipe",
+      "count": 10
     }
   ],
   "results": [

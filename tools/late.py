@@ -10,7 +10,7 @@ KINDS = ("speed", "efficiency", "productivity")
 _TITLES = {"speed": "Speed", "efficiency": "Efficiency", "productivity": "Productivity"}
 # The same columns as in assets.py. The last two are purple and yellow packs.
 TECHNOLOGIES = {
-    "train_rails": ("Train Rails", ["logistics_2", "engines"], 1, 1, 75, 30, ["train_rail"], 0),
+    "train_rails": ("Train Rails", ["logistics_2", "engines"], 1, 1, 75, 30, ["rail"], 0),
     "railway": ("Railway", ["train_rails", "steel_processing", "logistics_2"], 1, 1, 100, 30,
                  ["rail", "train_stop", "locomotive", "cargo_wagon", "fluid_wagon"], 0, 1),
     "automated_rail_transportation": ("Automated Rail Transportation", ["railway", "circuit_network"], 1, 1, 150, 30, ["rail_signal"], 0, 1),
@@ -32,7 +32,7 @@ TECHNOLOGIES = {
 }
 # How much more comes out of the ground, in percent. The last one never ends.
 MINING = {"mining_productivity_1": 10, "mining_productivity_2": 10, "richer_mines": 10}
-ICONS = {k: "electric_drill" for k in MINING}
+ICONS = {k: "electric_drill" for k in MINING} | {"train_rails": "rail"}
 MACHINES = {"assembler_3": "Assembler Mk 3", "beacon": "Beacon"}
 ITEMS = {
     "purple_science": "Purple Science Pack", "yellow_science": "Yellow Science Pack", "light_structure": "Light Structure", "train_rail": "Train Rail", "rocket_fuel": "Rocket Fuel",
@@ -42,9 +42,8 @@ ITEMS = {
 PARTS = {"light_structure", "rocket_fuel", "purple_science", "yellow_science"}
 # Recipes of assemblers: output, count, seconds, ingredients
 MADE = [
-    ("train_rail", 2, 0.5, {"minecraft:cobblestone": 1, "steel_plate": 1, "iron_stick": 1}),
     ("light_structure", 1, 15, {"steel_plate": 2, "copper_plate": 20, "plastic": 5}),
-    ("purple_science", 3, 21, {"train_rail": 30, "electric_furnace": 1, "productivity_card": 1}),
+    ("purple_science", 3, 21, {"rail": 30, "electric_furnace": 1, "productivity_card": 1}),
     ("yellow_science", 3, 21, {"light_structure": 3, "processing_unit": 2, "flying_robot_frame": 1}),
     *((f"{k}_card_2", 1, 30, {f"{k}_card": 4, "advanced_circuit": 5, "processing_unit": 5}) for k in KINDS),
     *((f"{k}_card_3", 1, 60, {f"{k}_card_2": 4, "advanced_circuit": 5, "processing_unit": 5}) for k in KINDS),
@@ -68,7 +67,7 @@ def language(id):
     t = {f"message.{id}.{k}": v for k, v in {
         "help.assembler_3": "Takes one fluid at the back, for recipes that need it. Has room for four upgrade cards",
         "help.beacon": "Shares its cards with all machines up to 3 blocks away, at one and a half times their strength. Several beacons add up, but each one adds less",
-        "help.train_rail": "Goes into rails and purple science packs",
+        "help.train_rail": "An older rail piece. Craft it into a rail",
         "beacon.shares": "Serves %s machines", "beacon.shares.one": "Serves one machine", "beacon.felt": "Beacons in reach",
         "beacon.no_extra": "Beacons cannot share productivity cards", "fact.beacon": "Shares its cards up to %s blocks away",
         "research.mining": "Drills and pumpjacks get %s%% more", "upgrades.gives": "Each machine gets"}.items()}

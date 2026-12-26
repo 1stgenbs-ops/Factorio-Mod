@@ -28,6 +28,7 @@ import look
 import fullpass
 import outposts
 import ruins
+import manual
 import robots
 import small_machines
 
@@ -2033,6 +2034,10 @@ def language():
         "wrench": "Larger machines are built out of single blocks and form by themselves when the last block is in place. The multiblock inspector is optional: right-click to show or hide a hologram of missing and wrong blocks, "
                   "or to hear what is missing and where. A machine that loses a block stands still until the block is back. "
                   "Copies made with a blueprint need no wrench."}.items()}
+        "deposit": "Ore deposits on the surface never run out with a drill on them. Uranium needs a drill and sulfuric acid.",
+        "ports": "Each side takes or gives its own fluid. Refinery: crude oil in the back, water below; light oil out front, gas left, heavy oil right. Chemical plant fluid leaves at the top.",
+        "circuit": "Red and green wires carry signals between chests, tanks, poles and combinators. Right-click two blocks to connect them, and use signals to switch machines on and off.",
+        "wrench": "Big machines form by themselves once every block is in place. Right-click one with this wrench to show a hologram of what is missing."}.items()}
     t |= {f"message.{ID}.{k}": v for k, v in {
         "energy": "Power grid: %s%% of demand met", "energy.none": "Not connected to a power grid",
         "ports.title": "Sides", "ports.none": "Not used", "ports.help": "Seen from the front. Pipes connect to the side shown",
@@ -2510,4 +2515,5 @@ if __name__ == "__main__":
     fullpass.write_all(sys.modules[__name__])
     outposts.write_all(sys.modules[__name__])
     ruins.write_all(sys.modules[__name__])
+    manual.write_all(sys.modules[__name__])
     print(sum(1 for f in ROOT.rglob("*") if f.is_file()), "files")

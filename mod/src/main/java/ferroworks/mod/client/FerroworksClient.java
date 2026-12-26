@@ -64,6 +64,7 @@ public final class FerroworksClient {
         bus.addListener(ResearchLine::register);
         ClientFactory here = ClientFactory.INSTANCE;
         ClientHooks.receiver = here;
+        ClientHooks.manual = () -> Minecraft.getInstance().setScreen(new ManualScreen());
         ClientHooks.factory = here::factory;
         ClientHooks.research = () -> here.research;
         bus.addListener((RegisterMenuScreensEvent e) -> e.register(Content.MENU.get(), NodeScreen::new));

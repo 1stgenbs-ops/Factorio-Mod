@@ -7,6 +7,7 @@ import ferroworks.core.node.Chest;
 import ferroworks.core.node.Inserter;
 import ferroworks.core.node.Node;
 import ferroworks.core.rail.RailSignal;
+import ferroworks.core.rail.Railway;
 import ferroworks.core.rail.RollingStock;
 import ferroworks.core.rail.Train;
 import ferroworks.core.rail.TrainStop;
@@ -246,5 +247,206 @@ class TrainTest {
         assertEquals(9, gw.count[0]);
         assertEquals(gl.train, gw.train, "still coupled");
         assertEquals(20, gl.burner.count);
+    }
+
+    // ---- Signals between several trains ----
+
+    void column(int x, int z0, int z1) {
+        for (int z = z0; z <= z1; z++) f.place("rail", p(x, z), Dir.SOUTH);
+    }
+
+    RailSignal signal(int x, int z, Dir dir) {
+        return (RailSignal) f.place("rail_signal", p(x, z), dir);
+    }
+
+    /** Sends the train of this locomotive round these stops, a second at each. */
+    static Train shuttle(RollingStock l, String... stops) {
+        for (String s : stops) l.train.schedule.add(new Train.Stop(s, Train.Wait.TIME, 1));
+        l.train.automatic = true;
+        return l.train;
+    }
+
+    /** How often each train arrives at a stop within these ticks. */
+    int[] arrivals(int ticks, Train... trains) {
+        int[] n = new int[trains.length];
+        boolean[] was = new boolean[trains.length];
+        for (int i = 0; i < ticks; i++) {
+            for (RollingStock c : f.railway.stock()) if (c.burner != null && c.burner.count < 10) c.burner.insert(coal, 10);
+            f.tick();
+            for (int k = 0; k < trains.length; k++) {
+                if (trains[k].waiting && !was[k]) n[k]++;
+                was[k] = trains[k].waiting;
+            }
+        }
+        return n;
+    }
+
+    @Test
+    void trainsOnTwoTracksThatJoinDoNotWaitForEachOther() {
+        track(0, 24, 0);
+        track(0, 10, 3);
+        column(0, 1, 2);
+        column(10, 1, 2);
+        signal(7, -1, Dir.EAST);
+        signal(7, 4, Dir.EAST);
+        stop("End", 24, 1);
+        RollingStock a = loco(3, 0), b = loco(3, 3);
+        shuttle(a, "End");
+        shuttle(b, "End");
+        run(400);
+        RollingStock first = a.cell == p(24, 0) ? a : b, second = first == a ? b : a;
+        assertEquals(p(24, 0), first.cell, "one of them goes: " + Pos.str(a.cell) + " " + a.train.state + ", " + Pos.str(b.cell) + " " + b.train.state);
+        assertEquals(6, Pos.x(second.cell), "the other waits right before its signal");
+        assertEquals(Train.State.RED_SIGNAL, second.train.state);
+        f.railway.remove(first, (i, n) -> {});
+        run(400);
+        assertEquals(p(24, 0), second.cell, "then the other goes: " + second.train.state);
+    }
+
+    @Test
+    void trainsKeepRunningRoundALoopWithOneWaySignals() {
+        // Eastwards on z = 0 and back on z = 6.
+        track(0, 40, 0);
+        track(0, 40, 6);
+        column(0, 1, 5);
+        column(40, 1, 5);
+        for (int x = 6; x <= 36; x += 10) {
+            signal(x, 1, Dir.EAST);
+            signal(x, 5, Dir.WEST);
+        }
+        stop("North", 20, -1);
+        stop("South", 20, 7);
+        Train a = shuttle(loco(2, 0), "North", "South"), b = shuttle(loco(12, 0), "South", "North"), c = shuttle(loco(30, 6), "North", "South");
+        int[] n = arrivals(6000, a, b, c);
+        for (int k : n) assertTrue(k >= 20, "all three keep running: " + java.util.Arrays.toString(n) + " " + a.state + " " + b.state + " " + c.state);
+    }
+
+    @Test
+    void trainsTakeTurnsOnASingleTrackBetweenTwoStations() {
+        track(0, 40, 0);
+        track(0, 8, 3);
+        track(32, 40, 3);
+        column(8, 1, 2);
+        column(32, 1, 2);
+        signal(6, -1, Dir.EAST);
+        signal(6, 4, Dir.EAST);
+        signal(34, -1, Dir.WEST);
+        signal(34, 4, Dir.WEST);
+        stop("West 1", 1, -1);
+        stop("West 2", 1, 4);
+        stop("East 1", 39, -1);
+        stop("East 2", 39, 4);
+        Train a = shuttle(loco(1, 0), "East 1", "West 1"), b = shuttle(loco(39, 3), "West 2", "East 2");
+        int[] n = arrivals(6000, a, b);
+        for (int k : n) assertTrue(k >= 10, "both keep running: " + java.util.Arrays.toString(n) + " " + a.state + " " + b.state);
+    }
+
+    @Test
+    void signalsForBothWaysAtOneRailGuardTheTrackBeyondThem() {
+        track(0, 24, 0);
+        RailSignal east = signal(10, 1, Dir.EAST), west = signal(10, -1, Dir.WEST);
+        stop("End", 24, 1);
+        RollingStock parked = loco(16, 0), l = loco(2, 0);
+        shuttle(l, "End");
+        run(300);
+        assertEquals(p(9, 0), l.cell, "waits before the pair: " + l.train.state);
+        assertEquals(Train.State.RED_SIGNAL, l.train.state);
+        assertFalse(east.green, "a train stands to the east");
+        assertFalse(west.green, "the waiting train stands to the west");
+        f.railway.remove(parked, (i, n) -> {});
+        run(2);
+        assertTrue(east.green, "free");
+        run(300);
+        assertEquals(p(24, 0), l.cell);
+        assertTrue(west.green, "free after the train has left");
+    }
+
+    @Test
+    void aSignalIgnoresTheTrackBeforeIt() {
+        track(0, 20, 0);
+        RailSignal s = signal(10, 1, Dir.EAST);
+        loco(5, 0);
+        run(2);
+        assertTrue(s.green, "the train stands before the signal, not behind it");
+        // Track that is laid or taken away changes the stretches.
+        loco(15, 0);
+        run(1);
+        assertFalse(s.green);
+        f.remove(f.at(p(12, 0)), (i, n) -> {});
+        run(1);
+        assertTrue(s.green, "the stretch ends at the gap");
+        f.place("rail", p(12, 0), Dir.EAST);
+        run(1);
+        assertFalse(s.green, "joined again");
+    }
+
+    @Test
+    void aTrainBrakesForARedSignalAndWaitsWithoutBurningFuel() {
+        track(0, 40, 0);
+        signal(30, 1, Dir.EAST);
+        stop("End", 40, 1);
+        loco(35, 0);
+        RollingStock l = loco(2, 0);
+        Train t = shuttle(l, "End");
+        int fastest = 0, last = 0;
+        while (l.cell != p(29, 0)) {
+            last = t.speed;
+            fastest = Math.max(fastest, last);
+            run(1);
+            assertTrue(f.time() < 1000, "gets there: " + Pos.str(l.cell) + " " + t.state);
+        }
+        assertEquals(Railway.TOP_SPEED, fastest);
+        assertTrue(last < Railway.TOP_SPEED / 3, "has slowed down: " + last);
+        run(5);
+        long fuel = l.burner.energy + l.burner.count * 4_000_000L;
+        for (int i = 0; i < 100; i++) {
+            run(1);
+            assertEquals(Train.State.RED_SIGNAL, t.state);
+            assertEquals(0, t.speed);
+        }
+        assertEquals(fuel, l.burner.energy + l.burner.count * 4_000_000L, "burns nothing while it waits");
+    }
+
+    @Test
+    void aRunningTrainForgetsTheRailsFarBehindIt() {
+        track(0, 30, 0);
+        stop("A", 0, -1);
+        stop("B", 30, -1);
+        track(0, 30, 4);
+        column(0, 1, 3);
+        column(30, 1, 3);
+        for (int x : new int[]{10, 20}) {
+            signal(x, -1, Dir.EAST);
+            signal(x, 5, Dir.WEST);
+        }
+        f.railway.place("cargo_wagon", p(4, 0), Dir.EAST);
+        Train t = shuttle(loco(5, 0), "B", "A");
+        int longest = 0;
+        for (int i = 0; i < 40; i++) {
+            arrivals(100, t);
+            longest = Math.max(longest, t.path.size());
+        }
+        assertTrue(longest < 150, "path of " + longest + " rails");
+    }
+
+    @Test
+    void carsGlideFromRailToRailAlsoRoundCorners() {
+        track(0, 15, 0);
+        column(15, 1, 15);
+        stop("End", 16, 15);
+        RollingStock wagon = f.railway.place("cargo_wagon", p(1, 0), Dir.EAST), l = loco(2, 0);
+        shuttle(l, "End");
+        for (RollingStock c : List.of(l, wagon)) assertEquals(l.train, c.train);
+        double[][] was = {f.railway.pose(l, 0), f.railway.pose(wagon, 0)};
+        for (int i = 0; i < 300; i++) {
+            run(1);
+            double[][] now = {f.railway.pose(l, 0), f.railway.pose(wagon, 0)};
+            for (int k = 0; k < 2; k++) {
+                double moved = Math.hypot(now[k][0] - was[k][0], now[k][2] - was[k][2]);
+                assertTrue(moved < 0.5, "car " + k + " jumps from " + was[k][0] + "," + was[k][2] + " to " + now[k][0] + "," + now[k][2]);
+            }
+            was = now;
+        }
+        assertEquals(p(15, 15), l.cell);
     }
 }

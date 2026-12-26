@@ -129,6 +129,16 @@ public final class NodeMenu extends AbstractContainerMenu {
      * The place of the request comes above the lowest bits, which hold the item or the number.
      */
     private static final int REQUEST_BUTTON = 1 << 24, AMOUNT_BUTTON = 1 << 25, RULE_BUTTON = 1 << 26, ITEM_BITS = 18, AMOUNT_BITS = 14;
+    /**
+     * The rocket silo window is wider than the others, so that each of its five slots has room for its own label. Its slots
+     * are {@link #SILO_PITCH} apart, the first at {@link #SILO_SLOT_X}, and the player's inventory is centred below them.
+     */
+    public static final int SILO_WIDTH = 240, SILO_TOP = 158, SILO_SLOT_X = 22, SILO_SLOT_Y = 31, SILO_PITCH = 46, SLOTS_OF_SILO = 5;
+
+    public static int siloSlotX(int slot) {
+        return SILO_SLOT_X + slot * SILO_PITCH;
+    }
+
     /** What goes into the four slots of a rocket silo that take items. */
     public static final String[] SILO_ITEMS = {"light_structure", "rocket_fuel", "rocket_control_unit", "satellite"};
 
@@ -283,8 +293,8 @@ public final class NodeMenu extends AbstractContainerMenu {
                 .filter(h -> h.value().category().equals(proto.category()) && h.value().usable() && hasRoom(proto, h.value()))
                 .sorted(Comparator.comparing(RecipeHolder::id)).toList();
 
-        boolean crafter = proto.kind() == Kind.CRAFTER, big = proto.shape() != null;
-        width = crafter ? 214 : proto.kind() == Kind.LAB ? 200 : 176;
+        boolean crafter = proto.kind() == Kind.CRAFTER, big = proto.shape() != null, silo = proto.kind() == Kind.ROCKET_SILO;
+        width = crafter ? 214 : proto.kind() == Kind.LAB ? 200 : silo ? SILO_WIDTH : 176;
         tabs = crafter && recipes.size() > MANY;
         listY = HEAD + (tabs ? TABS : 0);
         int rows = (recipes.size() + COLUMNS - 1) / COLUMNS, strip = big ? STRIP : 0;
@@ -308,6 +318,11 @@ public final class NodeMenu extends AbstractContainerMenu {
             top = ROBOTS_Y + 100;
             for (int i = 0; i < layout.in; i++) addSlot(new NodeSlot(i, ROBOTS_X + i % Roboport.ROBOTS * 18, ROBOTS_Y + i / Roboport.ROBOTS * 20));
             barX = sideX = 0;
+        } else if (silo) {
+            // Five slots in a row with room for a label above each, then the assembly bar, the buttons and the build guide.
+            top = SILO_TOP;
+            barX = sideX = 72;
+            for (int i = 0; i < SLOTS_OF_SILO; i++) addSlot(new NodeSlot(i, siloSlotX(i), SILO_SLOT_Y));
         } else {
             top = big ? 84 + STRIP : 96;
             barX = sideX = 72;
@@ -392,6 +407,7 @@ public final class NodeMenu extends AbstractContainerMenu {
                 case ABOUT -> Reason.of(factory, node).what();
                 case RECIPE -> node instanceof Crafter c ? recipeIndex(c.recipe()) + 1 : 0;
                 case LIMIT -> node instanceof ferroworks.core.node.RocketSilo s ? (s.autoLaunch() ? 1 : 0) | (s.ready() ? 2 : 0) | (s.launching() ? 4 : 0) | (s.hasSatellite() ? 8 : 0)
+                        | (s.body().hasPort(false) ? 16 : 0) | (s.body().hasPort(true) ? 32 : 0) | (s.count(ferroworks.core.node.RocketSilo.OUTPUT) + ferroworks.core.node.RocketSilo.SCIENCE > ferroworks.core.node.RocketSilo.OUTPUT_LIMIT ? 64 : 0)
                         : node instanceof Chest c ? c.limit : 0;
                 case LARGE, RATE, USES, STRENGTH, LEFT -> (int) (Math.min(wide(i), MOST) >> 15);
                 case LARGE + 1, RATE + 1, USES + 1, STRENGTH + 1, LEFT + 1 -> (int) (Math.min(wide(i - 1), MOST) & 0x7FFF);
@@ -807,6 +823,12 @@ public final class NodeMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int button) {
+        // The silo buttons are above SIZE_BUTTON too, so they have to be handled before the size buttons.
+        if (node instanceof ferroworks.core.node.RocketSilo s && (button == LAUNCH_BUTTON || button == AUTO_LAUNCH_BUTTON)) {
+            if (button == LAUNCH_BUTTON) s.launch();
+            else s.setAutoLaunch(!s.autoLaunch());
+            return true;
+        }
         if (button >= SIZE_BUTTON) return special(player, button);
         if (node instanceof ferroworks.core.node.RocketSilo s && (button == LAUNCH_BUTTON || button == AUTO_LAUNCH_BUTTON)) {
             if (button == LAUNCH_BUTTON) s.launch();

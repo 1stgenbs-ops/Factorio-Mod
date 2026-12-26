@@ -862,16 +862,16 @@ public final class FactoryLevel {
 
     private Packets.Rockets sentRockets;
 
-    /** Tells clients which rocket silos hold a finished rocket or are launching one. */
+    /** Tells clients which rocket silos are formed, how far their rocket is built, and which are launching one. */
     private void syncRockets() {
         if (level.players().isEmpty()) return;
         List<Packets.Rockets.Info> list = new ArrayList<>();
         for (ferroworks.core.node.RocketSilo s : factory.silos()) {
-            if (!s.body().complete() || !(s.ready() || s.launching())) continue;
+            if (!s.body().complete()) continue;
             ferroworks.core.Dir front = s.dir, right = front.right();
             // The middle of the launch bay: two blocks behind the control block, on the floor of the bay.
             long middle = ferroworks.core.Pos.add(s.pos, -front.dx * 2, 1, -front.dz * 2);
-            list.add(new Packets.Rockets.Info(s.pos, middle, s.launching() ? s.launchTicks() : -1, right.dx, right.dz));
+            list.add(new Packets.Rockets.Info(s.pos, middle, s.launching() ? s.launchTicks() : -1, right.dx, right.dz, s.launching() ? 1000 : s.progress()));
         }
         Packets.Rockets now = new Packets.Rockets(list);
         if (!now.equals(sentRockets)) {
@@ -890,6 +890,8 @@ public final class FactoryLevel {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, x, y, z, 6, 1.2, 0.2, 1.2, 0.01);
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, x, y, z, 8, 0.6, 0.2, 0.6, 0.02);
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, x, y, z, 4, 1.0, 0.2, 1.0, 0.01);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA, x, y, z, 3, 0.8, 0.1, 0.8, 0.0);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + 0.4, z, 2, 1.0, 0.1, 1.0, 0.01);
             if (s.launchTicks() % 10 == 0) level.playSound(null, middle, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.BLOCKS, 3.0F, 0.4F);
         }
     }

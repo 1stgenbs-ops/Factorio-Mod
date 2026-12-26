@@ -286,7 +286,10 @@ public final class Packets {
          * @param ticks  ticks since the launch started, or -1 while the rocket waits
          * @param rx, rz the direction to the right of the front
          */
-        public record Info(long silo, long middle, int ticks, int rx, int rz) {}
+        /**
+         * @param progress how far the rocket is built, in thousandths
+         */
+        public record Info(long silo, long middle, int ticks, int rx, int rz, int progress) {}
 
         public static final Type<Rockets> TYPE = new Type<>(Ferroworks.id("rockets"));
         static final StreamCodec<RegistryFriendlyByteBuf, Rockets> CODEC = StreamCodec.of((b, p) -> {
@@ -297,11 +300,12 @@ public final class Packets {
                 b.writeVarInt(i.ticks + 1);
                 b.writeByte(i.rx + 1);
                 b.writeByte(i.rz + 1);
+                b.writeVarInt(i.progress);
             }
         }, b -> {
             List<Info> silos = new ArrayList<>();
             for (int n = b.readVarInt(); n > 0; n--) {
-                silos.add(new Info(b.readLong(), b.readLong(), b.readVarInt() - 1, b.readByte() - 1, b.readByte() - 1));
+                silos.add(new Info(b.readLong(), b.readLong(), b.readVarInt() - 1, b.readByte() - 1, b.readByte() - 1, b.readVarInt()));
             }
             return new Rockets(silos);
         });

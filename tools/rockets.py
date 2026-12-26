@@ -45,6 +45,35 @@ def language(id):
         "silo.auto_off": "Auto-launch: off",
         "silo.launched": "Rockets launched: %s",
         "silo.victory": "Rocket launched! Victory!",
+        "silo.parts_short": "Parts: %s/%s (%s%%)",
+        "silo.launched_short": "Launches: %s",
+        "silo.formed": "Formed",
+        "silo.incomplete": "Incomplete",
+        "silo.hologram_show": "Hologram",
+        "silo.hologram_hide": "Hide",
+        "silo.hologram_help": "Shows or hides the ghost of the blocks this silo needs, in the world",
+        "silo.guide.title": "Build guide",
+        "silo.guide.shape": "5x4x5 shell of Steel Casing, glass or ports. Hollow 3x3 launch bay in the roof.",
+        "silo.guide.shell_ok": "Shell: walls and edges in place",
+        "silo.guide.shell_missing": "Shell: %s blocks still missing",
+        "silo.guide.input_ok": "%s in the wall: items can come in by belt or inserter",
+        "silo.guide.input_missing": "Optional: put an %s in a wall to feed it by belt or inserter",
+        "silo.guide.output_ok": "%s in the wall: space science can come out",
+        "silo.guide.output_missing": "Optional: put an %s in a wall to take space science out",
+        "silo.guide.hint": "Forms by itself once complete. Click Hologram to preview it.",
+        "silo.formed.title": "Silo formed",
+        "silo.formed.how": "Each rocket part takes 1 Light Structure, 1 Rocket Fuel and 1 Rocket Control Unit. Add a Satellite and press Launch.",
+        "silo.tip.structures": "Light Structure: one of the three parts of each rocket part",
+        "silo.tip.fuel": "Rocket Fuel: one of the three parts of each rocket part",
+        "silo.tip.units": "Rocket Control Unit: one of the three parts of each rocket part",
+        "silo.tip.payload": "Satellite: launched with the rocket, brings back 1,000 space science packs",
+        "silo.tip.science": "Space Science Pack: comes back from rockets that carried a satellite",
+        "silo.why.ready": "Ready: launch the rocket",
+        "silo.why.incomplete": "The silo is not built yet. See the build guide below",
+        "silo.why.launching": "A rocket is launching",
+        "silo.why.not_ready": "The rocket is not finished yet",
+        "silo.why.full": "No room for the space science packs that come back",
+        "silo.auto_help": "Launches by itself when the rocket is finished and a satellite is loaded",
         "big.worth.silo": "Builds rockets and launches them into space",
     }
     out = {f"message.{id}.{k}": v for k, v in t.items()}
@@ -105,34 +134,154 @@ def space_science(a):
     return img
 
 
+def _steel_panel(seed, base=(58, 64, 74)):
+    """Dark steel plate with fine noise."""
+    import random
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (16, 16))
+    px = img.load()
+    for y in range(16):
+        for x in range(16):
+            n = rnd.randint(-5, 5)
+            px[x, y] = (base[0] + n, base[1] + n, base[2] + n, 255)
+    return img
+
+
+def _hazard(d, y0, y1):
+    """Diagonal amber and black hazard stripes."""
+    for y in range(y0, y1 + 1):
+        for x in range(16):
+            amber = ((x + y) // 2) % 2 == 0
+            d.point((x, y), (232, 170, 40, 255) if amber else (28, 30, 34, 255))
+
+
 def silo(a):
-    """The control block: heavy steel with a launch console, and lights around the launch bay that glow while it works."""
-    steel = (92, 98, 108)
-    side = a.panel(steel, 901)
+    """The control block: dark steel launch controller with a recessed telemetry screen, vents, hazard trim and status LEDs."""
+    side = _steel_panel(901)
     d = ImageDraw.Draw(side)
-    d.rectangle((3, 3, 12, 9), (24, 28, 34, 255), (50, 54, 62, 255))
-    for y, x1 in ((4, 9), (6, 7), (8, 10)):
-        d.line([(4, y), (x1, y)], (110, 220, 150, 255))
-    d.rectangle((3, 11, 12, 13), (60, 64, 72, 255))
-    for x in (4, 7, 10):
-        d.point((x, 12), (230, 180, 60, 255))
-    top = a.panel(a.shade(steel, 0.9), 902)
-    ImageDraw.Draw(top).ellipse((4, 4, 11, 11), (40, 44, 52, 255), (140, 146, 156, 255))
+    d.rectangle((0, 0, 15, 15), outline=(30, 33, 38, 255))
+    d.line([(1, 1), (14, 1)], (104, 112, 124, 255))
+    # Vents
+    for y in (3, 5, 7):
+        d.line([(3, y), (12, y)], (26, 28, 33, 255))
+        d.line([(3, y + 1), (12, y + 1)], (84, 90, 100, 255))
+    # Rivets
+    for x, y in ((1, 1), (14, 1), (1, 10), (14, 10)):
+        d.point((x, y), (140, 146, 156, 255))
+    _hazard(d, 12, 14)
+
+    top = _steel_panel(902, (52, 57, 66))
+    d = ImageDraw.Draw(top)
+    d.rectangle((0, 0, 15, 15), outline=(30, 33, 38, 255))
+    d.ellipse((3, 3, 12, 12), (34, 37, 43, 255), (120, 126, 136, 255))
+    d.ellipse((6, 6, 9, 9), (20, 22, 26, 255))
+    for x, y in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        d.point((x, y), (140, 146, 156, 255))
+
+    back = side.copy()
 
     def front(lit):
-        img = side.copy()
+        img = _steel_panel(903)
         d = ImageDraw.Draw(img)
-        glow = (255, 170, 60, 255) if lit else (110, 80, 40, 255)
-        for x in (1, 14):
-            d.rectangle((x, 1, x, 2), glow)
-        d.rectangle((6, 11, 9, 13), (200, 60, 50, 255) if lit else (110, 40, 36, 255))
+        d.rectangle((0, 0, 15, 15), outline=(28, 30, 35, 255))
+        d.line([(1, 1), (14, 1)], (108, 116, 128, 255))
+        # Recessed telemetry screen
+        d.rectangle((2, 2, 13, 9), (12, 16, 20, 255), (96, 104, 116, 255))
+        screen = (90, 230, 170, 255) if lit else (40, 110, 90, 255)
+        dim = (50, 140, 110, 255) if lit else (28, 70, 60, 255)
+        d.line([(3, 4), (8, 4)], screen)
+        d.line([(3, 6), (11, 6)], dim)
+        d.line([(3, 8), (6, 8)], screen)
+        d.point((11, 4), (255, 200, 80, 255) if lit else (120, 90, 40, 255))
+        d.point((12, 8), (120, 210, 255, 255) if lit else (50, 90, 110, 255))
+        # Status LEDs: power, formed, ready
+        leds = [((80, 220, 110), (30, 80, 44)), ((80, 200, 255), (30, 70, 96)), ((255, 170, 50), (100, 66, 24))]
+        for i, (on, off) in enumerate(leds):
+            x = 3 + i * 3
+            d.rectangle((x, 10, x + 1, 11), (on if lit or i == 0 else off) + (255,))
+        # Launch button
+        d.rectangle((11, 10, 13, 11), (220, 60, 50, 255) if lit else (120, 40, 36, 255))
+        _hazard(d, 13, 15)
         return img
 
-    a.cube("rocket_silo", side, top, front(False), front(True))
+    a.save(side, "block/rocket_silo_side")
+    a.save(top, "block/rocket_silo_top")
+    a.save(back, "block/rocket_silo_back")
+    for suffix, img in (("", front(False)), ("_on", front(True))):
+        a.save(img, f"block/rocket_silo_front{suffix}")
+        tex = {"front": f"{a.ID}:block/rocket_silo_front{suffix}", "side": f"{a.ID}:block/rocket_silo_side",
+               "top": f"{a.ID}:block/rocket_silo_top", "back": f"{a.ID}:block/rocket_silo_back",
+               "screen": f"{a.ID}:block/rocket_silo_front{suffix}", "particle": f"{a.ID}:block/rocket_silo_side"}
+        elements = [
+            {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+                "north": {"texture": "#front", "uv": [0, 0, 16, 16]},
+                "south": {"texture": "#back", "uv": [0, 0, 16, 16]},
+                "east": {"texture": "#side", "uv": [0, 0, 16, 16]},
+                "west": {"texture": "#side", "uv": [0, 0, 16, 16]},
+                "up": {"texture": "#top", "uv": [0, 0, 16, 16]},
+                "down": {"texture": "#side", "uv": [0, 0, 16, 16]}}},
+            # Console hood over the telemetry screen, standing out a little from the front.
+            {"from": [1, 6, -1], "to": [15, 14.5, 0], "faces": {
+                "north": {"texture": "#screen", "uv": [1, 1.5, 15, 10]},
+                "east": {"texture": "#side", "uv": [0, 2, 1, 10]},
+                "west": {"texture": "#side", "uv": [15, 2, 16, 10]},
+                "up": {"texture": "#side", "uv": [1, 0, 15, 1]},
+                "down": {"texture": "#side", "uv": [1, 15, 15, 16]}}},
+            # Corner posts
+            {"from": [-0.5, 0, -0.5], "to": [1.5, 16, 1.5], "faces": {f: {"texture": "#side"} for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [14.5, 0, -0.5], "to": [16.5, 16, 1.5], "faces": {f: {"texture": "#side"} for f in ("north", "south", "east", "west", "up", "down")}},
+        ]
+        a.write(a.ASSETS / f"models/block/rocket_silo{suffix}.json", {"parent": "minecraft:block/block", "textures": tex, "elements": elements})
+    a.variants("rocket_silo", {"active=false": "rocket_silo", "active=true": "rocket_silo_on"})
+    a.item_model("rocket_silo", "rocket_silo")
 
-    # Textures of the rocket that stands in the launch bay.
-    for name, colour in (("rocket_hull", (222, 226, 232)), ("rocket_red", (196, 52, 44)), ("rocket_dark", (52, 56, 64)), ("rocket_flame", (255, 176, 60))):
-        a.save(a.noise(16, colour, 0.04, 910), "block/" + name)
+    # Textures of the rocket and of the launch bay.
+    def plate(colour, seed, seam=True):
+        img = _steel_panel(seed, colour)
+        if seam:
+            dd = ImageDraw.Draw(img)
+            line = tuple(max(0, c - 28) for c in colour) + (255,)
+            hi = tuple(min(255, c + 18) for c in colour) + (255,)
+            for y in (5, 11):
+                dd.line([(0, y), (15, y)], line)
+                dd.line([(0, y + 1), (15, y + 1)], hi)
+            for y in (2, 8, 14):
+                for x in (2, 8, 13):
+                    dd.point((x, y), line)
+        return img
+
+    a.save(plate((226, 230, 236), 910), "block/rocket_hull")
+    a.save(plate((196, 52, 44), 911), "block/rocket_red")
+    a.save(plate((46, 50, 58), 912), "block/rocket_dark")
+    a.save(plate((236, 128, 36), 913, False), "block/rocket_stripe")
+    core = Image.new("RGBA", (16, 16), (255, 246, 214, 255))
+    a.save(core, "block/rocket_core")
+    flame = Image.new("RGBA", (16, 16))
+    fd = ImageDraw.Draw(flame)
+    for y in range(16):
+        for x in range(16):
+            edge = min(x, 15 - x)
+            c = (255, 236, 150) if edge > 4 else (255, 150, 40) if edge > 1 else (230, 90, 30)
+            fd.point((x, y), c + (255,))
+    a.save(flame, "block/rocket_flame")
+    pad = _steel_panel(920, (40, 43, 50))
+    pd = ImageDraw.Draw(pad)
+    pd.rectangle((0, 0, 15, 15), outline=(70, 74, 84, 255))
+    pd.ellipse((4, 4, 11, 11), outline=(90, 96, 106, 255))
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        pd.point((x, y), (150, 156, 166, 255))
+    a.save(pad, "block/silo_pad")
+    gantry = _steel_panel(921, (78, 84, 94))
+    gd = ImageDraw.Draw(gantry)
+    for x in (0, 15):
+        gd.line([(x, 0), (x, 15)], (40, 43, 50, 255))
+    for y in range(0, 16, 4):
+        gd.line([(1, y), (14, y)], (56, 60, 68, 255))
+    a.save(gantry, "block/silo_gantry")
+    beacon = Image.new("RGBA", (16, 16), (255, 176, 48, 255))
+    bd = ImageDraw.Draw(beacon)
+    bd.rectangle((4, 4, 11, 11), (255, 226, 140, 255))
+    a.save(beacon, "block/silo_beacon")
 
 
 def write_all(a):

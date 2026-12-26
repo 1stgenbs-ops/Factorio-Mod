@@ -24,6 +24,23 @@ public final class Hologram {
 
     private Hologram() {}
 
+    /** Holograms that the player switched on from a window. They stay until switched off, even once the machine is complete. */
+    private static final Set<Long> PINNED = new HashSet<>();
+
+    /** Switches the hologram of this control block on or off, from its window. */
+    public static void toggle(long control) {
+        if (SHOWN.remove(control)) {
+            PINNED.remove(control);
+        } else {
+            PINNED.add(control);
+            SHOWN.add(control);
+        }
+    }
+
+    public static boolean shown(long control) {
+        return SHOWN.contains(control);
+    }
+
     public static void accept(Packets.Preview p) {
         if (p.toggle()) {
             if (!SHOWN.remove(p.control())) SHOWN.add(p.control());
@@ -41,7 +58,11 @@ public final class Hologram {
             Body body = body(control);
             if (body == null) return true;
             BigLook look = ClientFactory.INSTANCE.big.get(control);
-            if (look != null && look.info.complete()) return true;
+            if (look != null && look.info.complete() && !PINNED.contains(control)) return true;
+            if (look != null && look.info.complete() && PINNED.contains(control)) {
+                outlineAll(mc, buffers, cam, body);
+                return false;
+            }
             draw(mc, buffers, cam, body);
             return false;
         });
@@ -69,6 +90,16 @@ public final class Hologram {
                     outline(buffers, cam, pos, color);
                 }
             }
+        }
+    }
+
+    /** The whole shape in cyan, for a machine that is already complete. */
+    private static void outlineAll(Minecraft mc, MultiBufferSource buffers, Vec3 cam, Body body) {
+        Shape.Size size = body.size();
+        for (int y = 0; y < size.height(); y++) for (int z = 0; z < size.depth(); z++) for (int x = 0; x < size.width(); x++) {
+            Shape.Cell cell = body.shape.cell(size, x, y, z);
+            if (cell == Shape.Cell.OUTSIDE) continue;
+            outline(buffers, cam, BlockPos.of(body.at(x, y, z)), cell == Shape.Cell.OPEN ? 0xFFC040 : 0x40C8FF);
         }
     }
 

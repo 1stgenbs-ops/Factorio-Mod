@@ -1,6 +1,7 @@
 package ferroworks.mod;
 
 import com.mojang.logging.LogUtils;
+import ferroworks.mod.armor.Armory;
 import ferroworks.mod.combat.Arsenal;
 import ferroworks.mod.compat.TerraBlenderCompat;
 import ferroworks.mod.link.FluidNames;
@@ -35,6 +36,7 @@ public final class Ferroworks {
         Content.register(bus);
         Arsenal.register(bus);
         Robots.register(bus);
+        Armory.register(bus);
         SwarmLevel.init();
         WorldRules.init();
         bus.addListener(Packets::register);

@@ -8,6 +8,7 @@ import ferroworks.core.Proto.Kind;
 import ferroworks.mod.Content;
 import ferroworks.mod.FactoryLevel;
 import ferroworks.mod.Giants;
+import ferroworks.mod.armor.Suits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -298,7 +299,7 @@ public class MachineBlock extends Block {
     /** Belts carry whoever stands on them. */
     @Override
     public void stepOn(Level level, BlockPos pos, BlockState s, Entity e) {
-        if (proto.kind() == Kind.BELT && !e.isShiftKeyDown()) {
+        if (proto.kind() == Kind.BELT && !e.isShiftKeyDown() && !Suits.standsFirm(e)) {
             // Ground friction takes 45% of the speed every tick, so this much push keeps the speed of the belt.
             double push = proto.speed() / 256.0 * 0.454;
             Vec3 v = Vec3.atLowerCornerOf(s.getValue(FACING).getNormal()).scale(push);

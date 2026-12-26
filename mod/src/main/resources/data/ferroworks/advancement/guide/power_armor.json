@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/modular_armor",
+  "display": {
+    "icon": {
+      "id": "ferroworks:power_armor"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.power_armor"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.power_armor.about"
+    }
+  },
+  "criteria": {
+    "power_armor": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:power_armor"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "power_armor"
+    ]
+  ]
+}

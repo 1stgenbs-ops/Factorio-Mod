@@ -7,7 +7,7 @@ Not affiliated with Wube Software or Mojang. It contains no Factorio art, sounds
 - `mod/` connects it with Minecraft: blocks, screens, drawing, ore generation and blueprints.
 - `tools/assets.py` generates all textures, models, recipes and texts into `mod/src/main/resources`. Its parts for weapons, enemies and small machines are in `tools/combat.py`,
   `tools/enemies.py` and `tools/small_machines.py`, those of version 0.9.0 in `tools/late.py`, those of the 2 x 2 x 2 and 3 x 3 x 3 machines in `tools/large_machines.py`,
-  and those of giant machines in `tools/giants.py`.
+  those of giant machines in `tools/giants.py`, and those of armour in `tools/armour.py`.
 - `bridges/` is a second, optional mod file with closer ties to other mods. Its data comes from `tools/bridges.py`.
 
 Most items place a single block, and many larger machines, such as the assembly hall, are built out of single blocks. Giant machines are a single item that
@@ -22,7 +22,7 @@ After red, green and blue come purple packs, made of rails, an electric furnace 
 structures, processing units and flying robot frames. Rails have no other use before there are trains.
 Technologies are data (`data/<pack>/ferroworks/technology`). Operators can use `/ferroworks research all` or `/ferroworks research automation`.
 
-**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 26 steps.
+**Guide:** the Ferroworks tab of the advancements leads from the first drill to the nuclear reactor and all science packs in 29 steps.
 
 **Machine windows:** each window says what is wrong when a machine stands still, how much it makes per minute and how much power it uses.
 Assemblers sort their recipes into tabs and have a search. Everything costs the same in an assembler as by hand. Furnaces also take
@@ -98,6 +98,31 @@ Turrets never damage blocks, so a flamethrower turret cannot burn down the facto
 `/gamerule ferroworksWeaponsHitMachines true` lets weapons damage machines and chests as well, and `/gamerule ferroworksWeaponDamage false` turns all
 damage to blocks off. Both are buttons for new worlds too. The tags `ferroworks:shots_shatter`, `shots_wear`, `flames_melt`,
 `poison_kills`, `weapons_spare` and `weapons_ruin` say which blocks are meant. Mods that protect land are asked before anything breaks.
+
+**Armour:** one item covers the whole body, is worn like a chestplate and never wears out. The three better ones have room for equipment.
+
+| | Armour points | Fire / explosions / acid | Room |
+|---|---|---|---|
+| Light armour | 10 | -10 / 5 / 10% | |
+| Heavy armour | 15 | -30 / 10 / 20% | |
+| Modular armour | 17 | -40 / 15 / 25% | 5 x 5 |
+| Power armour | 20 | -60 / 20 / 30% | 6 x 8 |
+| Power armour MK2 | 20 | -70 / 25 / 35% | 10 x 10 |
+
+K opens the equipment of the armour that is worn, and sneak and right-click that of one in the hand. Right-click a piece there to switch it off.
+All pieces share one store of energy, which shows beside the hotbar together with the shield.
+
+- Energy: portable solar panels, a portable fission reactor that needs no fuel, and batteries. Chargers of other mods fill armour, too.
+- Energy shields: hold 5 or 15 health each, take what the armour lets through, and recover by themselves.
+- Exoskeleton: 30% faster each, and steps up whole blocks. It uses energy only while walking.
+- Night vision, and belt immunity, which keeps belts from carrying you away.
+- Personal laser defense: shoots at enemies and nests within 15 blocks.
+- Discharge defense: H hits everything hostile within 8 blocks, throws it back and slows it down.
+- Personal roboport: construction robots in the inventory build ghosts, take away what is marked and repair machines around you, with the blocks
+  and repair kits that you carry. Up to 10 robots fly at once, 25 with the MK2, and more roboports add up.
+
+Numbers, recipes and technologies follow Factorio, the ranges are shorter. The technologies need no military science, because there is none yet.
+Stronger Turrets also helps the lasers and the discharge defense.
 
 **Multiblock inspector:** every larger machine is put together out of single blocks and forms by itself as soon as the last block is in place.
 The joining wrench is now an optional inspector: right-click a larger machine to show or hide a hologram of missing and wrong blocks, and to hear what is missing.

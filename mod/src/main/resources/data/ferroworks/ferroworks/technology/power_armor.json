@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:power_armor",
+  "requires": [
+    "ferroworks:modular_armor",
+    "ferroworks:electric_engines",
+    "ferroworks:processing_units"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 200,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:power_armor"
+  ]
+}

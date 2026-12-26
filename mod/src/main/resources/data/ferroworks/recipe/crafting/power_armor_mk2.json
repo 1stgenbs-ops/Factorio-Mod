@@ -1,0 +1,33 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 25,
+  "ingredients": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 60
+    },
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 40
+    },
+    {
+      "item": "ferroworks:light_structure",
+      "count": 30
+    },
+    {
+      "item": "ferroworks:speed_card_2",
+      "count": 25
+    },
+    {
+      "item": "ferroworks:efficiency_card_2",
+      "count": 25
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:power_armor_mk2",
+      "count": 1
+    }
+  ]
+}

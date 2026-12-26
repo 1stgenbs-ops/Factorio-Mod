@@ -71,14 +71,21 @@ public final class HandlingTests {
             MachineRecipe same = made.stream().map(RecipeHolder::value).filter(r -> r.category().equals("crafting")
                     && r.results().size() == 1 && r.results().get(0).item() == result.getItem()).findFirst().orElse(null);
             h.assertTrue(same != null, "no assembler makes " + result);
-            int out = same.results().get(0).count(), all = 0;
+            int out = same.results().get(0).count(), all = 0, blocks = 0;
             for (MachineRecipe.Part p : same.ingredients()) {
                 int n = 0;
-                for (Ingredient i : hand.value().getIngredients()) if (!i.isEmpty() && p.test(i.getItems()[0])) n++;
+                for (Ingredient i : hand.value().getIngredients()) {
+                    if (i.isEmpty()) continue;
+                    // A block of iron is nine plates. More than nine of something do not fit on a table in another way.
+                    boolean block = i.getItems()[0].is(Items.IRON_BLOCK) && p.test(new ItemStack(FactoryTests.ours("iron_plate")));
+                    if (!block && !p.test(i.getItems()[0])) continue;
+                    n += block ? 9 : 1;
+                    if (block) blocks++;
+                }
                 h.assertTrue(n * out == p.count() * result.getCount(), result + " takes " + n + " " + p.item() + " by hand, but " + p.count() + " for " + out);
                 all += n;
             }
-            h.assertTrue(all == hand.value().getIngredients().stream().filter(i -> !i.isEmpty()).count(), result + " needs something else by hand");
+            h.assertTrue(all - blocks * 8 == hand.value().getIngredients().stream().filter(i -> !i.isEmpty()).count(), result + " needs something else by hand");
             checked++;
         }
         h.assertTrue(checked > 30, "only " + checked + " recipes");

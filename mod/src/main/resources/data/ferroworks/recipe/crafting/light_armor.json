@@ -1,0 +1,17 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 3,
+  "ingredients": [
+    {
+      "tag": "c:plates/iron",
+      "count": 40
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:light_armor",
+      "count": 1
+    }
+  ]
+}

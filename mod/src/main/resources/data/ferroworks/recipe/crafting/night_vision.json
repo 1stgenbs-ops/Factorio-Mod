@@ -1,0 +1,21 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:advanced_circuit",
+      "count": 5
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 10
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:night_vision",
+      "count": 1
+    }
+  ]
+}

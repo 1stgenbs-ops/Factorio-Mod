@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:personal_battery",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:light_structure",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 15
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:personal_battery_mk2",
+      "count": 1
+    }
+  ]
+}

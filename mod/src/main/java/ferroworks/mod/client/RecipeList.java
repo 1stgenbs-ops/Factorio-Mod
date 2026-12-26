@@ -7,6 +7,8 @@ import ferroworks.mod.Ferroworks;
 import ferroworks.mod.MachineRecipe;
 import ferroworks.mod.block.MachineItem;
 import ferroworks.mod.card.CardItem;
+import ferroworks.mod.armor.GearItem;
+import ferroworks.mod.armor.SuitItem;
 import ferroworks.mod.combat.Arsenal;
 import ferroworks.mod.combat.GunItem;
 import ferroworks.mod.combat.ThrownItem;
@@ -52,7 +54,7 @@ final class RecipeList {
 
         static Group of(Item made) {
             if (made instanceof CardItem || Content.PACKS.stream().anyMatch(p -> p.get() == made)) return SCIENCE;
-            if (made instanceof GunItem || made instanceof ThrownItem || Arsenal.ammo(made) != null) return COMBAT;
+            if (made instanceof SuitItem || made instanceof GearItem || made instanceof GunItem || made instanceof ThrownItem || Arsenal.ammo(made) != null) return COMBAT;
             if (!(made instanceof MachineItem m)) return PARTS;
             return switch (m.proto().kind()) {
                 case BELT, UNDERGROUND, SPLITTER, INSERTER, CHEST, PIPE, TUNNEL, TANK, PUMP, MOVER, VAT -> TRANSPORT;

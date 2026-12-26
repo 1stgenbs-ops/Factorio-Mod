@@ -4,6 +4,8 @@
     "ferroworks:shot",
     "ferroworks:flame",
     "ferroworks:poison",
-    "ferroworks:acid"
+    "ferroworks:acid",
+    "ferroworks:laser",
+    "ferroworks:discharge"
   ]
 }

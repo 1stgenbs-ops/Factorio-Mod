@@ -1,0 +1,31 @@
+{
+  "parent": "ferroworks:guide/advanced_circuit",
+  "display": {
+    "icon": {
+      "id": "ferroworks:modular_armor"
+    },
+    "title": {
+      "translate": "advancement.ferroworks.modular_armor"
+    },
+    "description": {
+      "translate": "advancement.ferroworks.modular_armor.about"
+    }
+  },
+  "criteria": {
+    "modular_armor": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ferroworks:modular_armor"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "modular_armor"
+    ]
+  ]
+}

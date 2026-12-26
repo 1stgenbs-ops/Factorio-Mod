@@ -36,6 +36,8 @@ public final class ClientHooks {
 
         void orders(Packets.Orders p);
 
+        void beams(Packets.Beams p);
+
         void meter(Packets.Meter p);
 
         void circuitWires(Packets.CircuitWires p);

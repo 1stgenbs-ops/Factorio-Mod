@@ -42,4 +42,14 @@ public final class Order {
     public boolean taken() {
         return robot != null;
     }
+
+    /** True when somebody may begin with it. */
+    public boolean open(long now) {
+        return robot == null && retry <= now;
+    }
+
+    /** Nobody begins with it before this tick, because someone outside of the fleet is at it. */
+    public void hold(long until) {
+        retry = until;
+    }
 }

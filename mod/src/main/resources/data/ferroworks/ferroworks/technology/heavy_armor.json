@@ -1,0 +1,15 @@
+{
+  "icon": "ferroworks:heavy_armor",
+  "requires": [
+    "ferroworks:military",
+    "ferroworks:steel_processing"
+  ],
+  "science": {
+    "ferroworks:red_science": 1
+  },
+  "units": 30,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:heavy_armor"
+  ]
+}

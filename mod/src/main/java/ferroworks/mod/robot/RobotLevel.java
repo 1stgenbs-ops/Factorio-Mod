@@ -161,9 +161,20 @@ public final class RobotLevel implements Site, Fleet.Listener {
 
     // ---- Giving orders ----
 
-    /** True when construction robots come here. */
+    /** True when construction robots come here, from a roboport or from the armour of a player. */
     public boolean reach(BlockPos pos) {
-        return fleet.builds(pos.asLong());
+        return fleet.builds(pos.asLong()) || Crew.reaches(level, pos);
+    }
+
+    /** Orders in a square around a block that nobody is working on. */
+    List<Order> open(BlockPos at, int range) {
+        List<Order> found = new ArrayList<>();
+        for (int x = at.getX() - range >> 4; x <= at.getX() + range >> 4; x++) for (int z = at.getZ() - range >> 4; z <= at.getZ() + range >> 4; z++) {
+            for (Order o : byChunk.getOrDefault(ChunkPos.asLong(x, z), Map.of()).values()) {
+                if (o.open(factory.time()) && Crew.within(at, BlockPos.of(o.pos), range)) found.add(o);
+            }
+        }
+        return found;
     }
 
     public void build(BlockPos pos, BlockState state, Blueprint.Settings settings, Player by) {

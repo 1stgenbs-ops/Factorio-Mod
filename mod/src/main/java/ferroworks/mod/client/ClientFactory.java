@@ -205,6 +205,11 @@ final class ClientFactory implements ClientHooks.Receiver {
     }
 
     @Override
+    public void beams(Packets.Beams p) {
+        ArmorClient.beams(p);
+    }
+
+    @Override
     public void aims(Packets.Aims p) {
         for (Packets.Aims.Info i : p.aims()) {
             if (!(factory().byId(i.turret()) instanceof Turret t)) continue;

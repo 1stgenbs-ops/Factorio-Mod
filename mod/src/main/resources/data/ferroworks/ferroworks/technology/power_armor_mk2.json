@@ -1,0 +1,21 @@
+{
+  "icon": "ferroworks:power_armor_mk2",
+  "requires": [
+    "ferroworks:power_armor",
+    "ferroworks:military_4",
+    "ferroworks:speed_cards_2",
+    "ferroworks:efficiency_cards_2",
+    "ferroworks:yellow_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:yellow_science": 1
+  },
+  "units": 400,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:power_armor_mk2"
+  ]
+}

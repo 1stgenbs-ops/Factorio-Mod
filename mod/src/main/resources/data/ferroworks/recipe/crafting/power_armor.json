@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 20,
+  "ingredients": [
+    {
+      "tag": "c:plates/steel",
+      "count": 40
+    },
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 40
+    },
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:power_armor",
+      "count": 1
+    }
+  ]
+}

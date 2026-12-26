@@ -1,0 +1,18 @@
+{
+  "icon": "ferroworks:personal_roboport_mk2",
+  "requires": [
+    "ferroworks:personal_roboport",
+    "ferroworks:yellow_science"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1,
+    "ferroworks:yellow_science": 1
+  },
+  "units": 100,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:personal_roboport_mk2"
+  ]
+}

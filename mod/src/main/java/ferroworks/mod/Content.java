@@ -20,6 +20,7 @@ import ferroworks.mod.block.TarBlock;
 import ferroworks.mod.blueprint.Blueprint;
 import ferroworks.mod.blueprint.BlueprintItem;
 import ferroworks.mod.card.CardItem;
+import ferroworks.mod.armor.Armory;
 import ferroworks.mod.combat.Arsenal;
 import ferroworks.mod.link.PipeFluid;
 import ferroworks.mod.menu.NodeMenu;
@@ -408,6 +409,7 @@ public final class Content {
         AMMO.put(uranium, 24);
         TAB.add(uranium);
         TAB.addAll(Arsenal.TAB);
+        TAB.addAll(Armory.TAB);
         TAB.addAll(Robots.TAB);
         skitter(Species.SMALL_SPITTER, 0.7F, 0.8F, 0x4E4234);
         skitter(Species.MEDIUM_SPITTER, 0.9F, 1.1F, 0x4A2622);

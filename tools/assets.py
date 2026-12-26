@@ -15,6 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import armour
 import bridges
 import combat
 import enemies as enemies_look
@@ -133,7 +134,7 @@ TECHNOLOGIES = {
     "circuit_network": ("Circuit Network", ["advanced_circuits"], 1, 1, 150, 30,
                         ["red_wire", "green_wire", "constant_combinator", "arithmetic_combinator", "decider_combinator"], 0, 1),
     "flamethrower_turrets": ("Flamethrower Turrets", ["gun_turrets", "flamethrower", "engines"], 1, 1, 100, 30, ["flamethrower_turret"], 0, 1),
-} | combat.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES | rockets.TECHNOLOGIES
+} | combat.TECHNOLOGIES | armour.TECHNOLOGIES | robots.TECHNOLOGIES | late.TECHNOLOGIES | large_machines.TECHNOLOGIES | giants.TECHNOLOGIES | rockets.TECHNOLOGIES
 # These can be researched again and again, for half as much more each time. How much harder turrets hit after each level, in percent.
 ENDLESS = {"faster_labs": 0, "stronger_turrets": 20, "richer_mines": 0}
 # What stands for a technology that only gives recipes.
@@ -149,7 +150,7 @@ ITEMS = {
     "battery": "Battery", "processing_unit": "Processing Unit", "electric_engine_unit": "Electric Engine Unit", "barrel": "Empty Barrel",
     "raw_uranium": "Raw Uranium", "uranium_235": "Uranium-235", "uranium_238": "Uranium-238", "fuel_cell": "Uranium Fuel Cell", "used_fuel_cell": "Used Fuel Cell",
     "speed_card": "Speed Card 1", "efficiency_card": "Efficiency Card 1", "productivity_card": "Productivity Card 1",
-} | combat.ITEMS | robots.ITEMS | late.ITEMS | large_machines.ITEMS | rockets.ITEMS
+} | combat.ITEMS | armour.ITEMS | robots.ITEMS | late.ITEMS | large_machines.ITEMS | rockets.ITEMS
 # title, colour
 FLUIDS = {"water": ("Water", (52, 96, 190)), "steam": ("Steam", (222, 224, 230)), "crude_oil": ("Crude Oil", (34, 30, 34)),
           "heavy_oil": ("Heavy Oil", (178, 74, 34)), "light_oil": ("Light Oil", (232, 180, 62)), "petroleum_gas": ("Petroleum Gas", (150, 84, 190)), "hot_steam": ("Superheated Steam", (246, 251, 255)),
@@ -1843,7 +1844,7 @@ def language():
     t |= {f"message.{ID}.direction.{d}": d.replace("_", "-") for d in ("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west")}
     for k, (title, about, *_) in GUIDE.items():
         t |= {f"advancement.{ID}.{k}": title, f"advancement.{ID}.{k}.about": about}
-    t |= combat.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID) | giants.language(ID) | rockets.language(ID)
+    t |= combat.language(ID) | armour.language(ID) | late.language(ID) | robots.language(ID) | large_machines.language(ID) | giants.language(ID) | rockets.language(ID)
     t |= {f"message.{ID}.attack.sent": "%s enemies are on their way", f"message.{ID}.attack.no_way": "There is no way over land from there"}
     t |= {f"message.{ID}.warning": "Skitters are coming from the %s",
           f"message.{ID}.attack": "Under attack: %s, %s blocks to the %s, at %s, %s, %s", f"message.{ID}.attack.here": "Under attack: %s, right here",
@@ -2133,7 +2134,7 @@ def recipes():
         ("advanced_circuit", 1, 6, {"circuit": 2, "plastic": 2, "copper_cable": 4}),
         ("blue_science", 2, 24, {"engine_unit": 2, "advanced_circuit": 3, "sulfur": 1}),
         ("electric_furnace", 1, 5, {"steel_plate": 10, "advanced_circuit": 5, "stone_brick": 10}),
-        *combat.MADE, *robots.MADE, *late.MADE, *large_machines.MADE, *giants.MADE, *rockets.MADE,
+        *combat.MADE, *armour.MADE, *robots.MADE, *late.MADE, *large_machines.MADE, *giants.MADE, *rockets.MADE,
         *((f"{k}_card", 1, 15, {"advanced_circuit": 5, "circuit": 5}) for k in ("speed", "efficiency", "productivity")),
         ("bulk_inserter", 1, 0.5, {"iron_gear": 15, "circuit": 15, "advanced_circuit": 1, "fast_inserter": 1}),
         ("steel_casing", 2, 1, {"steel_plate": 3, "iron_stick": 4}), ("firebrick_casing", 2, 1, {"stone_brick": 8, "steel_plate": 2}),
@@ -2302,7 +2303,7 @@ GUIDE = {
     "advanced_circuit": ("Fine Print", "Refine oil, turn its gas into plastic and make an advanced circuit", "advanced_circuit", "pumpjack", "have", "advanced_circuit"),
     "blue_science": ("Out of the Blue", "Research Blue Science and make the pack. It opens the way to nuclear power", "blue_science", "advanced_circuit", "have", "blue_science"),
     "nuclear_reactor": ("Handle With Care", "Complete a nuclear reactor", "nuclear_reactor", "blue_science"),
-} | late.GUIDE | robots.GUIDE | large_machines.GUIDE | giants.GUIDE
+} | armour.GUIDE | late.GUIDE | robots.GUIDE | large_machines.GUIDE | giants.GUIDE
 
 
 def guide():
@@ -2493,6 +2494,7 @@ if __name__ == "__main__":
     small_machines.write_all(sys.modules[__name__])
     enemies_look.write_all(sys.modules[__name__])
     combat.write_all(sys.modules[__name__])
+    armour.write_all(sys.modules[__name__])
     robots.write_all(sys.modules[__name__])
     late.write_all(sys.modules[__name__])
     large_machines.write_all(sys.modules[__name__])

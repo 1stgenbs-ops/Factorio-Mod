@@ -68,6 +68,7 @@ public final class RobotTests {
     private static Roboport port(GameTestHelper h, int carriers, int builders) {
         for (Roboport old : List.copyOf(factory(h).fleet.ports())) h.getLevel().removeBlock(BlockPos.of(old.pos), false);
         for (Order o : List.copyOf(factory(h).fleet.orders())) factory(h).fleet.cancel(o.pos);
+        for (Node n : factory(h).fleet.damaged()) n.damage = 0;
         Roboport p = (Roboport) put(h, "roboport", 0, 1, 0, Direction.NORTH);
         if (carriers > 0) give(h, p, Robots.LOGISTIC.get(), carriers);
         if (builders > 0) give(h, p, Robots.CONSTRUCTION.get(), builders);

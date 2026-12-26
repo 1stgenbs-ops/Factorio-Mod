@@ -712,6 +712,23 @@ public final class SwarmLevel implements Factory.Foes, Hive.World {
         for (Skitter s : level.getEntitiesOfClass(Skitter.class, new AABB(p).inflate(12))) if (!s.marches() && s.getTarget() == null) s.setTarget(by);
     }
 
+    /** The nearest nest that can be seen from here, or null. */
+    public BlockPos nestNear(Vec3 from, double range) {
+        long cell = Cell.at((int) Math.floor(from.x), (int) Math.floor(from.z));
+        BlockPos best = null;
+        double least = range * range;
+        for (int i = 0; i < 9; i++) {
+            for (Hive.Nest n : hive.nestsIn(Cell.of(Cell.x(cell) + i % 3 - 1, Cell.z(cell) + i / 3 - 1))) {
+                BlockPos p = new BlockPos(n.x, n.y, n.z);
+                double far = n.y == Hive.NO_HEIGHT || !level.isLoaded(p) ? least : Vec3.atCenterOf(p).distanceToSqr(from);
+                if (far >= least || !sees(from, Vec3.atCenterOf(p))) continue;
+                least = far;
+                best = p;
+            }
+        }
+        return best;
+    }
+
     /** Hurts all nests in reach of an explosion. */
     public void blastNests(Vec3 at, double radius, int damage, LivingEntity by) {
         long cell = Cell.at((int) Math.floor(at.x), (int) Math.floor(at.z));

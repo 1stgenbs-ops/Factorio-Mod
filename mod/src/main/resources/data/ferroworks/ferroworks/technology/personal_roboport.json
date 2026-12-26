@@ -1,0 +1,17 @@
+{
+  "icon": "ferroworks:personal_roboport",
+  "requires": [
+    "ferroworks:construction_robots",
+    "ferroworks:portable_solar_panel"
+  ],
+  "science": {
+    "ferroworks:red_science": 1,
+    "ferroworks:green_science": 1,
+    "ferroworks:blue_science": 1
+  },
+  "units": 50,
+  "seconds": 30,
+  "unlocks": [
+    "ferroworks:personal_roboport"
+  ]
+}

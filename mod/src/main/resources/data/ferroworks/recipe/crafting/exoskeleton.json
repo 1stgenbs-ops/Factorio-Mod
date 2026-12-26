@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 10
+    },
+    {
+      "item": "ferroworks:electric_engine_unit",
+      "count": 30
+    },
+    {
+      "tag": "c:plates/steel",
+      "count": 20
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:exoskeleton",
+      "count": 1
+    }
+  ]
+}

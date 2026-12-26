@@ -1,0 +1,25 @@
+{
+  "type": "ferroworks:machine",
+  "category": "crafting",
+  "seconds": 10,
+  "ingredients": [
+    {
+      "item": "ferroworks:processing_unit",
+      "count": 20
+    },
+    {
+      "item": "ferroworks:light_structure",
+      "count": 5
+    },
+    {
+      "item": "ferroworks:laser_turret",
+      "count": 5
+    }
+  ],
+  "results": [
+    {
+      "item": "ferroworks:personal_laser_defense",
+      "count": 1
+    }
+  ]
+}

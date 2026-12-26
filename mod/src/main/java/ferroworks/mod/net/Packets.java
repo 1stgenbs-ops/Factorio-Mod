@@ -25,6 +25,7 @@ import ferroworks.core.robot.Robot;
 import ferroworks.mod.ClientHooks;
 import ferroworks.mod.Content;
 import ferroworks.mod.Ferroworks;
+import ferroworks.mod.armor.Suits;
 import ferroworks.mod.block.Handling;
 import ferroworks.mod.robot.AreaItem;
 import ferroworks.mod.robot.BookItem;
@@ -58,7 +59,7 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("9");
+        PayloadRegistrar r = event.registrar("10");
         r.playToClient(Nodes.TYPE, Nodes.CODEC, (p, c) -> ClientHooks.receiver.nodes(p));
         r.playToClient(Lines.TYPE, Lines.CODEC, (p, c) -> ClientHooks.receiver.lines(p));
         r.playToServer(Turn.TYPE, Turn.CODEC, (p, c) -> {
@@ -104,6 +105,12 @@ public final class Packets {
         });
         r.playToClient(TrainState.TYPE, TrainState.CODEC, (p, c) -> ClientHooks.receiver.trainState(p));
         r.playToClient(Trains.TYPE, Trains.CODEC, (p, c) -> ClientHooks.receiver.trains(p));
+        r.playToServer(ArmorKey.TYPE, ArmorKey.CODEC, (p, c) -> {
+            if (!(c.player() instanceof ServerPlayer player)) return;
+            if (p.discharge) Suits.discharge(player);
+            else Suits.open(player);
+        });
+        r.playToClient(Beams.TYPE, Beams.CODEC, (p, c) -> ClientHooks.receiver.beams(p));
         r.playToClient(Rockets.TYPE, Rockets.CODEC, (p, c) -> ClientHooks.receiver.rockets(p));
     }
 
@@ -510,6 +517,43 @@ public final class Packets {
 
         @Override
         public Type<Leaf> type() {
+            return TYPE;
+        }
+    }
+
+    /** The player wants to see the equipment of their armour, or uses its discharge defence. */
+    public record ArmorKey(boolean discharge) implements CustomPacketPayload {
+        public static final Type<ArmorKey> TYPE = new Type<>(Ferroworks.id("armor_key"));
+        static final StreamCodec<ByteBuf, ArmorKey> CODEC = ByteBufCodecs.BOOL.map(ArmorKey::new, ArmorKey::discharge);
+
+        @Override
+        public Type<ArmorKey> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * What the armour of a player does.
+     *
+     * @param to where it hits, nothing for a shield
+     */
+    public record Beams(int kind, int player, List<Vec3> to) implements CustomPacketPayload {
+        public static final int LASER = 0, ARC = 1, SHIELD = 2;
+        public static final Type<Beams> TYPE = new Type<>(Ferroworks.id("beams"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Beams> CODEC = StreamCodec.of((b, p) -> {
+            b.writeByte(p.kind);
+            b.writeVarInt(p.player);
+            b.writeVarInt(p.to.size());
+            for (Vec3 v : p.to) b.writeVec3(v);
+        }, b -> {
+            int kind = b.readByte(), player = b.readVarInt();
+            List<Vec3> to = new ArrayList<>();
+            for (int n = b.readVarInt(); n > 0; n--) to.add(b.readVec3());
+            return new Beams(kind, player, to);
+        });
+
+        @Override
+        public Type<Beams> type() {
             return TYPE;
         }
     }
